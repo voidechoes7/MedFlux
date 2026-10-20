@@ -4,11 +4,11 @@ Independent USMLE Step 1 QBank, in an early **foundation build**. The repository
 
 ## Source audit (20 October 2026)
 
-This repository was uploaded as one new commit from a NEO-QBANK source snapshot. It contains the Flutter study UI, block and timed-mode code, local SQLite progress, legacy content import, anonymous device activation, and tests. It does **not** contain the native `android/` project, Gradle wrapper, `.gitignore`, workflow directory, Cloudflare Worker, backend for paid users, or a commercial question corpus. It contains old CI templates and SQL for personal activation that must **not** be applied to QYNX. No working APK can be built from this tree until the Android platform files are regenerated and reviewed. Do not copy the personal app's `.git` folder; this repository already has independent history.
+This repository was uploaded as one new commit from a NEO-QBANK source snapshot. It contains the Flutter study UI, block and timed-mode code, local SQLite progress, legacy content import, anonymous device activation, a video library (excluded from QYNX), and tests. It does **not** contain the native `android/` project, Gradle wrapper, `.gitignore`, workflow directory, Cloudflare Worker, backend for paid users, or a commercial question corpus. It contains old CI templates and SQL for personal activation that must **not** be applied to QYNX. No working APK can be built from this tree until the Android platform files are regenerated and reviewed. Do not copy the personal app's `.git` folder; this repository already has independent history.
 
 The Dart package is now `qynx_qbank`; the attached QYNX logo is bundled as an image asset. The former local import and activation implementations remain for migration analysis, but the app entry point cannot reach them. Old platform and installer templates are reference material only.
 
-See [architecture and audit](docs/ARCHITECTURE.md) for access rules and migration gates, and [Telegram copy](docs/TELEGRAM_COPY.md) for draft announcements.
+See [architecture and audit](docs/ARCHITECTURE.md) for access rules and migration gates, [content preparation](docs/CONTENT_PIPELINE.md) for the rights and R2 plan, and [Telegram copy](docs/TELEGRAM_COPY.md) for draft announcements.
 
 ## Next implementation gates
 

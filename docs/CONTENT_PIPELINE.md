@@ -1,0 +1,23 @@
+# Preparing a QYNX question catalog for private delivery
+
+**No commercial content has been uploaded or inspected in this repository.** The source screenshot shows a folder named `uworld-step-1-...` with `db.db` (~49.8 MB) and `media/` (4,949 items). The filename suggests third-party material. Establish written rights to reproduce and sell every question, explanation and image before migrating that content. Owning a copy or storing it in a private bucket does not itself provide those rights. Use original questions and original/licensed media for the commercial corpus.
+
+## What the NEO reference actually does
+
+The source adapter requires SQLite tables `Questions`, `Answers`, `Subjects`, and `Systems`. It reads stem HTML, explanation, correct answer, choices, subject/system IDs and media names from local `db.db`, then copies that database and media to private app storage. Its baseline check mentions 3,659 questions and 19,551 answers, but those are *expected values in source*, not a verified count of the photographed file. The NEO 0.7.11 APK was inspected as a ZIP: it contains local SQL schema assets and the old icon, **not** `db.db` or `media/`. The screenshot alone cannot verify the actual SQLite schema, referential integrity, file hashes, media size, or rights.
+
+## Conversion plan for content with commercial rights
+
+1. Keep the source corpus offline on your own computer in an encrypted working directory. Make a separate working copy. Do not upload `db.db`, a ZIP, a full JSON export or the media folder to GitHub, this chat, the Android APK or a public bucket.
+2. Inspect the working copy locally for tables, counts, missing explanations, answer consistency, HTML media references and orphan/missing media. Record a content version, an item count and integrity report without copying question text into logs. Verify provenance and rights for each item.
+3. Convert each question into a small, versioned private R2 object with stem, choices, solution, explanation and *opaque* media references. Store media as separate private objects, with controlled file types and safe HTML/media rewriting. Do not preserve original filenames or paths in the client. Keep a private catalog in Supabase mapping opaque IDs, taxonomy and version to object keys. Generate a separate **aggregate-only** public catalog with all subjects, topics and counts.
+4. Test conversion with original synthetic questions and a few licensed images first. Check all explanations, choice order, media orientation, duplicate IDs, broken HTML and missing resources. A Worker reads a single question internally from R2 only after account and entitlement checks. For media, serve bounded bytes through a Worker route authorized for that user's current question; no public bucket URL or long-lived signed URL.
+5. After a verified converter and R2 bucket are ready, upload only the converted objects and authorized media to the private bucket using a local bulk tool such as `rclone` or an S3-compatible CLI. Credentials stay locally in a private configuration or short-lived environment, never in GitHub, APK or chat. Compare per-object counts/checksums, test retrieval through the Worker with synthetic users, then publish the new content version. Keep the previous content version available for in-progress sessions until safe retirement.
+
+R2 dashboard upload is suitable for a few test objects. For thousands of media files use a CLI with resumable/retry behavior and local verification. A direct upload of `db.db` would create one large object that an incorrectly authorized route could leak wholesale and would not provide efficient one-question delivery. An R2 object being private does **not** stop an authorized user from copying visible content.
+
+## UX and network behavior
+
+The Android app can show the **entire catalog** (topics and aggregate question counts) to a registered trial or unpaid account. Creating a block, obtaining a question and revealing a solution always require online authorization. On paid plans, all licensed questions can be selected by the server across blocks, subject to reasonable request limits. During trial the server permits exactly two blocks of 40: one tutor, one exam, within 24 hours from approval. Locally cache non-sensitive catalog counts and aggregate progress if useful; do not persist stems, explanations, answer keys or images. Hold one displayed question and its bounded media in memory, clear on background/sign-out, and re-fetch after a network interruption.
+
+This file describes the ingestion process. No upload should begin until rights and source integrity are confirmed and the Worker is in place.
