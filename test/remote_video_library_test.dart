@@ -1,10 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:neo_qbank/src/data/app_paths.dart';
-import 'package:neo_qbank/src/data/remote_video_library.dart';
-import 'package:neo_qbank/src/data/video_library.dart';
-import 'package:neo_qbank/src/domain/video_catalog.dart';
+import 'package:qynx_qbank/src/data/app_paths.dart';
+import 'package:qynx_qbank/src/data/remote_video_library.dart';
+import 'package:qynx_qbank/src/data/video_library.dart';
+import 'package:qynx_qbank/src/domain/video_catalog.dart';
 
 void main() {
   test('remote and local copies share an ID and inferred topic', () {

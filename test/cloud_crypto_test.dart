@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:neo_qbank/src/data/cloud_crypto.dart';
+import 'package:qynx_qbank/src/data/cloud_crypto.dart';
 
 void main() {
   const cipher = CloudSyncCipher();

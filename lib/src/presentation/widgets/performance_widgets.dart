@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:neo_qbank/src/domain/study_models.dart';
+import 'package:qynx_qbank/src/domain/study_models.dart';
 
 enum PerformanceSort { focusFirst, strongestFirst, mostAttempts }
 

@@ -1,0 +1,45 @@
+# QYNX authorization architecture — design, not yet deployed
+
+## Audit of the uploaded source (20 October 2026)
+
+- One GitHub upload commit; private business repository; no original `.git` history. Exactly 100 tracked files. The missing Android native project and Gradle wrapper prevent an APK build. CI files are inert under `ci-templates/`, not `.github/workflows/`.
+- Reusable after refactoring: Flutter visual components, tutor/exam layout, progress models, blocks, bookmarking concepts, accessibility and tests. Existing timed mode pauses locally, so any final exam policy must be tested rather than assumed.
+- Unsuitable for commercial authorization: `content_importer.dart`, `legacy_content_database.dart`, `user_database.dart`, `app_controller.dart`, `home_shell.dart` and `supabase_gateway.dart` currently load a full local bank, allow anonymous device activation, retain an offline grace period, and read questions from SQLite. The personal sync SQL is keyed by licenses/devices, not paid email accounts. The remote video gateway accepts a separately configured bearer token; it is not subscriber authentication. Do not run the old SQL in the new Supabase project.
+- Secret-pattern scan of tracked text found only placeholder Supabase URL/publishable key, no detected service-role or R2 secret. This is a pattern scan, not a complete secret-history guarantee. Review binary assets and future commits before release.
+- The QYNX logo supplied for this project replaces the bundled legacy image references. Old brand source images are removed from the current tree; the upload commit still exists in repository history. Do not rely on Git deletion to erase history.
+
+## Trust boundary
+
+```mermaid
+flowchart LR
+  A["Android (later PWA)"] -->|"email/password JWT"| W["QYNX Worker API"]
+  W -->|"validate live identity + entitlement"| S["QYNX Supabase Auth + Postgres"]
+  W -->|"private binding: requested item only"| R["QYNX R2 bucket"]
+  O["Owner admin session + MFA"] -->|"manual grant / revoke"| W
+```
+
+The APK contains a Supabase URL/publishable key and Worker URL only; they are public identifiers, not access controls. The Worker validates the Auth session on sensitive requests, reads entitlements from the server on every question delivery, rejects revoked or expired access using server UTC time, and never accepts a client supplied role, expiry, question list, user ID, or payment status. Restrict internal database credentials to Worker secrets; bind R2 directly to Worker, disable public r2.dev/custom-domain access and listing, and never return object keys or signed object URLs. TLS is required.
+
+Prefer one signed APK with an admin section displayed only to the owner. The Worker independently requires an allowlisted admin auth ID, fresh authenticated session, MFA assurance, and server-side role lookup for every admin action. A second “owner APK” is not a security boundary. The owner's account uses separate credentials from test student accounts.
+
+## Planned data model and operations
+
+Private tables: `admin_users` (server-managed owner ID), `accounts` (auth ID and random order-code hash), `subscription_periods` (plan, UTC start/end, state), `access_events` (immutable actor, action, target, UTC timestamp, minimal payment reference), `trial_grants` (approval, UTC start/end, one block ID), `study_blocks` (user, mode, selected IDs, state, version), `block_questions` (order, exposure/reveal status), `attempts` (answer, timestamps, idempotency key), `progress` (aggregate/mark state), `question_catalog` (opaque ID, taxonomy, version and private R2 key). Keep question keys and admin/payment rows in an unexposed schema. Exposed own-account/progress tables use RLS with `auth.uid() = user_id`; do not let clients change entitlement, role, order code, answer key, or another person's row. Prefer sending all mutations through the Worker so invariants and audit logging are transactional. Run and test RLS with two independent synthetic accounts.
+
+After email/password registration, the server generates a random, short 10-character code from a non-confusing alphabet, stores only a keyed hash, limits attempts and expiration, and shows the code to its owner. It is a locator, never a login credential. Admin enters the code, sees a masked email and account creation time, confirms identity and verified payment, then chooses a plan; the server transaction records a minimal reference (for example date plus an internal receipt ID, not a wallet address or screenshot), actor, target, old/new period, and reason. The owner can suspend, correct, renew, and revoke. Telegram membership changes nothing in these tables.
+
+Plan periods start at the admin activation timestamp in UTC. A month is a calendar-month addition preserving UTC time of day, clamping the day to the last day of a shorter target month: 31 January 10:00 UTC + 1 month = 28 February 10:00 UTC in a non-leap year. Three/six months use one addition from the start (not repeated one-month additions). A renewal starts at max(server now, existing active expiry); revocation takes effect immediately. Show the precise UTC timestamp and local-time rendering in the app; the server timestamp is authoritative.
+
+Trial: admin approval creates a single 40-question block and starts 24 hours of server time. The right to fetch its questions ends at the earlier of 40 unique question exposures or trial expiry; there is no second trial block. Block creation and each question exposure use database transactions, unique constraints and idempotency keys; retries return the same block/question without incrementing the quota. Tutor mode reveals correctness and explanation only after that user's answer commits; exam mode reveals them after final submission while access remains valid. Never send answer keys for unrevealed questions. On expiry/revocation deny question and explanation content, while keeping user-owned progress summaries. A blocked network request cannot refresh an entitlement.
+
+`POST /blocks` selects opaque IDs server-side. `GET /blocks/{id}/questions/{position}` returns one question stem and choices (no correct flag). `PUT /blocks/{id}/answers/{position}` records an idempotent answer; tutor returns a reveal payload, exam defers it. `POST /blocks/{id}/finish` finalizes the block. `GET /me`, `GET /blocks/{id}`, `GET /progress` and admin actions expose the minimum necessary fields. Scope every block lookup to the authenticated user. Rate limit per account and coarse source network, cap active blocks and concurrent sessions, alert on systematic sequential reads; never log question text, access tokens or payment credentials.
+
+Fetch and render only the current question; retain it in memory for the active screen, clear on navigation/background/sign-out, avoid disk HTTP caches and temporary files, and set `Cache-Control: no-store` on responses. Persist only selected answers, opaque IDs, bookmarks, progress and a server session cursor. Recovery after a network interruption fetches the current question again after live authorization. A connection is required for sign-in, creating blocks, reading questions, submitting answers and revealing explanations. Offline screens can show non-content navigation and the last locally stored aggregate progress, clearly marked as potentially stale. Cross-device Android/PWA sync rehydrates from the same account/server state. A PWA needs an origin (a Cloudflare Worker route/custom domain suffices); Vercel is optional and not necessary for the Android APK. Browser content remains capturable by an authorized user, and browser cache/storage/service-worker rules need a separate review before PWA launch.
+
+Android native activity must apply `FLAG_SECURE` on all sensitive windows, verify recents and insecure external displays, and optionally display a subtle rotating account-specific watermark. This deters normal screenshots/recording, not modified devices, instrumentation or external cameras. Release signing identity must be separate from NEO-QBANK, backed up encrypted offline, never committed. Use MFA for admins, short session lifetimes, session review, key rotation/runbook, and tested encrypted database/R2 backups. Keep account data minimal (email, auth ID and necessary study records). Avoid persistent device fingerprints; new-account trial abuse remains possible, mitigated by approval, rate limits, email verification, coarse abuse signals with short retention and review of repeated patterns.
+
+## Verification gates
+
+Synthetic tests must cover no JWT, expired/revoked grant, altered IDs, cross-user read/write, retry after lost response, one trial block/40 exposures, time boundary, admin role spoofing and stale MFA, bulk extraction rate limits, no private keys/content in APK, cache/backup behavior, and real Android secure-window behavior. A signed APK is not a sales candidate until registration → admin-approved trial → payment verification → manual grant → study → expiry → renewal passes end to end.
+
+**Current status:** design and entry-point guard only; backend, Android project, real-device test and signed APK are not yet present.

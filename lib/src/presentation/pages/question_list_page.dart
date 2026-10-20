@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:neo_qbank/src/application/app_controller.dart';
-import 'package:neo_qbank/src/domain/study_models.dart';
-import 'package:neo_qbank/src/presentation/pages/question_lookup_page.dart';
-import 'package:neo_qbank/src/presentation/widgets/page_frame.dart';
+import 'package:qynx_qbank/src/application/app_controller.dart';
+import 'package:qynx_qbank/src/domain/study_models.dart';
+import 'package:qynx_qbank/src/presentation/pages/question_lookup_page.dart';
+import 'package:qynx_qbank/src/presentation/widgets/page_frame.dart';
 
 class QuestionListPage extends ConsumerWidget {
   const QuestionListPage({

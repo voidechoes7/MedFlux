@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:neo_qbank/src/domain/content_models.dart';
+import 'package:qynx_qbank/src/domain/content_models.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 /// Read-only adapter for the supplied legacy QBank database.

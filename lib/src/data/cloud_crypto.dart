@@ -5,7 +5,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart' as hashes;
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:neo_qbank/src/domain/backup_models.dart';
+import 'package:qynx_qbank/src/domain/backup_models.dart';
 
 class CloudCiphertext {
   const CloudCiphertext({required this.nonce, required this.ciphertext});

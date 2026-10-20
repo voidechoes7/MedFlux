@@ -1,7 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:neo_qbank/src/domain/study_activity.dart';
+import 'package:qynx_qbank/src/domain/study_activity.dart';
 
 class StudyActivityCard extends StatelessWidget {
   const StudyActivityCard({required this.activity, required this.goal,

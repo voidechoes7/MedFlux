@@ -2,9 +2,9 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:neo_qbank/src/application/app_controller.dart';
-import 'package:neo_qbank/src/domain/backup_models.dart';
-import 'package:neo_qbank/src/presentation/widgets/page_frame.dart';
+import 'package:qynx_qbank/src/application/app_controller.dart';
+import 'package:qynx_qbank/src/domain/backup_models.dart';
+import 'package:qynx_qbank/src/presentation/widgets/page_frame.dart';
 
 class BackupPage extends ConsumerStatefulWidget {
   const BackupPage({super.key});
@@ -225,8 +225,8 @@ class _BackupPageState extends ConsumerState<BackupPage> {
           .read(appControllerProvider.notifier)
           .exportEncryptedBackupBytes(password: password);
       final destination = await FilePicker.saveFile(
-        dialogTitle: 'Save encrypted NEO-QBANK backup',
-        fileName: 'NEO-QBANK-backup-$timestamp.neobackup',
+        dialogTitle: 'Save encrypted QYNX QBank backup',
+        fileName: 'QYNX QBank-backup-$timestamp.neobackup',
         bytes: bytes,
         mimeType: 'application/octet-stream',
         type: FileType.custom,
@@ -310,7 +310,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
 
   Future<void> _restore() async {
     final selected = await FilePicker.pickFile(
-      dialogTitle: 'Select a NEO-QBANK backup',
+      dialogTitle: 'Select a QYNX QBank backup',
       type: FileType.custom,
       allowedExtensions: const ['neobackup'],
     );
@@ -323,7 +323,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       builder: (context) => AlertDialog(
         title: const Text('Merge this backup?'),
         content: const Text(
-          'NEO-QBANK will add missing attempts and sessions and merge newer notes and marks. Existing immutable attempts will not be deleted.',
+          'QYNX QBank will add missing attempts and sessions and merge newer notes and marks. Existing immutable attempts will not be deleted.',
         ),
         actions: [
           TextButton(

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:neo_qbank/src/application/app_controller.dart';
+import 'package:qynx_qbank/src/application/app_controller.dart';
 
 class AppLockScreen extends ConsumerStatefulWidget {
   const AppLockScreen({super.key});
@@ -169,7 +169,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
                               size: 34, color: scheme.primary),
                         ),
                         const SizedBox(height: 18),
-                        Text('NEO-QBANK is locked',
+                        Text('QYNX QBank is locked',
                             style: Theme.of(context).textTheme.headlineSmall),
                         const SizedBox(height: 8),
                         Text(

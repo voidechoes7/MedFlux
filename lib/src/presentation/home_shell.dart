@@ -3,24 +3,24 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:neo_qbank/src/application/app_controller.dart';
-import 'package:neo_qbank/src/domain/study_models.dart';
-import 'package:neo_qbank/src/presentation/pages/about_page.dart';
-import 'package:neo_qbank/src/presentation/pages/assessments_page.dart';
-import 'package:neo_qbank/src/presentation/pages/activation_page.dart';
-import 'package:neo_qbank/src/presentation/pages/app_lock_page.dart';
-import 'package:neo_qbank/src/presentation/pages/backup_page.dart';
-import 'package:neo_qbank/src/presentation/pages/create_test_page.dart';
-import 'package:neo_qbank/src/presentation/pages/dashboard_page.dart';
-import 'package:neo_qbank/src/presentation/pages/library_page.dart';
-import 'package:neo_qbank/src/presentation/pages/notes_page.dart';
-import 'package:neo_qbank/src/presentation/pages/progress_page.dart';
-import 'package:neo_qbank/src/presentation/pages/question_lookup_page.dart';
-import 'package:neo_qbank/src/presentation/pages/question_list_page.dart';
-import 'package:neo_qbank/src/presentation/pages/sessions_page.dart';
-import 'package:neo_qbank/src/presentation/pages/settings_page.dart';
-import 'package:neo_qbank/src/presentation/pages/video_library_page.dart';
-import 'package:neo_qbank/src/presentation/widgets/glass_dock.dart';
+import 'package:qynx_qbank/src/application/app_controller.dart';
+import 'package:qynx_qbank/src/domain/study_models.dart';
+import 'package:qynx_qbank/src/presentation/pages/about_page.dart';
+import 'package:qynx_qbank/src/presentation/pages/assessments_page.dart';
+import 'package:qynx_qbank/src/presentation/pages/activation_page.dart';
+import 'package:qynx_qbank/src/presentation/pages/app_lock_page.dart';
+import 'package:qynx_qbank/src/presentation/pages/backup_page.dart';
+import 'package:qynx_qbank/src/presentation/pages/create_test_page.dart';
+import 'package:qynx_qbank/src/presentation/pages/dashboard_page.dart';
+import 'package:qynx_qbank/src/presentation/pages/library_page.dart';
+import 'package:qynx_qbank/src/presentation/pages/notes_page.dart';
+import 'package:qynx_qbank/src/presentation/pages/progress_page.dart';
+import 'package:qynx_qbank/src/presentation/pages/question_lookup_page.dart';
+import 'package:qynx_qbank/src/presentation/pages/question_list_page.dart';
+import 'package:qynx_qbank/src/presentation/pages/sessions_page.dart';
+import 'package:qynx_qbank/src/presentation/pages/settings_page.dart';
+import 'package:qynx_qbank/src/presentation/pages/video_library_page.dart';
+import 'package:qynx_qbank/src/presentation/widgets/glass_dock.dart';
 
 class AppBootstrap extends ConsumerWidget {
   const AppBootstrap({super.key});
@@ -60,7 +60,7 @@ class _LaunchScreen extends StatelessWidget {
           children: [
             const _NeoMark(size: 76),
             const SizedBox(height: 22),
-            Text('NEO-QBANK',
+            Text('QYNX QBank',
                 style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 8),
             Text(
@@ -102,7 +102,7 @@ class _FailureScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'NEO-QBANK could not start',
+                      'QYNX QBank could not start',
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                     const SizedBox(height: 10),
@@ -169,8 +169,8 @@ class _ContentSetupScreen extends ConsumerWidget {
                         const SizedBox(height: 12),
                         Text(
                           'Open the extracted Step 1 folder where db.db and media appear together. '
-                          'On Android or iPhone, choose that folder and allow access. Keep NEO-QBANK open while the one-time copy finishes. '
-                          'NEO-QBANK validates and copies it into private app storage. Your source is never modified.',
+                          'On Android or iPhone, choose that folder and allow access. Keep QYNX QBank open while the one-time copy finishes. '
+                          'QYNX QBank validates and copies it into private app storage. Your source is never modified.',
                           textAlign: TextAlign.center,
                           style:
                               Theme.of(context).textTheme.bodyLarge?.copyWith(
@@ -207,7 +207,7 @@ class _ContentSetupScreen extends ConsumerWidget {
                           Text(state.importLabel),
                           const SizedBox(height: 8),
                           const Text(
-                              'Keep NEO-QBANK open while your local files are copied.',
+                              'Keep QYNX QBank open while your local files are copied.',
                               textAlign: TextAlign.center),
                           Text(
                             '${(state.importProgress * 100).round()}%',
@@ -614,7 +614,7 @@ class _BrandLockup extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'NEO-QBANK',
+                  'QYNX QBank',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         color: scheme.onPrimaryContainer,
                       ),
@@ -662,7 +662,7 @@ class _NeoMark extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: Image.asset(
-        'assets/branding/neo_qbank_neon_icon.png',
+        'assets/branding/qynx_logo.jpg',
         fit: BoxFit.cover,
         filterQuality: FilterQuality.high,
       ),

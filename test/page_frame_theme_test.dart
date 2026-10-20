@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:neo_qbank/src/presentation/theme.dart';
-import 'package:neo_qbank/src/presentation/widgets/page_frame.dart';
+import 'package:qynx_qbank/src/presentation/theme.dart';
+import 'package:qynx_qbank/src/presentation/widgets/page_frame.dart';
 
 void main() {
   testWidgets('pushed pages retain a dark surface and readable heading',

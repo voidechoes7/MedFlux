@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:neo_qbank/src/data/user_database.dart';
-import 'package:neo_qbank/src/domain/study_models.dart';
+import 'package:qynx_qbank/src/data/user_database.dart';
+import 'package:qynx_qbank/src/domain/study_models.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -1,8 +1,7 @@
-name: neo_qbank
-description: Private offline-first medical question bank for Android, iPhone, and Windows.
+name: qynx_qbank
+description: Independent USMLE Step 1 QBank client (foundation build).
 publish_to: none
-version: 0.7.11+36
-# Release 0.7.9: encrypted video progress sync and five dark palettes.
+version: 0.1.0+1
 
 environment:
   sdk: '>=3.5.0 <4.0.0'
@@ -46,7 +45,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/branding/neo_qbank_neon_icon.png
+    - assets/branding/qynx_logo.jpg
     - database/local/001_initial.sql
     - database/local/002_quality_review.sql
     - database/local/003_local_security.sql

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:neo_qbank/src/application/app_controller.dart';
-import 'package:neo_qbank/src/presentation/theme.dart';
-import 'package:neo_qbank/src/presentation/pages/app_lock_page.dart';
-import 'package:neo_qbank/src/presentation/widgets/page_frame.dart';
+import 'package:qynx_qbank/src/application/app_controller.dart';
+import 'package:qynx_qbank/src/presentation/theme.dart';
+import 'package:qynx_qbank/src/presentation/pages/app_lock_page.dart';
+import 'package:qynx_qbank/src/presentation/widgets/page_frame.dart';
 
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
