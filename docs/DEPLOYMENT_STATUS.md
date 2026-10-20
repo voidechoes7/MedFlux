@@ -4,9 +4,9 @@
 
 - Isolated QYNX business project: `qxmoeeghcjgklwrnnwtp` (`QYNX-qbank`), `us-east-1`, active.
 - Initial `public` tables: none. Initial tracked migrations: none.
-- The project-created `public.rls_auto_enable()` event-trigger function inherited public execution. Applied migration `restrict_rls_auto_enable_api` and recorded its SQL in `supabase/migrations/20261020220000_restrict_rls_auto_enable_api.sql`.
+- The project-created `public.rls_auto_enable()` event-trigger function inherited public execution. Applied migration `restrict_rls_auto_enable_api` and recorded its SQL in `supabase/migrations/20261020215830_restrict_rls_auto_enable_api.sql`.
 - Verified `anon` and `authenticated` cannot execute that function. Security advisor: zero findings after the migration.
-- Revoked automatic `anon`/`authenticated` default grants for future `public` objects owned by `postgres`; recorded in migration `revoke_postgres_public_api_default_grants`.
+- Revoked automatic `anon`/`authenticated` default grants for future `public` objects owned by `postgres`; recorded in `supabase/migrations/20261020220017_revoke_postgres_public_api_default_grants.sql`.
 - **Action needed in Supabase Dashboard:** `Integrations > Data API > Automatically expose new tables` must be OFF. Default grants on future `supabase_admin`-owned objects are still present; the connected migration role cannot modify another role's defaults. Until the toggle is off, create no user/content tables through the Dashboard.
 - No student records, payment details, question objects or question text have been uploaded.
 
