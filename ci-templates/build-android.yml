@@ -1,0 +1,113 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'lib/**'
+      - 'assets/**'
+      - 'android/**'
+      - 'database/**'
+      - 'test/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/build-android.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NEO_QBANK_NEXT_KEY_B64: ${{ secrets.NEO_QBANK_NEXT_KEY_B64 }}
+      NEO_QBANK_NEXT_KEY_PASSWORD: ${{ secrets.NEO_QBANK_NEXT_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.2'
+          channel: stable
+          cache: true
+
+      - name: Restore Gradle wrapper files from Flutter SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          FLUTTER_BIN="$(command -v flutter)"
+          FLUTTER_ROOT="$(cd "$(dirname "$FLUTTER_BIN")/.." && pwd)"
+          mkdir -p android/gradle/wrapper
+          cp "$FLUTTER_ROOT/bin/cache/artifacts/gradle_wrapper/gradlew" android/gradlew
+          cp "$FLUTTER_ROOT/bin/cache/artifacts/gradle_wrapper/gradlew.bat" android/gradlew.bat
+          cp "$FLUTTER_ROOT/bin/cache/artifacts/gradle_wrapper/gradle/wrapper/gradle-wrapper.jar" android/gradle/wrapper/gradle-wrapper.jar
+          chmod +x android/gradlew
+
+      - name: Get Dart dependencies
+        run: flutter pub get
+
+      - name: Static analysis
+        run: flutter analyze --no-pub
+
+      - name: Tests
+        run: flutter test --no-pub
+
+      - name: Prepare private release signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$NEO_QBANK_NEXT_KEY_B64" ] || [ -z "$NEO_QBANK_NEXT_KEY_PASSWORD" ]; then
+            echo '::error::Permanent Android signing secrets are required.'
+            exit 1
+          fi
+          printf '%s' "$NEO_QBANK_NEXT_KEY_B64" | base64 --decode > "$RUNNER_TEMP/neo-qbank-next.p12"
+          cat > android/key.properties <<EOF
+          storeFile=$RUNNER_TEMP/neo-qbank-next.p12
+          storePassword=$NEO_QBANK_NEXT_KEY_PASSWORD
+          keyAlias=neo-qbank-next
+          keyPassword=$NEO_QBANK_NEXT_KEY_PASSWORD
+          EOF
+
+      - name: Build signed ARM64 release APK
+        run: flutter build apk --release --target-platform android-arm64 --no-pub
+
+      - name: Read application version
+        id: app_version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(awk '/^version:/ {print $2}' pubspec.yaml | cut -d+ -f1)"
+          test -n "$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Name and hash APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.app_version.outputs.version }}"
+          cp build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/NEO-QBANK-Android-$VERSION.apk"
+          sha256sum "build/app/outputs/flutter-apk/NEO-QBANK-Android-$VERSION.apk" | tee build/app/outputs/flutter-apk/SHA256.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NEO-QBANK-Next-Android-${{ steps.app_version.outputs.version }}
+          path: |
+            build/app/outputs/flutter-apk/NEO-QBANK-Android-${{ steps.app_version.outputs.version }}.apk
+            build/app/outputs/flutter-apk/SHA256.txt
+          if-no-files-found: error
+
+
+      - name: Upload synthetic UI verification previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEO-QBANK-UI-Previews
+          path: build/ui-previews/*.png
+          if-no-files-found: ignore

@@ -1,0 +1,79 @@
+name: Build Windows Installer
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'lib/**'
+      - 'assets/**'
+      - 'database/**'
+      - 'packaging/windows/**'
+      - 'scripts/windows/**'
+      - 'test/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/build-windows.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.2'
+          channel: stable
+          cache: true
+
+      - name: Install Inno Setup
+        shell: powershell
+        run: choco install innosetup --yes --no-progress
+
+      - name: Read application version
+        id: app_version
+        shell: powershell
+        run: |
+          $Match = Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9]+\.[0-9]+\.[0-9]+)'
+          if (-not $Match) { throw 'Could not read version from pubspec.yaml' }
+          $Version = $Match.Matches[0].Groups[1].Value
+          "version=$Version" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      - name: Build, test, and package Windows release
+        shell: powershell
+        run: .\scripts\windows\build_release.ps1 -Clean
+
+      - name: Create SHA-256 manifest
+        shell: powershell
+        run: |
+          $Files = @(
+            'artifacts\windows\NEO-QBANK-Setup-${{ steps.app_version.outputs.version }}-x64.exe',
+            'artifacts\windows\NEO-QBANK-Windows-${{ steps.app_version.outputs.version }}-x64.zip'
+          )
+          foreach ($File in $Files) {
+            if (-not (Test-Path $File)) { throw "Missing expected artifact: $File" }
+          }
+          $Lines = foreach ($File in $Files) {
+            $Hash = (Get-FileHash -Algorithm SHA256 $File).Hash.ToLowerInvariant()
+            "$Hash  $([System.IO.Path]::GetFileName($File))"
+          }
+          $Lines | Set-Content artifacts\windows\SHA256.txt -Encoding ascii
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEO-QBANK-Windows-${{ steps.app_version.outputs.version }}
+          path: |
+            artifacts/windows/NEO-QBANK-Setup-${{ steps.app_version.outputs.version }}-x64.exe
+            artifacts/windows/NEO-QBANK-Windows-${{ steps.app_version.outputs.version }}-x64.zip
+            artifacts/windows/SHA256.txt
+            artifacts/windows/build.log
+          if-no-files-found: error

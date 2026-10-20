@@ -1,0 +1,55 @@
+name: neo_qbank
+description: Private offline-first medical question bank for Android, iPhone, and Windows.
+publish_to: none
+version: 0.7.11+36
+# Release 0.7.9: encrypted video progress sync and five dark palettes.
+
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  crypto: ^3.0.6
+  cryptography: ^2.7.0
+  file_picker: ^12.1.1
+  flutter_html:
+    git:
+      url: https://github.com/Sub6Resources/flutter_html.git
+      ref: c182a3121f54259b92d7dcd01b584f22f04bc8de
+  # flutter_html 3.0.0 still calls html's internal query-selector matcher,
+  # which was removed in html 0.15.6. Keep the final compatible release
+  # until flutter_html publishes an API-compatible update.
+  html: 0.15.5+1
+  flutter_riverpod: ^2.6.1
+  flutter_secure_storage: 10.3.1
+  intl: ^0.20.1
+  path: ^1.9.1
+  path_provider: ^2.1.5
+  sqlite3: ^2.7.4
+  sqlite3_flutter_libs: ^0.5.29
+  supabase_flutter: 2.15.4
+  uuid: ^4.5.1
+  # Question media still uses the lightweight widget; the library player uses
+  # media_kit for Windows codec coverage and adaptive fullscreen controls.
+  video_player: ^2.9.2
+  video_player_win: ^2.3.11
+  media_kit: 1.2.6
+  media_kit_video: 2.0.1
+  media_kit_libs_video: 1.0.7
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/branding/neo_qbank_neon_icon.png
+    - database/local/001_initial.sql
+    - database/local/002_quality_review.sql
+    - database/local/003_local_security.sql
+    - database/local/004_cloud_sync.sql
+    - database/local/005_activation_status.sql
+    - database/local/006_ios_platform.sql
