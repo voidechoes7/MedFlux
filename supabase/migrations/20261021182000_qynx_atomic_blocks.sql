@@ -78,6 +78,11 @@ begin
     ) then
       return jsonb_build_object('error', 'TRIAL_MODE_USED');
     end if;
+  elsif v_source='paid' and (
+    select count(*) from public.qynx_blocks
+    where user_id=p_user_id and created_at > v_now - interval '24 hours'
+  ) >= 12 then
+    return jsonb_build_object('error', 'BLOCK_RATE_LIMIT');
   end if;
   select count(*) into v_selected from public.qynx_catalog_questions
     where published;
@@ -112,3 +117,4 @@ revoke all on function public.qynx_create_block(uuid,text,integer,text,uuid)
   from public, anon, authenticated;
 grant execute on function public.qynx_create_block(uuid,text,integer,text,uuid)
   to service_role;
+
