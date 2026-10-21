@@ -15,7 +15,7 @@ class StudyPage extends StatefulWidget {
   State<StudyPage> createState() => _StudyPageState();
 }
 
-class _StudyPageState extends State<StudyPage> {
+class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
   late final QynxApi _api = QynxApi(Supabase.instance.client);
   Map<String, dynamic>? _block;
   Map<String, dynamic>? _question;
@@ -24,16 +24,41 @@ class _StudyPageState extends State<StudyPage> {
   int _position = 0;
   int? _selected;
   bool _busy = false;
+  bool _foreground = true;
+  int _epoch = 0;
   String? _error;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadBlock();
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _foreground = false;
+      _epoch++;
+      if (mounted) {
+        setState(() { _question = null; _feedback = null; });
+      }
+      PaintingBinding.instance.imageCache.clear();
+      PaintingBinding.instance.imageCache.clearLiveImages();
+    } else if (state == AppLifecycleState.resumed && _block != null &&
+        _question == null) {
+      _foreground = true;
+      if (!_busy) {
+        _loadQuestion(_position);
+      }
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     PaintingBinding.instance.imageCache.clear();
     PaintingBinding.instance.imageCache.clearLiveImages();
     super.dispose();
@@ -80,28 +105,32 @@ class _StudyPageState extends State<StudyPage> {
       _selected = _attempts[position];
       _position = position;
     });
+    final requestEpoch = _epoch;
     try {
       final question = await _api.question(widget.blockId, position);
-      if (!mounted) return;
+      if (!mounted || requestEpoch != _epoch || !_foreground) return;
       setState(() => _question = question);
       if ((_block?['mode'] == 'tutor' && _attempts.containsKey(position)) ||
           _block?['status'] == 'finished') {
         final solution = await _api.solution(widget.blockId, position);
-        if (mounted) {
+        if (mounted && requestEpoch == _epoch && _foreground) {
           setState(() => _feedback = solution);
         }
       }
     } on QynxApiException catch (error) {
-      if (mounted) {
+      if (mounted && _foreground) {
         setState(() => _error = error.message);
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && _foreground) {
         setState(() => _error = 'Connection lost. Retry this item.');
       }
     } finally {
       if (mounted) {
         setState(() => _busy = false);
+        if (_foreground && requestEpoch != _epoch && _question == null) {
+          _loadQuestion(_position);
+        }
       }
     }
   }
