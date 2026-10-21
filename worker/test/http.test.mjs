@@ -170,6 +170,63 @@ test('question access checks block ownership and current entitlement before R2',
   assert.equal(r2Reads, 1);
 });
 
+test('explanation-only media stays hidden until tutor answer or exam finish', async () => {
+  const blockId = '22222222-2222-4222-8222-222222222222';
+  const questionId = '33333333-3333-4333-8333-333333333333';
+  const mediaId = '44444444-4444-4444-8444-444444444444';
+  let mode = 'exam';
+  let status = 'active';
+  let attempts = [];
+  let mediaReads = 0;
+  const content = { id: questionId, stemHtml: 'Question', choices: [],
+    explanationHtml: `<img src="qynx-media:${mediaId}">`,
+    attachedMediaIds: [],
+    media: [{ id: mediaId, mime: 'image/png',
+      key: `private/v1/media/${mediaId}.png` }],
+  };
+  const bucket = { get: async (key) => {
+    if (key.endsWith('.json')) return { size: 100, json: async () => content };
+    mediaReads++;
+    return { size: 4, body: new Uint8Array([1, 2, 3, 4]) };
+  } };
+  const fetcher = async (input) => {
+    const pathname = new URL(input).pathname;
+    if (pathname === '/auth/v1/user') return Response.json({ id: userId });
+    if (pathname.endsWith('qynx_blocks')) return Response.json([{
+      id: blockId, user_id: userId, mode, access_source: 'paid',
+      trial_grant_id: null, question_count: 40, status,
+    }]);
+    if (pathname.endsWith('qynx_paid_access')) return Response.json([{
+      user_id: userId, starts_at: '2026-01-01T00:00:00Z',
+      expires_at: '2099-01-01T00:00:00Z', status: 'active',
+    }]);
+    if (pathname.endsWith('qynx_block_items')) {
+      return Response.json([{ question_id: questionId }]);
+    }
+    if (pathname.endsWith('qynx_catalog_questions')) {
+      return Response.json([{ id: questionId, published: true,
+        r2_object_key: `private/v1/questions/${questionId}.json` }]);
+    }
+    if (pathname.endsWith('qynx_attempts')) return Response.json(attempts);
+    return Response.json([]);
+  };
+  const bucketEnv = { ...env, CONTENT: bucket };
+  const item = await handle(request(`/v1/blocks/${blockId}/items/0`),
+    bucketEnv, fetcher);
+  assert.deepEqual((await item.json()).media, []);
+  const mediaPath = `/v1/blocks/${blockId}/items/0/media/${mediaId}`;
+  assert.equal((await handle(request(mediaPath), bucketEnv, fetcher)).status, 403);
+  assert.equal(mediaReads, 0);
+  mode = 'tutor';
+  assert.equal((await handle(request(mediaPath), bucketEnv, fetcher)).status, 403);
+  attempts = [{ position: 0 }];
+  assert.equal((await handle(request(mediaPath), bucketEnv, fetcher)).status, 200);
+  mode = 'exam';
+  status = 'finished';
+  assert.equal((await handle(request(mediaPath), bucketEnv, fetcher)).status, 200);
+  assert.equal(mediaReads, 2);
+});
+
 test('admin order lookup rejects owner sessions without verified MFA', async () => {
   let calls = 0;
   const response = await handle(request('/v1/admin/order/ABCDEFGHJKLM'), {
