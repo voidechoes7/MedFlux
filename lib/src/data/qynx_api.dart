@@ -50,11 +50,7 @@ class QynxApi {
   ) async {
     final session = _client.auth.currentSession;
     if (session == null) throw const QynxApiException('Sign in to continue.');
-    final uri = Uri.parse(workerUrl).resolve(
-      '/v1/blocks/$blockId/items/$position/media/$mediaId');
-    if (uri.scheme != 'https') {
-      throw const QynxApiException('The QYNX server address is invalid.');
-    }
+    final uri = mediaUri(blockId, position, mediaId);
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 15);
     try {
@@ -80,6 +76,23 @@ class QynxApi {
     } finally {
       client.close(force: true);
     }
+  }
+
+  /// A Worker URL, never a bucket URL. The Android media player uses bounded
+  /// authenticated HTTP ranges and is disposed when the question is hidden.
+  Uri mediaUri(String blockId, int position, String mediaId) {
+    final uri = Uri.parse(workerUrl).resolve(
+      '/v1/blocks/$blockId/items/$position/media/$mediaId');
+    if (uri.scheme != 'https') {
+      throw const QynxApiException('The QYNX server address is invalid.');
+    }
+    return uri;
+  }
+
+  Map<String, String> mediaHeaders() {
+    final session = _client.auth.currentSession;
+    if (session == null) throw const QynxApiException('Sign in to continue.');
+    return {'Authorization': 'Bearer ${session.accessToken}'};
   }
   Future<Map<String, dynamic>> answer(
     String blockId, int position, int selectedAnswer,
