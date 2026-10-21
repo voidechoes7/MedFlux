@@ -78,7 +78,7 @@ test('me derives subscription from trusted user ID, never from request body', as
   assert.ok(urls.slice(1).every((url) => url.searchParams.get('user_id') === `eq.${userId}`));
 });
 
-test('question and mutation routes are closed while the backend is incomplete', async () => {
+test('unknown routes, query strings and anonymous block creation stay closed', async () => {
   let calls = 0;
   const fetcher = () => { calls++; };
   const paths = ['/v1/blocks/any/questions/0', '/v1/catalog?select=*'];
@@ -89,10 +89,85 @@ test('question and mutation routes are closed while the backend is incomplete', 
   const response = await handle(new Request('https://api.example.test/v1/blocks', {
     method: 'POST', headers: { Authorization: `Bearer ${token}` },
   }), env, fetcher);
-  assert.equal(response.status, 405);
-  assert.equal(calls, 0);
+  assert.equal(response.status, 503);
+  assert.equal(calls, 1); // Auth must be verified before parsing a block request.
 });
 
+test('block creation uses verified identity and the atomic database RPC', async () => {
+  const calls = [];
+  const response = await handle(new Request('https://api.example.test/v1/blocks', {
+    method: 'POST', headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ mode: 'exam', size: 40,
+      idempotencyKey: 'request_0123456789',
+      p_user_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      p_owner_user_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' }),
+  }), env, async (input, options) => {
+    calls.push({ path: new URL(input).pathname, options });
+    if (calls.length === 1) return Response.json({ id: userId });
+    return Response.json({ id: '33333333-3333-4333-8333-333333333333',
+      mode: 'exam', size: 40, source: 'trial', replay: false,
+      createdAt: '2026-10-21T00:00:00Z' });
+  });
+  assert.equal(response.status, 201);
+  const sent = JSON.parse(calls[1].options.body);
+  assert.equal(calls[1].path, '/rest/v1/rpc/qynx_create_block');
+  assert.equal(sent.p_user_id, userId);
+  assert.equal(sent.p_owner_user_id, null);
+  assert.equal(Object.keys(sent).length, 5);
+  assert.equal((await response.json()).source, 'trial');
+});
+
+test('question access checks block ownership and current entitlement before R2', async () => {
+  let r2Reads = 0;
+  const blockId = '22222222-2222-4222-8222-222222222222';
+  const questionId = '33333333-3333-4333-8333-333333333333';
+  const restrictedEnv = { ...env, CONTENT: { get: async () => {
+    r2Reads++;
+    return { size: 100, json: async () => ({
+      id: questionId, title: 'Sample', stemHtml: 'Visible question',
+      choices: [{ id: 1, html: 'A', correctPercentage: 99 }],
+      correctAnswerId: 1, explanationHtml: 'Private explanation',
+    }) };
+  } } };
+  const handler = async (input) => {
+    const url = new URL(input);
+    if (url.pathname === '/auth/v1/user') return Response.json({ id: userId });
+    if (url.pathname.endsWith('qynx_blocks')) return Response.json([{
+      id: blockId, user_id: userId, mode: 'exam', access_source: 'paid',
+      trial_grant_id: null, question_count: 40, status: 'active',
+    }]);
+    if (url.pathname.endsWith('qynx_paid_access')) return Response.json([]);
+    return Response.json([]);
+  };
+  const denied = await handle(request(`/v1/blocks/${blockId}/items/0`),
+    restrictedEnv, handler);
+  assert.equal(denied.status, 403);
+  assert.equal(r2Reads, 0);
+
+  const allowed = await handle(request(`/v1/blocks/${blockId}/items/0`),
+    restrictedEnv, async (input, options) => {
+      const url = new URL(input);
+      if (url.pathname.endsWith('qynx_paid_access')) return Response.json([{
+        user_id: userId, starts_at: '2026-01-01T00:00:00Z',
+        expires_at: '2099-01-01T00:00:00Z', status: 'active',
+      }]);
+      if (url.pathname.endsWith('qynx_block_items')) {
+        return Response.json([{ question_id: questionId }]);
+      }
+      if (url.pathname.endsWith('qynx_catalog_questions')) {
+        return Response.json([{ id: questionId, published: true,
+          r2_object_key: `private/v1/questions/${questionId}.json` }]);
+      }
+      return handler(input, options);
+    });
+  assert.equal(allowed.status, 200);
+  const payload = await allowed.json();
+  assert.equal(payload.stemHtml, 'Visible question');
+  assert.equal(payload.correctAnswerId, undefined);
+  assert.equal(payload.explanationHtml, undefined);
+  assert.equal(payload.choices[0].correctPercentage, undefined);
+  assert.equal(r2Reads, 1);
+});
 
 test('missing private binding fails closed even with a valid-looking token', async () => {
   let calls = 0;
