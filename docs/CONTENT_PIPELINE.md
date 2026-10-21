@@ -6,6 +6,30 @@
 
 The source adapter requires SQLite tables `Questions`, `Answers`, `Subjects`, and `Systems`. It reads stem HTML, explanation, correct answer, choices, subject/system IDs and media names from local `db.db`, then copies that database and media to private app storage. The subsequently supplied `db.db` was verified read-only: 3,659 questions and 19,551 answers, with `quick_check = ok`; see `docs/SOURCE_DATABASE_AUDIT.md` for structural findings without content disclosure. The NEO 0.7.11 APK was inspected as a ZIP: it contains local SQL schema assets and the old icon, **not** `db.db` or `media/`. The read-only structure audit confirms schema and basic answer/taxonomy links; the `media/` files, rendering and rights remain unverified.
 
+## Local media audit before any upload
+
+Run the read-only audit from the QYNX repository on the computer that holds
+both files. On Windows (PowerShell, with Python 3 installed):
+
+```powershell
+py -3 tools\audit_qynx_media.py --db "C:\path\to\QBank\db.db" --media "C:\path\to\QBank\media" --report "C:\path\to\qynx-media-audit.json"
+```
+
+Only aggregate counts go in the report; no question text, answer, image or
+filename is exported. Check `sqlite_quick_check = ok`,
+`missing_unique_references = 0`, `duplicate_casefolded_basenames = 0`
+and `unsafe_or_remote_references = 0`. The supplied database alone has
+3,659 questions and 4,949 unique media references. The reported media
+directory should contain the corresponding 4,949 files. Send only this
+aggregate report for review, never R2 credentials.
+
+Cloudflare's eventual destination is **R2 Object Storage > qynx-content-dev >
+Objects**, with public bucket access disabled. Upload individual, converted
+private question objects and controlled media objects after conversion. Do
+not upload the raw SQLite database or a ZIP as a runtime object. For thousands
+of files use a bucket-scoped R2 S3 credential and a local bulk uploader
+(e.g. rclone), then verify object counts before enabling question routes.
+
 ## Conversion plan for content with commercial rights
 
 1. Keep the source corpus offline on your own computer in an encrypted working directory. Make a separate working copy. Do not upload `db.db`, a ZIP, a full JSON export or the media folder to GitHub, this chat, the Android APK or a public bucket.
