@@ -1,5 +1,5 @@
 {
-  "name": "qynx-api-dev",
+  "name": "qynx-medical-qbank",
   "main": "src/index.mjs",
   "compatibility_date": "2026-10-21",
   "r2_buckets": [
