@@ -7,5 +7,13 @@
       "binding": "CONTENT",
       "bucket_name": "qynx-content-dev"
     }
-  ]
+  ],
+  "previews": {
+    "r2_buckets": [
+      {
+        "binding": "CONTENT",
+        "bucket_name": "qynx-content-dev"
+      }
+    ]
+  }
 }
