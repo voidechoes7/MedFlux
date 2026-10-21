@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:video_player/video_player.dart';
 
 /// Displays only the current server-authorized question. No persistent
 /// question cache, local SQLite import, or R2 object URL is used.
@@ -203,6 +204,35 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     ],
   );
 
+  Widget _attachments(Map<String, dynamic> question) {
+    final ids = (question['attachedMediaIds'] as List?) ?? const [];
+    final entries = (question['media'] as List?) ?? const [];
+    final inline = '${question['stemHtml'] ?? ''} '
+        '${(question['choices'] as List? ?? const []).map((choice) =>
+          choice is Map ? choice['html'] ?? '' : '').join(' ')}';
+    final visible = entries.where((entry) => entry is Map &&
+      ids.contains(entry['id']) && entry['id'] is String).toList();
+    if (visible.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      for (final entry in visible)
+        if (entry is Map) ...[
+          if (entry['mime'] == 'video/mp4' || entry['mime'] == 'audio/mpeg')
+            _StreamMedia(
+              key: ValueKey('${widget.blockId}-$_position-${entry['id']}'),
+              api: _api, blockId: widget.blockId, position: _position,
+              mediaId: entry['id'] as String,
+              audioOnly: entry['mime'] == 'audio/mpeg',
+            )
+          else if (!inline.contains('qynx-media:${entry['id']}'))
+            _QuestionMedia(
+              key: ValueKey('${widget.blockId}-$_position-${entry['id']}'),
+              api: _api, blockId: widget.blockId, position: _position,
+              mediaId: entry['id'] as String,
+            ),
+        ],
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final size = _block?['size'] as int? ?? 0;
@@ -224,6 +254,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
             Text('${_question!['title'] ?? ''}',
               style: Theme.of(context).textTheme.titleLarge),
             _html('${_question!['stemHtml'] ?? ''}'),
+            _attachments(_question!),
             const Divider(),
             for (final choice in choices)
               if (choice is Map && choice['id'] is int)
@@ -262,6 +293,90 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
         ],
       )),
     );
+  }
+}
+
+/// ExoPlayer requests small byte ranges from the Worker with the current
+/// bearer token; no full media object is downloaded into app storage.
+class _StreamMedia extends StatefulWidget {
+  const _StreamMedia({required this.api, required this.blockId,
+    required this.position, required this.mediaId,
+    required this.audioOnly, super.key});
+  final QynxApi api;
+  final String blockId;
+  final int position;
+  final String mediaId;
+  final bool audioOnly;
+
+  @override
+  State<_StreamMedia> createState() => _StreamMediaState();
+}
+
+class _StreamMediaState extends State<_StreamMedia> {
+  VideoPlayerController? _player;
+  bool _ready = false;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    try {
+      final player = VideoPlayerController.networkUrl(
+        widget.api.mediaUri(widget.blockId, widget.position, widget.mediaId),
+        httpHeaders: widget.api.mediaHeaders(),
+      );
+      _player = player;
+      player.addListener(_changed);
+      player.initialize().then((_) {
+        if (mounted) setState(() => _ready = true);
+      }, onError: (Object _) {
+        if (mounted) setState(() => _failed = true);
+      });
+    } catch (_) {
+      _failed = true;
+    }
+  }
+
+  void _changed() {
+    if (mounted && _ready) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _player?.removeListener(_changed);
+    _player?.pause();
+    _player?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_failed) return const Text('Media playback unavailable.');
+    final player = _player;
+    if (!_ready || player == null) return const LinearProgressIndicator();
+    final value = player.value;
+    final duration = value.duration.inMilliseconds;
+    final position = value.position.inMilliseconds;
+    return Column(children: [
+      if (!widget.audioOnly)
+        AspectRatio(
+          aspectRatio: value.aspectRatio > 0 ? value.aspectRatio : 16 / 9,
+          child: VideoPlayer(player),
+        ),
+      Row(children: [
+        IconButton(
+          tooltip: value.isPlaying ? 'Pause' : 'Play',
+          icon: Icon(value.isPlaying ? Icons.pause : Icons.play_arrow),
+          onPressed: () => value.isPlaying ? player.pause() : player.play(),
+        ),
+        Expanded(child: Slider(
+          value: position.clamp(0, duration).toDouble(),
+          max: duration > 0 ? duration.toDouble() : 1,
+          onChanged: duration <= 0 ? null : (milliseconds) =>
+            player.seekTo(Duration(milliseconds: milliseconds.toInt())),
+        )),
+      ]),
+    ]);
   }
 }
 
