@@ -60,6 +60,15 @@ def referenced_names(connection):
                 unsafe += 1
             else:
                 refs[name] += 1
+    for (html,) in connection.execute("SELECT answerText FROM Answers"):
+        parser = ImageSources()
+        parser.feed(html or "")
+        for raw in parser.sources:
+            name = canonical_name(raw)
+            if name is None:
+                unsafe += 1
+            else:
+                refs[name] += 1
     return refs, unsafe
 
 
