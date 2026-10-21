@@ -40,6 +40,32 @@ of files use a bucket-scoped R2 S3 credential and a local bulk uploader
 
 R2 dashboard upload is suitable for a few test objects. For thousands of media files use a CLI with resumable/retry behavior and local verification. A direct upload of `db.db` would create one large object that an incorrectly authorized route could leak wholesale and would not provide efficient one-question delivery. An R2 object being private does **not** stop an authorized user from copying visible content.
 
+## Local conversion validated against the supplied personal package
+
+The four uploaded parts formed one complete ZIP with 4,949 media files.
+Their ZIP CRC checks pass. Every unique database media reference, including
+answer-choice HTML, resolves to exactly one archive member; there are no
+unreferenced archive members. The converter identified 17 PNG images named
+`.jpg`, one JPEG named `.png`, and two references to a missing parent
+question. It uses actual file signatures for media MIME types and keeps the
+two orphaned questions as independent items.
+
+Run `tools/prepare_private_content.py` on your computer with Python 3:
+
+```powershell
+py -3 tools\prepare_private_content.py --db "C:\path\to\QBank\db.db" --media "C:\path\to\QBank\media" --out "C:\path\to\qynx-private-staging" --version 1
+```
+
+The output has exactly 3,659 private question JSON files and 4,949 private
+media files under `r2/private/v1/`. The CSV catalog and private manifest stay
+**outside** the `r2/` directory, and must never be copied to the bucket
+alongside public assets or sent in chat. A future conversion must pass
+`--previous-manifest` so question IDs remain stable for synchronized progress.
+The converter is not an app-facing importer: the admin app will publish
+approved content after server-side validation. Do not expose raw upload routes
+to students. The Worker currently has no delivery or publish routes; therefore
+do not upload this staging directory yet.
+
 ## UX and network behavior
 
 The Android app can show the **entire catalog** (topics and aggregate question counts) to a registered trial or unpaid account. Creating a block, obtaining a question and revealing a solution always require online authorization. On paid plans, all licensed questions can be selected by the server across blocks, subject to reasonable request limits. During trial the server permits exactly two blocks of 40: one tutor, one exam, within 24 hours from approval. Locally cache non-sensitive catalog counts and aggregate progress if useful; do not persist stems, explanations, answer keys or images. Hold one displayed question and its bounded media in memory, clear on background/sign-out, and re-fetch after a network interruption.
