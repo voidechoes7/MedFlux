@@ -72,7 +72,7 @@ class QynxApi {
       final bytes = BytesBuilder(copy: false);
       await for (final chunk in response.timeout(const Duration(seconds: 30))) {
         bytes.add(chunk);
-        if (bytes.length > 5_000_000) {
+        if (bytes.length > 5000000) {
           throw const QynxApiException('The media response is too large.');
         }
       }
