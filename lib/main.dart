@@ -1,14 +1,29 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
-/// Foundation build: inherited local-content and activation flows stay unreachable
-/// until QYNX account authorization, private delivery, and progress are implemented.
-void main() {
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'src/data/cloud_config.dart';
+import 'src/data/qynx_api.dart';
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const QynxFoundationApp());
+  final configured = CloudConfig.supabaseUrl.startsWith('https://') &&
+      !CloudConfig.supabaseUrl.contains('example.supabase.co') &&
+      CloudConfig.publishableKey.startsWith('sb_publishable_') &&
+      !CloudConfig.publishableKey.contains('REPLACE_WITH_YOUR_OWN');
+  if (configured) {
+    await Supabase.initialize(
+      url: CloudConfig.supabaseUrl,
+      anonKey: CloudConfig.publishableKey,
+    );
+  }
+  runApp(QynxApp(configured: configured));
 }
 
-class QynxFoundationApp extends StatelessWidget {
-  const QynxFoundationApp({super.key});
+class QynxApp extends StatelessWidget {
+  const QynxApp({super.key, required this.configured});
+  final bool configured;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -16,39 +31,244 @@ class QynxFoundationApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF256BDB),
+            seedColor: const Color(0xFF00C8E8),
             brightness: Brightness.dark,
           ),
           useMaterial3: true,
         ),
-        home: Scaffold(
-          body: SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Image.asset('assets/branding/qynx_logo.jpg',
-                          width: 160, height: 160),
-                      const SizedBox(height: 24),
-                      const Text('QYNX QBank',
-                          style: TextStyle(
-                              fontSize: 28, fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'Development build. Account access and the private '
-                        'question service are being prepared.',
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                  ),
-                ),
+        home: configured
+            ? const _AccountGate()
+            : const Scaffold(
+                body: Center(child: Text(
+                  'QYNX development configuration is required before sign-in.',
+                  textAlign: TextAlign.center,
+                )),
               ),
-            ),
-          ),
-        ),
       );
+}
+
+class _AccountGate extends StatefulWidget {
+  const _AccountGate();
+  @override
+  State<_AccountGate> createState() => _AccountGateState();
+}
+
+class _AccountGateState extends State<_AccountGate> {
+  StreamSubscription<AuthState>? _subscription;
+  Session? _session;
+
+  @override
+  void initState() {
+    super.initState();
+    final auth = Supabase.instance.client.auth;
+    _session = auth.currentSession;
+    _subscription = auth.onAuthStateChange.listen((state) {
+      if (mounted) setState(() => _session = state.session);
+    }, onError: (Object error, StackTrace stack) {
+      if (mounted) setState(() => _session = null);
+    });
+  }
+
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _session == null
+      ? const _LoginPage()
+      : _CatalogPage(key: ValueKey(_session!.user.id));
+}
+
+class _LoginPage extends StatefulWidget {
+  const _LoginPage();
+  @override
+  State<_LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends State<_LoginPage> {
+  final _form = GlobalKey<FormState>();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  bool _creating = false;
+  bool _busy = false;
+  String? _message;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_form.currentState!.validate() || _busy) return;
+    setState(() { _busy = true; _message = null; });
+    try {
+      final auth = Supabase.instance.client.auth;
+      final email = _email.text.trim();
+      if (_creating) {
+        final result = await auth.signUp(email: email, password: _password.text);
+        if (mounted && result.session == null) {
+          setState(() => _message =
+              'Check your email to confirm your account, then sign in.');
+        }
+      } else {
+        await auth.signInWithPassword(email: email, password: _password.text);
+      }
+    } on AuthException {
+      if (mounted) setState(() => _message =
+          'Check your email, password, and confirmation status.');
+    } catch (_) {
+      if (mounted) setState(() => _message = 'Unable to connect. Try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: SafeArea(child: Center(child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Form(key: _form, child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Image.asset('assets/branding/qynx_logo.jpg', height: 132),
+                const SizedBox(height: 18),
+                Text(_creating ? 'Create a QYNX account' : 'Sign in to QYNX',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.headlineSmall),
+                const SizedBox(height: 24),
+                TextFormField(
+                  controller: _email,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                  decoration: const InputDecoration(labelText: 'Email'),
+                  validator: (v) => v == null || !v.contains('@')
+                      ? 'Enter your email address.' : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _password,
+                  obscureText: true,
+                  autofillHints: [_creating
+                      ? AutofillHints.newPassword : AutofillHints.password],
+                  decoration: const InputDecoration(labelText: 'Password'),
+                  validator: (v) => v == null || v.isEmpty
+                      ? 'Enter your password.' : null,
+                ),
+                if (_message != null) ...[
+                  const SizedBox(height: 12),
+                  Text(_message!, textAlign: TextAlign.center),
+                ],
+                const SizedBox(height: 18),
+                FilledButton(
+                  onPressed: _busy ? null : _submit,
+                  child: Text(_busy ? 'Please wait…' :
+                      (_creating ? 'Create account' : 'Sign in')),
+                ),
+                TextButton(
+                  onPressed: _busy ? null : () => setState(() {
+                    _creating = !_creating;
+                    _message = null;
+                  }),
+                  child: Text(_creating
+                      ? 'Already have an account? Sign in'
+                      : 'New to QYNX? Create an account'),
+                ),
+              ],
+            )),
+          ),
+        ))),
+      );
+}
+
+class _CatalogPage extends StatefulWidget {
+  const _CatalogPage({super.key});
+  @override
+  State<_CatalogPage> createState() => _CatalogPageState();
+}
+
+class _CatalogPageState extends State<_CatalogPage> {
+  Map<String, dynamic>? _account;
+  Map<String, dynamic>? _catalog;
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    if (_busy) return;
+    setState(() { _busy = true; _error = null; });
+    try {
+      final api = QynxApi(Supabase.instance.client);
+      final results = await Future.wait([api.me(), api.catalog()]);
+      if (mounted) setState(() {
+        _account = results[0];
+        _catalog = results[1];
+      });
+    } on QynxApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Unable to connect. Try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final subjects = (_catalog?['subjects'] as List?) ?? const [];
+    final access = _account?['access'] as String? ?? 'unknown';
+    final expiresAt = _account?['expiresAt'] as String?;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('QYNX QBank'),
+        actions: [
+          IconButton(tooltip: 'Refresh',
+            onPressed: _busy ? null : _refresh,
+            icon: const Icon(Icons.refresh)),
+          IconButton(tooltip: 'Sign out',
+            onPressed: () => Supabase.instance.client.auth.signOut(),
+            icon: const Icon(Icons.logout)),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(padding: const EdgeInsets.all(20), children: [
+          if (_busy) const LinearProgressIndicator(),
+          if (_error != null) Text(_error!),
+          if (_account != null) Card(child: ListTile(
+            title: Text('Access: ${access.toUpperCase()}'),
+            subtitle: Text(expiresAt == null
+                ? 'Your access status is checked by the server.'
+                : 'Expires: ${DateTime.parse(expiresAt).toLocal()}'),
+          )),
+          const SizedBox(height: 16),
+          Text('Step 1 subjects',
+              style: Theme.of(context).textTheme.titleLarge),
+          if (subjects.isEmpty && !_busy)
+            const Padding(padding: EdgeInsets.only(top: 14),
+              child: Text('The question catalog is not available yet.')),
+          for (final item in subjects)
+            if (item is Map)
+              ListTile(
+                title: Text('${item['name'] ?? ''}'),
+                trailing: Text('${item['questionCount'] ?? 0} questions'),
+              ),
+          const SizedBox(height: 16),
+          const Text('Question blocks will be enabled after server authorization '
+              'and progress synchronization are verified.'),
+        ]),
+      ),
+    );
+  }
 }
