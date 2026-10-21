@@ -92,3 +92,14 @@ test('question and mutation routes are closed while the backend is incomplete', 
   assert.equal(response.status, 405);
   assert.equal(calls, 0);
 });
+
+
+test('missing private binding fails closed even with a valid-looking token', async () => {
+  let calls = 0;
+  const response = await handle(request('/v1/catalog'), {
+    ...env, CONTENT: undefined,
+  }, () => { calls++; });
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: 'SERVICE_UNAVAILABLE' });
+  assert.equal(calls, 0);
+});
