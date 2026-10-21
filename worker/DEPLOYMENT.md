@@ -2,6 +2,12 @@
 
 The connected repository is `voidechoes7/QYNX-Medical-Qbank`, with Cloudflare Builds rooted at `/worker`. The current development deployment follows `codex/qynx-secure-foundation`. Cloudflare build IDs and Worker version IDs differ from Git commit IDs; open a build to see its source commit.
 
+## Cloudflare build settings
+
+In Cloudflare **Settings > Builds**, keep both **Production** and **Previews Base** rooted at `/worker`. The production command is `npx wrangler deploy`; the Preview command is `npx wrangler preview`. The Worker configuration is `worker/wrangler.jsonc`, not a file at the repository root. The Preview root directory is a separate dashboard setting and must be saved there even when the Production root already shows `/worker`.
+
+A successful production deployment does not prove the PR Preview build succeeded. Check the latest PR Preview build separately after changing Preview settings; its log should detect `worker/package.json` and must no longer report a missing `previews` block.
+
 ## Runtime configuration
 
 `wrangler.jsonc` defines the public QYNX Supabase project URL and a private R2 binding named `CONTENT` to `qynx-content-dev`. Previews have their own explicit URL and development R2 binding. Do not place question objects in a preview-accessible bucket until preview access and storage isolation have been reviewed.
