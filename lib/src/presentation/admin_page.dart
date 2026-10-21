@@ -51,7 +51,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       final claims = jsonDecode(utf8.decode(base64Url.decode(
         base64Url.normalize(token.split('.')[1])))) as Map<String, dynamic>;
       return claims['aal'] == 'aal2';
-    } catch {
+    } catch (_) {
       return false;
     }
   }
