@@ -268,6 +268,50 @@ async function createBlock(request, userId, env, base, fetcher) {
   }, result.replay ? 200 : 201);
 }
 
+async function blockSummary(userId, env, base, fetcher, blockId = null) {
+  const filters = { user_id: `eq.${userId}`,
+    order: 'created_at.desc', limit: blockId ? '1' : '30' };
+  if (blockId) filters.id = `eq.${blockId}`;
+  const blocks = await rows(base, env, 'qynx_blocks',
+    'id,mode,access_source,question_count,status,created_at,finished_at',
+    filters, fetcher);
+  if (blockId && !blocks.length) return json({ error: 'NOT_FOUND' }, 404);
+  const clean = (block) => ({
+    id: block.id, mode: block.mode, source: block.access_source,
+    size: block.question_count, status: block.status,
+    createdAt: block.created_at, finishedAt: block.finished_at,
+  });
+  if (!blockId) return json({ blocks: blocks.map(clean) });
+  const attempts = await rows(base, env, 'qynx_attempts',
+    'position,selected_answer,answered_at',
+    { block_id: `eq.${blockId}`, order: 'position.asc', limit: '40' },
+    fetcher);
+  return json({ ...clean(blocks[0]), attempts: attempts.map((entry) => ({
+    position: entry.position, selectedAnswer: entry.selected_answer,
+    answeredAt: entry.answered_at,
+  })) });
+}
+
+async function finishBlock(userId, env, base, fetcher, blockId) {
+  const response = await fetcher(new URL('/rest/v1/rpc/qynx_finish_block', base), {
+    method: 'POST',
+    headers: { apikey: env.SUPABASE_SECRET_KEY,
+      'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      p_user_id: userId,
+      p_owner_user_id: UUID.test(env.OWNER_USER_ID ?? '') ?
+        env.OWNER_USER_ID : null,
+      p_block_id: blockId,
+    }), cache: 'no-store',
+  });
+  if (!response.ok) throw new Error('Finish transaction unavailable');
+  const result = await response.json();
+  if (result?.error) return json({ error: result.error },
+    result.error === 'NOT_FOUND' ? 404 : 403);
+  return json({ id: result.id, finishedAt: result.finishedAt,
+    replay: result.replay });
+}
+
 async function resolveQuestion(userId, env, base, fetcher, blockId, index) {
   const position = Number(index);
   if (!UUID.test(blockId) || !/^(0|[1-9][0-9]?)$/.test(index) ||
@@ -379,6 +423,27 @@ async function answer(request, userId, env, base, fetcher, blockId, index) {
   });
 }
 
+async function solution(userId, env, base, fetcher, blockId, index) {
+  const resolved = await resolveQuestion(userId, env, base, fetcher,
+    blockId, index);
+  if (resolved instanceof Response) return resolved;
+  if (resolved.block.mode === 'exam' &&
+      resolved.block.status !== 'finished') {
+    return json({ error: 'EXAM_IN_PROGRESS' }, 403);
+  }
+  if (resolved.block.mode === 'tutor') {
+    const attempt = await rows(base, env, 'qynx_attempts', 'position',
+      { block_id: `eq.${blockId}`,
+        position: `eq.${resolved.position}`, limit: '1' }, fetcher);
+    if (!attempt.length) return json({ error: 'ANSWER_REQUIRED' }, 403);
+  }
+  return json({
+    correctAnswerId: resolved.content.correctAnswerId,
+    explanationHtml: resolved.content.explanationHtml,
+    references: resolved.content.references,
+  });
+}
+
 async function media(userId, env, base, fetcher, blockId, index, mediaId,
   rangeHeader) {
   if (!UUID.test(mediaId)) return json({ error: 'NOT_FOUND' }, 404);
@@ -448,26 +513,37 @@ export async function handle(request, env, fetcher = fetch) {
       .exec(url.pathname);
     const answerItem = /^\/v1\/blocks\/([0-9a-f-]{36})\/items\/([0-9]{1,2})\/answer$/i
       .exec(url.pathname);
+    const solutionItem = /^\/v1\/blocks\/([0-9a-f-]{36})\/items\/([0-9]{1,2})\/solution$/i
+      .exec(url.pathname);
+    const blockRoute = /^\/v1\/blocks\/([0-9a-f-]{36})$/i
+      .exec(url.pathname);
+    const finishRoute = /^\/v1\/blocks\/([0-9a-f-]{36})\/finish$/i
+      .exec(url.pathname);
     const mediaItem = /^\/v1\/blocks\/([0-9a-f-]{36})\/items\/([0-9]{1,2})\/media\/([0-9a-f-]{36})$/i
       .exec(url.pathname);
     const adminLookup = /^\/v1\/admin\/order\/([A-HJ-NP-Z2-9]{12})$/
       .exec(url.pathname);
     const known = ['/v1/me', '/v1/catalog', '/v1/blocks',
       '/v1/link-code', '/v1/admin/access'].includes(url.pathname);
-    if (!known && !item && !mediaItem && !adminLookup && !answerItem) {
+    if (!known && !item && !mediaItem && !adminLookup && !answerItem &&
+        !solutionItem && !blockRoute && !finishRoute) {
       return json({ error: 'NOT_FOUND' }, 404);
     }
     if (request.method !== 'GET' &&
-        !(request.method === 'POST' && (answerItem ||
+        !(request.method === 'POST' && (answerItem || finishRoute ||
           ['/v1/blocks', '/v1/link-code',
             '/v1/admin/access'].includes(url.pathname)))) {
       return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
     }
-    if (request.method === 'GET' && ['/v1/blocks', '/v1/link-code',
+    if (request.method === 'GET' && ['/v1/link-code',
       '/v1/admin/access'].includes(url.pathname)) {
       return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
     }
-    if (request.method === 'GET' && answerItem) {
+    if (request.method === 'GET' && (answerItem || finishRoute)) {
+      return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
+    }
+    if (request.method === 'POST' &&
+        (blockRoute || solutionItem || item || mediaItem)) {
       return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
     }
     const base = configured(env);
@@ -493,8 +569,21 @@ export async function handle(request, env, fetcher = fetch) {
       return answer(request, userId, env, base, fetcher,
         answerItem[1], answerItem[2]);
     }
+    if (finishRoute) {
+      return finishBlock(userId, env, base, fetcher, finishRoute[1]);
+    }
     if (request.method === 'POST') {
       return createBlock(request, userId, env, base, fetcher);
+    }
+    if (url.pathname === '/v1/blocks') {
+      return blockSummary(userId, env, base, fetcher);
+    }
+    if (blockRoute) {
+      return blockSummary(userId, env, base, fetcher, blockRoute[1]);
+    }
+    if (solutionItem) {
+      return solution(userId, env, base, fetcher,
+        solutionItem[1], solutionItem[2]);
     }
     if (mediaItem) {
       // A media range is request metadata; it is never accepted from JSON.
