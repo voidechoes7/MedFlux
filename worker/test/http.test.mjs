@@ -200,6 +200,60 @@ test('link code is created server-side and stored only as a hash', async () => {
   assert.ok(!JSON.stringify(persisted).includes(result.code));
 });
 
+test('tutor feedback follows an atomic recorded answer; exam feedback stays hidden', async () => {
+  const blockId = '22222222-2222-4222-8222-222222222222';
+  const questionId = '33333333-3333-4333-8333-333333333333';
+  let mode = 'tutor';
+  let rpcBody;
+  const content = { id: questionId, title: 'Sample',
+    stemHtml: 'Visible question',
+    choices: [{ id: 1, html: 'A' }, { id: 2, html: 'B' }],
+    correctAnswerId: 2, explanationHtml: 'Detailed reasoning',
+    references: [] };
+  const bucket = { get: async () => ({
+    size: 100, json: async () => content,
+  }) };
+  const fetcher = async (input, options) => {
+    const url = new URL(input);
+    if (url.pathname === '/auth/v1/user') return Response.json({ id: userId });
+    if (url.pathname.endsWith('qynx_blocks')) return Response.json([{
+      id: blockId, user_id: userId, mode, access_source: 'paid',
+      trial_grant_id: null, question_count: 40, status: 'active',
+    }]);
+    if (url.pathname.endsWith('qynx_paid_access')) return Response.json([{
+      user_id: userId, starts_at: '2026-01-01T00:00:00Z',
+      expires_at: '2099-01-01T00:00:00Z', status: 'active',
+    }]);
+    if (url.pathname.endsWith('qynx_block_items')) {
+      return Response.json([{ question_id: questionId }]);
+    }
+    if (url.pathname.endsWith('qynx_catalog_questions')) {
+      return Response.json([{ id: questionId, published: true,
+        r2_object_key: `private/v1/questions/${questionId}.json` }]);
+    }
+    if (url.pathname.endsWith('qynx_answer_item')) {
+      rpcBody = JSON.parse(options.body);
+      return Response.json({ selectedAnswer: 1,
+        answeredAt: '2026-10-21T00:00:00Z', replay: false });
+    }
+    return Response.json([]);
+  };
+  const make = () => new Request(
+    `https://api.example.test/v1/blocks/${blockId}/items/0/answer`,
+    { method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ selectedAnswer: 1,
+        p_user_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' }) });
+  const tutor = await handle(make(), { ...env, CONTENT: bucket }, fetcher);
+  assert.equal(tutor.status, 200);
+  assert.equal(rpcBody.p_user_id, userId);
+  assert.equal((await tutor.json()).correctAnswerId, 2);
+  mode = 'exam';
+  const exam = await handle(make(), { ...env, CONTENT: bucket }, fetcher);
+  assert.equal(exam.status, 200);
+  assert.equal((await exam.json()).explanationHtml, undefined);
+});
+
 test('missing private binding fails closed even with a valid-looking token', async () => {
   let calls = 0;
   const response = await handle(request('/v1/catalog'), {
@@ -209,3 +263,4 @@ test('missing private binding fails closed even with a valid-looking token', asy
   assert.deepEqual(await response.json(), { error: 'SERVICE_UNAVAILABLE' });
   assert.equal(calls, 0);
 });
+
