@@ -44,6 +44,114 @@ async function authenticatedUser(request, env, base, fetcher) {
   return UUID.test(user?.id ?? '') ? user.id : null;
 }
 
+function verifiedAal(request, userId) {
+  try {
+    // Only inspect the SAME JWT that /auth/v1/user already accepted.
+    const token = request.headers.get('Authorization')?.slice(7) ?? '';
+    const encoded = token.split('.')[1];
+    const claims = JSON.parse(atob(encoded.replace(/-/g, '+').replace(/_/g, '/')));
+    return claims.sub === userId && claims.aal === 'aal2';
+  } catch {
+    return false;
+  }
+}
+
+async function ownerAuthorized(request, userId, env, base, fetcher) {
+  if (userId !== env.OWNER_USER_ID || !verifiedAal(request, userId)) {
+    return false;
+  }
+  const records = await rows(base, env, 'qynx_admins', 'active',
+    { user_id: `eq.${userId}`, limit: '1' }, fetcher);
+  return records[0]?.active === true;
+}
+
+async function codeHash(code) {
+  const bytes = await crypto.subtle.digest('SHA-256',
+    new TextEncoder().encode(`qynx-order-v1:${code}`));
+  return `\\x${[...new Uint8Array(bytes)]
+    .map((part) => part.toString(16).padStart(2, '0')).join('')}`;
+}
+
+async function linkCode(userId, env, base, fetcher) {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const random = crypto.getRandomValues(new Uint8Array(12));
+  const code = [...random].map((value) => alphabet[value & 31]).join('');
+  const expiresAt = new Date(Date.now() + 14 * 86400_000).toISOString();
+  const url = new URL('/rest/v1/qynx_accounts', base);
+  url.searchParams.set('on_conflict', 'user_id');
+  const response = await fetcher(url, {
+    method: 'POST',
+    headers: {
+      apikey: env.SUPABASE_SECRET_KEY,
+      'Content-Type': 'application/json',
+      Prefer: 'resolution=merge-duplicates',
+    },
+    body: JSON.stringify({
+      user_id: userId, order_code_hash: await codeHash(code),
+      order_code_expires_at: expiresAt,
+    }),
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new Error('Link code unavailable');
+  return json({ code, expiresAt });
+}
+
+async function lookupCode(code, env, base, fetcher) {
+  if (!/^[A-HJ-NP-Z2-9]{12}$/.test(code)) return null;
+  const records = await rows(base, env, 'qynx_accounts',
+    'user_id,created_at,order_code_expires_at',
+    { order_code_hash: `eq.${await codeHash(code)}`,
+      limit: '1' }, fetcher);
+  const record = records[0];
+  if (!record || Date.parse(record.order_code_expires_at) <= Date.now()) {
+    return null;
+  }
+  return record;
+}
+
+async function changeAccess(request, actorId, env, base, fetcher) {
+  let body;
+  try {
+    const raw = await request.text();
+    if (raw.length > 1024) return json({ error: 'INVALID_REQUEST' }, 400);
+    body = JSON.parse(raw);
+  } catch {
+    return json({ error: 'INVALID_REQUEST' }, 400);
+  }
+  if (!body || !/^[A-HJ-NP-Z2-9]{12}$/.test(body.code ?? '') ||
+      !['approve_trial','grant','renew','suspend','resume','revoke']
+        .includes(body.action) ||
+      (['grant','renew'].includes(body.action) &&
+        (![1,3,6].includes(body.months) ||
+          typeof body.reference !== 'string' ||
+          body.reference.length < 3 || body.reference.length > 100))) {
+    return json({ error: 'INVALID_REQUEST' }, 400);
+  }
+  const account = await lookupCode(body.code, env, base, fetcher);
+  if (!account) return json({ error: 'ACCOUNT_NOT_FOUND' }, 404);
+  const rpc = new URL('/rest/v1/rpc/qynx_change_access', base);
+  const response = await fetcher(rpc, {
+    method: 'POST',
+    headers: {
+      apikey: env.SUPABASE_SECRET_KEY,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      p_actor: actorId, p_owner: env.OWNER_USER_ID,
+      p_subject: account.user_id, p_action: body.action,
+      p_months: ['grant','renew'].includes(body.action) ?
+        body.months : null,
+      p_reference: typeof body.reference === 'string' ?
+        body.reference.slice(0, 100) : null,
+    }),
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new Error('Access update unavailable');
+  const result = await response.json();
+  if (result?.error) return json({ error: result.error }, 409);
+  return json(result);
+}
+
 async function rows(base, env, table, fields, filter, fetcher) {
   const url = new URL(`/rest/v1/${table}`, base);
   url.searchParams.set('select', fields);
@@ -160,7 +268,7 @@ async function createBlock(request, userId, env, base, fetcher) {
   }, result.replay ? 200 : 201);
 }
 
-async function question(request, userId, env, base, fetcher, blockId, index) {
+async function resolveQuestion(userId, env, base, fetcher, blockId, index) {
   const position = Number(index);
   if (!UUID.test(blockId) || !/^(0|[1-9][0-9]?)$/.test(index) ||
       position >= 40) return json({ error: 'NOT_FOUND' }, 404);
@@ -198,6 +306,14 @@ async function question(request, userId, env, base, fetcher, blockId, index) {
   if (content.id !== item.question_id || !Array.isArray(content.choices)) {
     throw new Error('Question mismatch');
   }
+  return { block, content, position };
+}
+
+async function question(userId, env, base, fetcher, blockId, index) {
+  const resolved = await resolveQuestion(userId, env, base, fetcher,
+    blockId, index);
+  if (resolved instanceof Response) return resolved;
+  const { block, content, position } = resolved;
   const cleanChoices = content.choices.map(({ id, html }) => ({ id, html }));
   // An exam only reveals answers after finishing; Tutor reveal also follows
   // a server-recorded answer. This initial read contains no solution.
@@ -210,6 +326,64 @@ async function question(request, userId, env, base, fetcher, blockId, index) {
   });
 }
 
+async function media(userId, env, base, fetcher, blockId, index, mediaId,
+  rangeHeader) {
+  if (!UUID.test(mediaId)) return json({ error: 'NOT_FOUND' }, 404);
+  const resolved = await resolveQuestion(userId, env, base, fetcher,
+    blockId, index);
+  if (resolved instanceof Response) return resolved;
+  const record = (resolved.content.media ?? []).find(
+    (entry) => entry.id === mediaId);
+  if (!record || !/^private\/v[1-9][0-9]*\/media\/[0-9a-f-]{36}\.(jpg|png|gif|mp4|mp3)$/.test(
+    record.key ?? '')) return json({ error: 'NOT_FOUND' }, 404);
+  const types = {
+    jpg: 'image/jpeg', png: 'image/png', gif: 'image/gif',
+    mp4: 'video/mp4', mp3: 'audio/mpeg',
+  };
+  const ext = record.key.split('.').pop();
+  if (record.mime !== types[ext]) throw new Error('Invalid media type');
+  // A small byte range lets Android buffer video without storing the file.
+  // Disallow unrestricted range requests and never return a public R2 URL.
+  if (ext === 'mp4' && !rangeHeader) {
+    return json({ error: 'RANGE_REQUIRED' }, 416);
+  }
+  let range;
+  if (rangeHeader) {
+    const match = /^bytes=([0-9]+)-([0-9]*)$/.exec(rangeHeader);
+    if (!match) return json({ error: 'INVALID_RANGE' }, 416);
+    const start = Number(match[1]);
+    const end = match[2] ? Number(match[2]) : start + 1_048_575;
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
+        end < start || end - start >= 1_048_576) {
+      return json({ error: 'INVALID_RANGE' }, 416);
+    }
+    range = { offset: start, length: end - start + 1 };
+  }
+  const object = await env.CONTENT.get(record.key, range ? { range } : {});
+  if (!object || object.size > 80_000_000 ||
+      (!range && object.size > 5_000_000)) {
+    throw new Error('Media unavailable');
+  }
+  const headers = {
+    ...SAFE_HEADERS,
+    'Content-Type': record.mime,
+    'Content-Disposition': 'inline',
+    'Accept-Ranges': 'bytes',
+  };
+  if (range) {
+    const realStart = object.range?.offset;
+    const realLength = object.range?.length;
+    if (realStart !== range.offset || !realLength) {
+      return json({ error: 'INVALID_RANGE' }, 416);
+    }
+    headers['Content-Range'] =
+      `bytes ${realStart}-${realStart + realLength - 1}/${object.size}`;
+  }
+  return new Response(object.body, {
+    status: range ? 206 : 200, headers,
+  });
+}
+
 export async function handle(request, env, fetcher = fetch) {
   try {
     const url = new URL(request.url);
@@ -219,21 +393,53 @@ export async function handle(request, env, fetcher = fetch) {
     if (url.search) return json({ error: 'NOT_FOUND' }, 404);
     const item = /^\/v1\/blocks\/([0-9a-f-]{36})\/items\/([0-9]{1,2})$/i
       .exec(url.pathname);
-    const known = ['/v1/me', '/v1/catalog', '/v1/blocks'].includes(url.pathname);
-    if (!known && !item) {
+    const mediaItem = /^\/v1\/blocks\/([0-9a-f-]{36})\/items\/([0-9]{1,2})\/media\/([0-9a-f-]{36})$/i
+      .exec(url.pathname);
+    const adminLookup = /^\/v1\/admin\/order\/([A-HJ-NP-Z2-9]{12})$/
+      .exec(url.pathname);
+    const known = ['/v1/me', '/v1/catalog', '/v1/blocks',
+      '/v1/link-code', '/v1/admin/access'].includes(url.pathname);
+    if (!known && !item && !mediaItem && !adminLookup) {
       return json({ error: 'NOT_FOUND' }, 404);
     }
     if (request.method !== 'GET' &&
-        !(request.method === 'POST' && url.pathname === '/v1/blocks')) {
+        !(request.method === 'POST' && ['/v1/blocks', '/v1/link-code',
+          '/v1/admin/access'].includes(url.pathname))) {
+      return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
+    }
+    if (request.method === 'GET' && ['/v1/blocks', '/v1/link-code',
+      '/v1/admin/access'].includes(url.pathname)) {
       return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
     }
     const base = configured(env);
     const userId = await authenticatedUser(request, env, base, fetcher);
     if (!userId) return json({ error: 'UNAUTHORIZED' }, 401);
+    if (adminLookup || url.pathname === '/v1/admin/access') {
+      if (!await ownerAuthorized(request, userId, env, base, fetcher)) {
+        return json({ error: 'FORBIDDEN' }, 403);
+      }
+      if (adminLookup) {
+        const account = await lookupCode(adminLookup[1], env, base, fetcher);
+        return account
+          ? json({ userId: account.user_id, createdAt: account.created_at,
+            codeExpiresAt: account.order_code_expires_at })
+          : json({ error: 'ACCOUNT_NOT_FOUND' }, 404);
+      }
+      return changeAccess(request, userId, env, base, fetcher);
+    }
+    if (request.method === 'POST' && url.pathname === '/v1/link-code') {
+      return linkCode(userId, env, base, fetcher);
+    }
     if (request.method === 'POST') {
       return createBlock(request, userId, env, base, fetcher);
     }
-    if (item) return question(request, userId, env, base, fetcher,
+    if (mediaItem) {
+      // A media range is request metadata; it is never accepted from JSON.
+      return media(userId, env, base, fetcher,
+        mediaItem[1], mediaItem[2], mediaItem[3],
+        request.headers.get('Range'));
+    }
+    if (item) return question(userId, env, base, fetcher,
       item[1], item[2]);
     if (url.pathname === '/v1/me') return me(userId, env, base, fetcher);
     if (url.pathname === '/v1/catalog') return catalog(env, base, fetcher);
