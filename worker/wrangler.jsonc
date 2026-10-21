@@ -14,6 +14,12 @@
         "binding": "CONTENT",
         "bucket_name": "qynx-content-dev"
       }
-    ]
+    ],
+    "vars": {
+      "SUPABASE_URL": "https://qxmoeeghcjgklwrnnwtp.supabase.co"
+    }
+  },
+  "vars": {
+    "SUPABASE_URL": "https://qxmoeeghcjgklwrnnwtp.supabase.co"
   }
 }
