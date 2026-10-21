@@ -46,9 +46,3 @@ flutter:
   uses-material-design: true
   assets:
     - assets/branding/qynx_logo.jpg
-    - database/local/001_initial.sql
-    - database/local/002_quality_review.sql
-    - database/local/003_local_security.sql
-    - database/local/004_cloud_sync.sql
-    - database/local/005_activation_status.sql
-    - database/local/006_ios_platform.sql
