@@ -4,7 +4,7 @@
 
 ## What the NEO reference actually does
 
-The source adapter requires SQLite tables `Questions`, `Answers`, `Subjects`, and `Systems`. It reads stem HTML, explanation, correct answer, choices, subject/system IDs and media names from local `db.db`, then copies that database and media to private app storage. Its baseline check mentions 3,659 questions and 19,551 answers, but those are *expected values in source*, not a verified count of the photographed file. The NEO 0.7.11 APK was inspected as a ZIP: it contains local SQL schema assets and the old icon, **not** `db.db` or `media/`. The screenshot alone cannot verify the actual SQLite schema, referential integrity, file hashes, media size, or rights.
+The source adapter requires SQLite tables `Questions`, `Answers`, `Subjects`, and `Systems`. It reads stem HTML, explanation, correct answer, choices, subject/system IDs and media names from local `db.db`, then copies that database and media to private app storage. The subsequently supplied `db.db` was verified read-only: 3,659 questions and 19,551 answers, with `quick_check = ok`; see `docs/SOURCE_DATABASE_AUDIT.md` for structural findings without content disclosure. The NEO 0.7.11 APK was inspected as a ZIP: it contains local SQL schema assets and the old icon, **not** `db.db` or `media/`. The read-only structure audit confirms schema and basic answer/taxonomy links; the `media/` files, rendering and rights remain unverified.
 
 ## Conversion plan for content with commercial rights
 
