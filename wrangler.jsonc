@@ -16,10 +16,12 @@
       }
     ],
     "vars": {
-      "SUPABASE_URL": "https://qxmoeeghcjgklwrnnwtp.supabase.co"
+      "SUPABASE_URL": "https://qxmoeeghcjgklwrnnwtp.supabase.co",
+      "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_9b-SdxuXMgodvY5-1V4yQg_yCAIRJAP"
     }
   },
   "vars": {
-    "SUPABASE_URL": "https://qxmoeeghcjgklwrnnwtp.supabase.co"
+    "SUPABASE_URL": "https://qxmoeeghcjgklwrnnwtp.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_9b-SdxuXMgodvY5-1V4yQg_yCAIRJAP"
   }
 }
