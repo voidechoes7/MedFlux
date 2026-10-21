@@ -63,11 +63,10 @@ alongside public assets or sent in chat. A future conversion must pass
 `--previous-manifest` so question IDs remain stable for synchronized progress.
 The converter is not an app-facing importer: the admin app will publish
 approved content after server-side validation. Do not expose raw upload routes
-to students. The Worker currently has no delivery or publish routes; therefore
-do not upload this staging directory yet.
+to students. The development Worker has authenticated block, question and media routes. The catalog metadata is loaded in QYNX Supabase with all 3,659 questions unpublished. No R2 objects have been uploaded or published. Upload only the converted `r2/` objects after creating a bucket-scoped credential; verify every object before setting `published=true`. There is not yet a content publishing route in the app.
 
 ## UX and network behavior
 
 The Android app can show the **entire catalog** (topics and aggregate question counts) to a registered trial or unpaid account. Creating a block, obtaining a question and revealing a solution always require online authorization. On paid plans, all licensed questions can be selected by the server across blocks, subject to reasonable request limits. During trial the server permits exactly two blocks of 40: one tutor, one exam, within 24 hours from approval. Locally cache non-sensitive catalog counts and aggregate progress if useful; do not persist stems, explanations, answer keys or images. Hold one displayed question and its bounded media in memory, clear on background/sign-out, and re-fetch after a network interruption.
 
-This file describes the ingestion process. No upload should begin until rights and source integrity are confirmed and the Worker is in place.
+This file describes the ingestion process. Upload and testing in the private development bucket precede publication. Distribution to others requires rights to the content.
