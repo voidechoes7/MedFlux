@@ -1,6 +1,6 @@
 import 'dart:convert';
+import 'dart:io';
 
-import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Only the account and aggregate catalog endpoints are available today.
@@ -25,21 +25,33 @@ class QynxApi {
     if (uri.scheme != 'https') {
       throw const QynxApiException('The QYNX server address is invalid.');
     }
-    final response = await http.get(uri, headers: {
-      'Authorization': 'Bearer ${session.accessToken}',
-      'Accept': 'application/json',
-    });
-    if (response.statusCode == 401) {
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 15);
+    int status;
+    String body;
+    try {
+      final request = await client.getUrl(uri);
+      request.headers.set(HttpHeaders.authorizationHeader,
+          'Bearer ${session.accessToken}');
+      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
+      final response = await request.close().timeout(const Duration(seconds: 15));
+      status = response.statusCode;
+      body = await utf8.decoder.bind(response).join().timeout(
+          const Duration(seconds: 15));
+    } finally {
+      client.close(force: true);
+    }
+    if (status == 401) {
       throw const QynxApiException('Your session expired. Sign in again.');
     }
-    if (response.statusCode == 503) {
+    if (status == 503) {
       throw const QynxApiException('The question service is being configured.');
     }
-    if (response.statusCode != 200) {
+    if (status != 200) {
       throw const QynxApiException('The QYNX service is unavailable.');
     }
     try {
-      final data = jsonDecode(response.body);
+      final data = jsonDecode(body);
       if (data is Map<String, dynamic>) return data;
     } on FormatException {
       // Ignore upstream details: they can contain sensitive diagnostics.
