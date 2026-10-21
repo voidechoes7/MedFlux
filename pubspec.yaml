@@ -21,7 +21,6 @@ dependencies:
   # until flutter_html publishes an API-compatible update.
   html: 0.15.5+1
   flutter_riverpod: ^2.6.1
-  http: 1.4.0
   flutter_secure_storage: 10.3.1
   intl: ^0.20.1
   path: ^1.9.1
