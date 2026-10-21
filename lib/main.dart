@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:qynx_qbank/src/data/cloud_config.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
+import 'package:qynx_qbank/src/presentation/study_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -206,6 +209,10 @@ class _CatalogPage extends StatefulWidget {
 class _CatalogPageState extends State<_CatalogPage> {
   Map<String, dynamic>? _account;
   Map<String, dynamic>? _catalog;
+  List<dynamic> _blocks = const [];
+  String? _linkCode;
+  String? _pendingKey;
+  String? _pendingMode;
   String? _error;
   bool _busy = false;
 
@@ -220,11 +227,12 @@ class _CatalogPageState extends State<_CatalogPage> {
     setState(() { _busy = true; _error = null; });
     try {
       final api = QynxApi(Supabase.instance.client);
-      final results = await Future.wait([api.me(), api.catalog()]);
+      final results = await Future.wait([api.me(), api.catalog(), api.blocks()]);
       if (mounted) {
         setState(() {
           _account = results[0];
           _catalog = results[1];
+          _blocks = (results[2]['blocks'] as List?) ?? const [];
         });
       }
     } on QynxApiException catch (error) {
@@ -239,6 +247,50 @@ class _CatalogPageState extends State<_CatalogPage> {
       if (mounted) {
         setState(() => _busy = false);
       }
+    }
+  }
+
+  Future<void> _requestLinkCode() async {
+    setState(() { _busy = true; _error = null; });
+    try {
+      final result = await QynxApi(Supabase.instance.client).linkCode();
+      if (mounted) setState(() => _linkCode = result['code'] as String?);
+    } on QynxApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Unable to issue a link code.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _createBlock(String mode) async {
+    if (_busy) return;
+    if (_pendingKey == null || _pendingMode != mode) {
+      final random = Random.secure();
+      _pendingKey = base64Url.encode(List<int>.generate(
+        18, (_) => random.nextInt(256))).replaceAll('=', '');
+      _pendingMode = mode;
+    }
+    setState(() { _busy = true; _error = null; });
+    try {
+      final block = await QynxApi(Supabase.instance.client).createBlock(
+        mode: mode, size: 40, idempotencyKey: _pendingKey!);
+      _pendingKey = null;
+      _pendingMode = null;
+      if (!mounted) return;
+      final id = block['id'] as String;
+      setState(() => _busy = false);
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (context) => StudyPage(blockId: id)));
+      if (mounted) await _refresh();
+    } on QynxApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error =
+          'Unable to confirm this block. Retry the same mode.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -270,6 +322,44 @@ class _CatalogPageState extends State<_CatalogPage> {
                 ? 'Your access status is checked by the server.'
                 : 'Expires: ${DateTime.parse(expiresAt).toLocal()}'),
           )),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _busy ? null : _requestLinkCode,
+            icon: const Icon(Icons.key_outlined),
+            label: const Text('Generate account link code'),
+          ),
+          if (_linkCode != null)
+            SelectableText('Your code: $_linkCode\n'
+              'Send it privately to the QYNX owner. It is not a password.'),
+          const SizedBox(height: 14),
+          Text('Study blocks', style: Theme.of(context).textTheme.titleLarge),
+          if (['owner','paid','trial'].contains(access))
+            Row(children: [
+              Expanded(child: FilledButton(
+                onPressed: _busy ? null : () => _createBlock('tutor'),
+                child: const Text('Tutor · 40 questions'))),
+              const SizedBox(width: 8),
+              Expanded(child: FilledButton.tonal(
+                onPressed: _busy ? null : () => _createBlock('exam'),
+                child: const Text('Exam · 40 questions'))),
+            ])
+          else
+            const Text('Request trial approval or access from the owner.'),
+          for (final entry in _blocks)
+            if (entry is Map)
+              ListTile(
+                title: Text('${entry['mode'] ?? 'Block'} · '
+                  '${entry['size'] ?? 0} questions'),
+                subtitle: Text('${entry['status'] ?? ''}'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  final id = entry['id'] as String?;
+                  if (id == null) return;
+                  await Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (context) => StudyPage(blockId: id)));
+                  if (mounted) await _refresh();
+                },
+              ),
           const SizedBox(height: 16),
           Text('Step 1 subjects',
               style: Theme.of(context).textTheme.titleLarge),
@@ -282,11 +372,9 @@ class _CatalogPageState extends State<_CatalogPage> {
                 title: Text('${item['name'] ?? ''}'),
                 trailing: Text('${item['questionCount'] ?? 0} questions'),
               ),
-          const SizedBox(height: 16),
-          const Text('Question blocks will be enabled after server authorization '
-              'and progress synchronization are verified.'),
         ]),
       ),
     );
   }
 }
+
