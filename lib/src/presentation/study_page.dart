@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/painting.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
