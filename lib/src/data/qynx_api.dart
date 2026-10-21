@@ -133,6 +133,10 @@ class QynxApi {
       throw const QynxApiException(
         'This request conflicts with an earlier action. Refresh your account.');
     }
+    if (status == 429) {
+      throw const QynxApiException(
+        'You reached the block limit for the past 24 hours.');
+    }
     if (status != 200 && status != 201) {
       throw const QynxApiException('The QYNX service is unavailable.');
     }
