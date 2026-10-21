@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'src/data/cloud_config.dart';
-import 'src/data/qynx_api.dart';
+import 'package:qynx_qbank/src/data/cloud_config.dart';
+import 'package:qynx_qbank/src/data/qynx_api.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,7 +15,7 @@ Future<void> main() async {
   if (configured) {
     await Supabase.initialize(
       url: CloudConfig.supabaseUrl,
-      anonKey: CloudConfig.publishableKey,
+      publishableKey: CloudConfig.publishableKey,
     );
   }
   runApp(QynxApp(configured: configured));
@@ -63,9 +63,13 @@ class _AccountGateState extends State<_AccountGate> {
     final auth = Supabase.instance.client.auth;
     _session = auth.currentSession;
     _subscription = auth.onAuthStateChange.listen((state) {
-      if (mounted) setState(() => _session = state.session);
+      if (mounted) {
+        setState(() => _session = state.session);
+      }
     }, onError: (Object error, StackTrace stack) {
-      if (mounted) setState(() => _session = null);
+      if (mounted) {
+        setState(() => _session = null);
+      }
     });
   }
 
@@ -118,12 +122,18 @@ class _LoginPageState extends State<_LoginPage> {
         await auth.signInWithPassword(email: email, password: _password.text);
       }
     } on AuthException {
-      if (mounted) setState(() => _message =
-          'Check your email, password, and confirmation status.');
+      if (mounted) {
+        setState(() => _message =
+            'Check your email, password, and confirmation status.');
+      }
     } catch (_) {
-      if (mounted) setState(() => _message = 'Unable to connect. Try again.');
+      if (mounted) {
+        setState(() => _message = 'Unable to connect. Try again.');
+      }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+      }
     }
   }
 
@@ -211,16 +221,24 @@ class _CatalogPageState extends State<_CatalogPage> {
     try {
       final api = QynxApi(Supabase.instance.client);
       final results = await Future.wait([api.me(), api.catalog()]);
-      if (mounted) setState(() {
-        _account = results[0];
-        _catalog = results[1];
-      });
+      if (mounted) {
+        setState(() {
+          _account = results[0];
+          _catalog = results[1];
+        });
+      }
     } on QynxApiException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (mounted) {
+        setState(() => _error = error.message);
+      }
     } catch (_) {
-      if (mounted) setState(() => _error = 'Unable to connect. Try again.');
+      if (mounted) {
+        setState(() => _error = 'Unable to connect. Try again.');
+      }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+      }
     }
   }
 
