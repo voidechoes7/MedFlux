@@ -12,10 +12,9 @@ The preview build for commit `80ac3c4` succeeded (Cloudflare build `09c3fe79`); 
 
 `wrangler.jsonc` defines the public QYNX Supabase project URL and a private R2 binding named `CONTENT` to `qynx-content-dev`. Previews have their own explicit URL and development R2 binding. Do not place question objects in a preview-accessible bucket until preview access and storage isolation have been reviewed.
 
-Add the following runtime bindings through the Worker's **Settings > Variables and Secrets** section, as Cloudflare **Secret** values where applicable:
+The QYNX public Supabase URL and active `sb_publishable_` key are in the Wrangler runtime vars and Android config. They are public identifiers, not an access policy. Add the following runtime bindings through the Worker's **Settings > Variables and Secrets** section:
 
-- `SUPABASE_PUBLISHABLE_KEY`: QYNX Supabase publishable key. It is public by design but may be configured as a runtime variable.
-- `SUPABASE_SECRET_KEY`: a dedicated QYNX server-only Supabase secret key. Store this as a Secret. It bypasses row-level security; keep it out of source control, APKs, and build variables.
+- `SUPABASE_SECRET_KEY`: a dedicated QYNX server-only Supabase secret key. Store this as a Cloudflare **Secret**. It bypasses row-level security; keep it out of source control, APKs, and build variables.
 - `OWNER_USER_ID`: the QYNX owner's Supabase Auth user UUID once created; the database must also explicitly designate that user as an active admin.
 
 The public `SUPABASE_URL` lives in `wrangler.jsonc`; it is not a credential. Cloudflare **Build variables** are available to the build process, not automatically to the deployed Worker's runtime. Never place server keys in Build variables.
