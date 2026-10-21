@@ -1,0 +1,9 @@
+# QYNX Worker policy foundation
+
+Run `npm test` in this directory to verify the pure server-side access rules. No question content, payment information, R2 credentials, or Supabase secret keys are in this code. The rules are **not deployed** and do not yet expose an HTTP endpoint.
+
+The intended client is a single signed Android APK. The owner signs in with a normal QYNX email/password account, studies with unrestricted owner access, and sees an admin section only after server-side owner identity and fresh MFA (`aal2`) checks. Hiding the section is not authorization. A student signs in with their own account and is allowed only an active paid period or the approved one-tutor/one-exam 40-question trial within 24 hours. The server, not the device, computes UTC expiry and selects the active block questions.
+
+The Worker must verify a Supabase Auth JWT and session, fetch the owner's status, subscription/trial and block from the isolated QYNX database, then call these policy functions with **server-trusted inputs only**. It must scope every lookup by authenticated user ID. It must enforce idempotency and unique trial mode slots in a database transaction; this module's checks alone cannot prevent concurrent requests. Media and question retrieval use a private R2 binding and never return a database export or full manifest. Admin mutations need audit entries and MFA, and revoke access immediately for subsequent question requests.
+
+Before deployment: implement the transaction-backed data model, HTTP handlers, one-question R2 objects and a client that holds visible content in memory without persistent disk caching; test authorization failures and a real Android device. The current Flutter entry point intentionally shows a development screen until that integration passes. There is no signed release APK yet.
