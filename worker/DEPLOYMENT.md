@@ -4,9 +4,9 @@ The connected repository is `voidechoes7/QYNX-Medical-Qbank`, with Cloudflare Bu
 
 ## Cloudflare build settings
 
-In Cloudflare **Settings > Builds**, keep both **Production** and **Previews Base** rooted at `/worker`. The production command is `npx wrangler deploy`; the Preview command is `npx wrangler preview`. The Worker configuration is `worker/wrangler.jsonc`, not a file at the repository root. The Preview root directory is a separate dashboard setting and must be saved there even when the Production root already shows `/worker`.
+In Cloudflare **Settings > Builds**, keep both **Production** and **Previews Base** rooted at `/worker`. The production command is `npx wrangler deploy`; the Preview command is `npx wrangler preview`. The canonical Worker configuration is `worker/wrangler.jsonc`. A fallback `wrangler.jsonc` at the repository root points at the same Worker source and development bucket because Cloudflare preview builds were observed to start at the repository root even while the dashboard showed `/worker`. Keep both configurations aligned until that build behavior is resolved.
 
-A successful production deployment does not prove the PR Preview build succeeded. Check the latest PR Preview build separately after changing Preview settings; its log should detect `worker/package.json` and must no longer report a missing `previews` block.
+The preview build for commit `80ac3c4` succeeded (Cloudflare build `09c3fe79`); production and preview must still be checked separately after future changes. Preview success verifies deployment configuration only, not account authorization, question delivery, or Android behavior.
 
 ## Runtime configuration
 
