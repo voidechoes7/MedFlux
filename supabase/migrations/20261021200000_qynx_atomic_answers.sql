@@ -17,7 +17,8 @@ declare
   v_now timestamptz := clock_timestamp();
 begin
   if p_user_id is null or p_block_id is null or
-     p_position not between 0 and 39 or p_selected_answer < 0 then
+     p_position is null or p_position not between 0 and 39
+     or p_selected_answer is null or p_selected_answer < 0 then
     return jsonb_build_object('error','INVALID_REQUEST');
   end if;
   select * into v_block from public.qynx_blocks
