@@ -326,6 +326,59 @@ async function question(userId, env, base, fetcher, blockId, index) {
   });
 }
 
+async function answer(request, userId, env, base, fetcher, blockId, index) {
+  const resolved = await resolveQuestion(userId, env, base, fetcher,
+    blockId, index);
+  if (resolved instanceof Response) return resolved;
+  let selectedAnswer;
+  try {
+    const raw = await request.text();
+    if (raw.length > 256) return json({ error: 'INVALID_REQUEST' }, 400);
+    selectedAnswer = JSON.parse(raw)?.selectedAnswer;
+  } catch {
+    return json({ error: 'INVALID_REQUEST' }, 400);
+  }
+  if (!Number.isInteger(selectedAnswer) ||
+      !resolved.content.choices.some((choice) => choice.id === selectedAnswer)) {
+    return json({ error: 'INVALID_REQUEST' }, 400);
+  }
+  const rpc = new URL('/rest/v1/rpc/qynx_answer_item', base);
+  const response = await fetcher(rpc, {
+    method: 'POST',
+    headers: {
+      apikey: env.SUPABASE_SECRET_KEY,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      p_user_id: userId,
+      p_owner_user_id: UUID.test(env.OWNER_USER_ID ?? '') ?
+        env.OWNER_USER_ID : null,
+      p_block_id: blockId, p_position: resolved.position,
+      p_selected_answer: selectedAnswer,
+    }),
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new Error('Answer transaction unavailable');
+  const result = await response.json();
+  if (result?.error) {
+    const codes = {
+      INVALID_REQUEST: 400, NOT_FOUND: 404,
+      BLOCK_UNAVAILABLE: 403, ACCESS_REQUIRED: 403,
+      ANSWER_CONFLICT: 409,
+    };
+    return json({ error: result.error }, codes[result.error] ?? 503);
+  }
+  const feedback = resolved.block.mode === 'tutor' ? {
+    correctAnswerId: resolved.content.correctAnswerId,
+    explanationHtml: resolved.content.explanationHtml,
+    references: resolved.content.references,
+  } : {};
+  return json({
+    selectedAnswer, answeredAt: result.answeredAt,
+    replay: result.replay, ...feedback,
+  });
+}
+
 async function media(userId, env, base, fetcher, blockId, index, mediaId,
   rangeHeader) {
   if (!UUID.test(mediaId)) return json({ error: 'NOT_FOUND' }, 404);
@@ -393,22 +446,28 @@ export async function handle(request, env, fetcher = fetch) {
     if (url.search) return json({ error: 'NOT_FOUND' }, 404);
     const item = /^\/v1\/blocks\/([0-9a-f-]{36})\/items\/([0-9]{1,2})$/i
       .exec(url.pathname);
+    const answerItem = /^\/v1\/blocks\/([0-9a-f-]{36})\/items\/([0-9]{1,2})\/answer$/i
+      .exec(url.pathname);
     const mediaItem = /^\/v1\/blocks\/([0-9a-f-]{36})\/items\/([0-9]{1,2})\/media\/([0-9a-f-]{36})$/i
       .exec(url.pathname);
     const adminLookup = /^\/v1\/admin\/order\/([A-HJ-NP-Z2-9]{12})$/
       .exec(url.pathname);
     const known = ['/v1/me', '/v1/catalog', '/v1/blocks',
       '/v1/link-code', '/v1/admin/access'].includes(url.pathname);
-    if (!known && !item && !mediaItem && !adminLookup) {
+    if (!known && !item && !mediaItem && !adminLookup && !answerItem) {
       return json({ error: 'NOT_FOUND' }, 404);
     }
     if (request.method !== 'GET' &&
-        !(request.method === 'POST' && ['/v1/blocks', '/v1/link-code',
-          '/v1/admin/access'].includes(url.pathname))) {
+        !(request.method === 'POST' && (answerItem ||
+          ['/v1/blocks', '/v1/link-code',
+            '/v1/admin/access'].includes(url.pathname)))) {
       return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
     }
     if (request.method === 'GET' && ['/v1/blocks', '/v1/link-code',
       '/v1/admin/access'].includes(url.pathname)) {
+      return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
+    }
+    if (request.method === 'GET' && answerItem) {
       return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
     }
     const base = configured(env);
@@ -429,6 +488,10 @@ export async function handle(request, env, fetcher = fetch) {
     }
     if (request.method === 'POST' && url.pathname === '/v1/link-code') {
       return linkCode(userId, env, base, fetcher);
+    }
+    if (answerItem) {
+      return answer(request, userId, env, base, fetcher,
+        answerItem[1], answerItem[2]);
     }
     if (request.method === 'POST') {
       return createBlock(request, userId, env, base, fetcher);
@@ -451,3 +514,4 @@ export async function handle(request, env, fetcher = fetch) {
 }
 
 export default { fetch: (request, env) => handle(request, env) };
+
