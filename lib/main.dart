@@ -254,13 +254,21 @@ class _CatalogPageState extends State<_CatalogPage> {
     setState(() { _busy = true; _error = null; });
     try {
       final result = await QynxApi(Supabase.instance.client).linkCode();
-      if (mounted) setState(() => _linkCode = result['code'] as String?);
+      if (mounted) {
+        setState(() => _linkCode = result['code'] as String?);
+      }
     } on QynxApiException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (mounted) {
+        setState(() => _error = error.message);
+      }
     } catch (_) {
-      if (mounted) setState(() => _error = 'Unable to issue a link code.');
+      if (mounted) {
+        setState(() => _error = 'Unable to issue a link code.');
+      }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+      }
     }
   }
 
@@ -283,14 +291,22 @@ class _CatalogPageState extends State<_CatalogPage> {
       setState(() => _busy = false);
       await Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (context) => StudyPage(blockId: id)));
-      if (mounted) await _refresh();
+      if (mounted) {
+        await _refresh();
+      }
     } on QynxApiException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (mounted) {
+        setState(() => _error = error.message);
+      }
     } catch (_) {
-      if (mounted) setState(() => _error =
-          'Unable to confirm this block. Retry the same mode.');
+      if (mounted) {
+        setState(() => _error =
+            'Unable to confirm this block. Retry the same mode.');
+      }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+      }
     }
   }
 
@@ -357,7 +373,9 @@ class _CatalogPageState extends State<_CatalogPage> {
                   if (id == null) return;
                   await Navigator.of(context).push(MaterialPageRoute<void>(
                     builder: (context) => StudyPage(blockId: id)));
-                  if (mounted) await _refresh();
+                  if (mounted) {
+                    await _refresh();
+                  }
                 },
               ),
           const SizedBox(height: 16),
