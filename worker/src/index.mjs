@@ -355,6 +355,14 @@ async function resolveQuestion(userId, env, base, fetcher, blockId, index) {
   return { block, content, position };
 }
 
+function questionMediaIds(content) {
+  const markup = [content.stemHtml,
+    ...(content.choices ?? []).map((choice) => choice.html)].join(' ');
+  const inline = Array.from(markup.matchAll(
+    /qynx-media:([0-9a-f-]{36})/gi), (match) => match[1]);
+  return new Set([...(content.attachedMediaIds ?? []), ...inline]);
+}
+
 async function question(userId, env, base, fetcher, blockId, index) {
   const resolved = await resolveQuestion(userId, env, base, fetcher,
     blockId, index);
@@ -369,7 +377,8 @@ async function question(userId, env, base, fetcher, blockId, index) {
     choices: cleanChoices, questionType: content.questionType,
     questionFormatType: content.questionFormatType,
     attachedMediaIds: content.attachedMediaIds,
-    media: (content.media ?? []).map(({ id, mime }) => ({ id, mime })),
+    media: (content.media ?? []).filter(({ id }) =>
+      questionMediaIds(content).has(id)).map(({ id, mime }) => ({ id, mime })),
   });
 }
 
@@ -457,6 +466,18 @@ async function media(userId, env, base, fetcher, blockId, index, mediaId,
     (entry) => entry.id === mediaId);
   if (!record || !/^private\/v[1-9][0-9]*\/media\/[0-9a-f-]{36}\.(jpg|png|gif|mp4|mp3)$/.test(
     record.key ?? '')) return json({ error: 'NOT_FOUND' }, 404);
+  if (!questionMediaIds(resolved.content).has(mediaId)) {
+    if (resolved.block.mode === 'exam' &&
+        resolved.block.status !== 'finished') {
+      return json({ error: 'EXAM_IN_PROGRESS' }, 403);
+    }
+    if (resolved.block.mode === 'tutor') {
+      const attempts = await rows(base, env, 'qynx_attempts', 'position',
+        { block_id: `eq.${blockId}`,
+          position: `eq.${resolved.position}`, limit: '1' }, fetcher);
+      if (!attempts.length) return json({ error: 'ANSWER_REQUIRED' }, 403);
+    }
+  }
   const types = {
     jpg: 'image/jpeg', png: 'image/png', gif: 'image/gif',
     mp4: 'video/mp4', mp3: 'audio/mpeg',
