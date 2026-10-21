@@ -9,6 +9,7 @@ const env = {
   SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
   SUPABASE_SECRET_KEY: 'sb_secret_test',
   CONTENT: {},
+  QYNX_RATE: { limit: async () => ({ success: true }) },
 };
 const request = (path, authorization = `Bearer ${token}`) => new Request(
   `https://api.example.test${path}`,
@@ -262,5 +263,20 @@ test('missing private binding fails closed even with a valid-looking token', asy
   assert.equal(response.status, 503);
   assert.deepEqual(await response.json(), { error: 'SERVICE_UNAVAILABLE' });
   assert.equal(calls, 0);
+});
+
+test('user rate limit stops database and R2 reads after Auth verification', async () => {
+  let calls = 0;
+  const response = await handle(request('/v1/catalog'), {
+    ...env, QYNX_RATE: { limit: async ({ key }) => {
+      assert.equal(key, userId);
+      return { success: false };
+    } },
+  }, async () => {
+    calls++;
+    return Response.json({ id: userId });
+  });
+  assert.equal(response.status, 429);
+  assert.equal(calls, 1);
 });
 
