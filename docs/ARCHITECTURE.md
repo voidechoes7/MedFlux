@@ -42,7 +42,7 @@ Android native activity must apply `FLAG_SECURE` on all sensitive windows, verif
 
 Synthetic tests must cover no JWT, expired/revoked grant, altered IDs, cross-user read/write, retry after lost response, exactly one tutor block plus one exam block of 40 each, concurrent start requests, expiry during an unfinished block, time boundary, admin role spoofing and stale MFA, bulk extraction rate limits, no private keys/content in APK, cache/backup behavior, and real Android secure-window behavior. A signed APK is not a sales candidate until registration → admin-approved trial → payment verification → manual grant → study → expiry → renewal passes end to end.
 
-**Current status:** schema is applied to the isolated QYNX Supabase project and the pure Worker policy tests exist; the HTTP Worker, transactional mutations, Android project, real-device test and signed APK are not yet present.
+**Current status:** schema is applied to the isolated QYNX Supabase project. A development Worker with authenticated account/catalog reads and a private R2 binding is committed and mock-tested but not deployed. Transactional mutations, question delivery, Android project, real-device test and signed APK are not yet present.
 
 ## Supabase project setup choice
 
