@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:qynx_qbank/src/data/cloud_config.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
+import 'package:qynx_qbank/src/presentation/admin_page.dart';
 import 'package:qynx_qbank/src/presentation/study_page.dart';
 
 Future<void> main() async {
@@ -338,6 +339,14 @@ class _CatalogPageState extends State<_CatalogPage> {
                 ? 'Your access status is checked by the server.'
                 : 'Expires: ${DateTime.parse(expiresAt).toLocal()}'),
           )),
+          if (access == 'owner')
+            OutlinedButton.icon(
+              icon: const Icon(Icons.admin_panel_settings_outlined),
+              label: const Text('Owner access controls'),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (context) => const AdminPage())),
+            ),
           const SizedBox(height: 12),
           OutlinedButton.icon(
             onPressed: _busy ? null : _requestLinkCode,
