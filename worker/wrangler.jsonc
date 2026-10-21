@@ -1,0 +1,11 @@
+{
+  "name": "qynx-api-dev",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-10-21",
+  "r2_buckets": [
+    {
+      "binding": "CONTENT",
+      "bucket_name": "qynx-content-dev"
+    }
+  ]
+}
