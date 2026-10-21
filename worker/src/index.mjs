@@ -17,7 +17,8 @@ function json(body, status = 200) {
 
 function configured(env) {
   if (!env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY ||
-      !env.SUPABASE_SECRET_KEY || !env.CONTENT) {
+      !env.SUPABASE_SECRET_KEY || !env.CONTENT ||
+      typeof env.QYNX_RATE?.limit !== 'function') {
     throw new Error('QYNX Worker is not configured');
   }
   const base = new URL(env.SUPABASE_URL);
@@ -255,6 +256,7 @@ async function createBlock(request, userId, env, base, fetcher) {
     INVALID_REQUEST: 400, ACCESS_REQUIRED: 403,
     TRIAL_BLOCK_SIZE: 403, TRIAL_MODE_USED: 403,
     IDEMPOTENCY_CONFLICT: 409, CATALOG_NOT_READY: 503,
+    BLOCK_RATE_LIMIT: 429,
   };
   if (result?.error) {
     return json({ error: result.error },
@@ -367,6 +369,7 @@ async function question(userId, env, base, fetcher, blockId, index) {
     choices: cleanChoices, questionType: content.questionType,
     questionFormatType: content.questionFormatType,
     attachedMediaIds: content.attachedMediaIds,
+    media: (content.media ?? []).map(({ id, mime }) => ({ id, mime })),
   });
 }
 
@@ -549,6 +552,8 @@ export async function handle(request, env, fetcher = fetch) {
     const base = configured(env);
     const userId = await authenticatedUser(request, env, base, fetcher);
     if (!userId) return json({ error: 'UNAUTHORIZED' }, 401);
+    const limit = await env.QYNX_RATE.limit({ key: userId });
+    if (!limit.success) return json({ error: 'RATE_LIMITED' }, 429);
     if (adminLookup || url.pathname === '/v1/admin/access') {
       if (!await ownerAuthorized(request, userId, env, base, fetcher)) {
         return json({ error: 'FORBIDDEN' }, 403);
