@@ -17,6 +17,9 @@ declare
   v_before timestamptz;
   v_after timestamptz;
   v_old public.qynx_paid_access%rowtype;
+  v_trial public.qynx_trial_grants%rowtype;
+  v_has_paid boolean;
+  v_has_trial boolean;
   v_start timestamptz;
 begin
   if p_actor is null or p_actor <> p_owner or p_subject is null
@@ -53,13 +56,18 @@ begin
   else
     select * into v_old from public.qynx_paid_access
       where user_id=p_subject for update;
-    if found then v_before := v_old.expires_at; end if;
+    v_has_paid := found;
+    select * into v_trial from public.qynx_trial_grants
+      where user_id=p_subject for update;
+    v_has_trial := found;
+    v_before := case when v_has_paid then v_old.expires_at
+      when v_has_trial then v_trial.expires_at else null end;
     if p_action in ('grant','renew') then
-      if p_action='grant' and found and v_old.status='active'
+      if p_action='grant' and v_has_paid and v_old.status='active'
          and v_old.expires_at > v_now then
         return jsonb_build_object('error', 'USE_RENEW');
       end if;
-      v_start := case when p_action='renew' and found
+      v_start := case when p_action='renew' and v_has_paid
         and v_old.status='active' and v_old.expires_at > v_now
         then v_old.expires_at else v_now end;
       v_after := v_start + pg_catalog.make_interval(months => p_months);
@@ -74,22 +82,56 @@ begin
           then public.qynx_paid_access.starts_at else v_now end,
         expires_at=excluded.expires_at,status='active',
         changed_by=p_actor,updated_at=v_now;
-    elsif not found then
-      return jsonb_build_object('error', 'NO_PAID_ACCESS');
+      if v_has_trial then
+        update public.qynx_trial_grants set status='revoked'
+          where user_id=p_subject;
+      end if;
     elsif p_action='suspend' then
-      update public.qynx_paid_access set status='suspended',
-        changed_by=p_actor,updated_at=v_now where user_id=p_subject;
+      if not ((v_has_paid and v_old.status='active'
+          and v_old.expires_at>v_now) or
+        (v_has_trial and v_trial.status='active'
+          and v_trial.expires_at>v_now)) then
+        return jsonb_build_object('error', 'NO_ACCESS');
+      end if;
+      if v_has_paid and v_old.status='active' then
+        update public.qynx_paid_access set status='suspended',
+          changed_by=p_actor,updated_at=v_now where user_id=p_subject;
+      end if;
+      if v_has_trial and v_trial.status='active' then
+        update public.qynx_trial_grants set status='suspended'
+          where user_id=p_subject;
+      end if;
       v_after := v_before;
     elsif p_action='resume' then
-      if v_old.status<>'suspended' or v_before<=v_now then
+      if not ((v_has_paid and v_old.status='suspended'
+          and v_old.expires_at>v_now) or
+        (v_has_trial and v_trial.status='suspended'
+          and v_trial.expires_at>v_now)) then
         return jsonb_build_object('error', 'CANNOT_RESUME');
       end if;
-      update public.qynx_paid_access set status='active',
-        changed_by=p_actor,updated_at=v_now where user_id=p_subject;
+      if v_has_paid and v_old.status='suspended'
+          and v_old.expires_at>v_now then
+        update public.qynx_paid_access set status='active',
+          changed_by=p_actor,updated_at=v_now where user_id=p_subject;
+      end if;
+      if v_has_trial and v_trial.status='suspended'
+          and v_trial.expires_at>v_now then
+        update public.qynx_trial_grants set status='active'
+          where user_id=p_subject;
+      end if;
       v_after := v_before;
     else
-      update public.qynx_paid_access set status='revoked',
-        changed_by=p_actor,updated_at=v_now where user_id=p_subject;
+      if not v_has_paid and not v_has_trial then
+        return jsonb_build_object('error', 'NO_ACCESS');
+      end if;
+      if v_has_paid then
+        update public.qynx_paid_access set status='revoked',
+          changed_by=p_actor,updated_at=v_now where user_id=p_subject;
+      end if;
+      if v_has_trial then
+        update public.qynx_trial_grants set status='revoked'
+          where user_id=p_subject;
+      end if;
       v_after := v_before;
     end if;
   end if;
@@ -106,3 +148,4 @@ revoke all on function public.qynx_change_access(uuid,uuid,uuid,text,smallint,te
   from public, anon, authenticated;
 grant execute on function public.qynx_change_access(uuid,uuid,uuid,text,smallint,text)
   to service_role;
+
