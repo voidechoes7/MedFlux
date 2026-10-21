@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -10,7 +12,7 @@ class AdminPage extends StatefulWidget {
   State<AdminPage> createState() => _AdminPageState();
 }
 
-class _AdminPageState extends State<AdminPage> {
+class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   final _code = TextEditingController();
   final _reference = TextEditingController();
   late final _api = QynxApi(Supabase.instance.client);
@@ -18,11 +20,128 @@ class _AdminPageState extends State<AdminPage> {
   int _months = 1;
   bool _busy = false;
   String? _message;
+  bool _mfaReady = false;
+  bool _mfaChecked = false;
+  String? _factorId;
+  String? _enrollmentSecret;
+  final _totp = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _checkMfa();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _totp.clear();
+      if (mounted) {
+        setState(() => _enrollmentSecret = null);
+      }
+    }
+  }
+
+  bool _sessionHasAal2() {
+    try {
+      final token = Supabase.instance.client.auth.currentSession!.accessToken;
+      final claims = jsonDecode(utf8.decode(base64Url.decode(
+        base64Url.normalize(token.split('.')[1])))) as Map<String, dynamic>;
+      return claims['aal'] == 'aal2';
+    } catch {
+      return false;
+    }
+  }
+
+  Future<void> _checkMfa() async {
+    try {
+      if (_sessionHasAal2()) {
+        if (mounted) {
+          setState(() { _mfaReady = true; _mfaChecked = true; });
+        }
+        return;
+      }
+      final factors = await Supabase.instance.client.auth.mfa.listFactors();
+      final dynamic result = factors;
+      final List<dynamic> totp = result.totp as List<dynamic>;
+      if (mounted) {
+        setState(() {
+          _factorId = totp.isEmpty ? null : totp.first.id as String;
+          _mfaChecked = true;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _mfaChecked = true;
+          _message = 'Could not check owner MFA. Retry after signing in.';
+        });
+      }
+    }
+  }
+
+  Future<void> _enrollMfa() async {
+    setState(() { _busy = true; _message = null; });
+    try {
+      final dynamic result = await Supabase.instance.client.auth.mfa.enroll(
+        factorType: FactorType.totp);
+      if (mounted) {
+        setState(() {
+          _factorId = result.id as String;
+          _enrollmentSecret = result.totp.secret as String;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _message = 'Could not enroll your authenticator.');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  Future<void> _verifyMfa() async {
+    final factor = _factorId;
+    if (factor == null || !RegExp(r'^[0-9]{6}$').hasMatch(_totp.text.trim())) {
+      setState(() => _message = 'Enter the 6-digit authenticator code.');
+      return;
+    }
+    setState(() { _busy = true; _message = null; });
+    try {
+      await Supabase.instance.client.auth.mfa.challengeAndVerify(
+        factorId: factor, code: _totp.text.trim());
+      if (mounted) {
+        setState(() {
+          _enrollmentSecret = null;
+          _totp.clear();
+          _mfaReady = _sessionHasAal2();
+          if (!_mfaReady) {
+            _message = 'MFA session was not established.';
+          }
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _message = 'Code rejected. Try the current code.');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _code.dispose();
     _reference.dispose();
+    _totp.dispose();
     super.dispose();
   }
 
@@ -109,6 +228,25 @@ class _AdminPageState extends State<AdminPage> {
     appBar: AppBar(title: const Text('QYNX owner access')),
     body: SafeArea(child: ListView(padding: const EdgeInsets.all(20),
       children: [
+        if (!_mfaReady) ...[
+          const Text('Owner controls require an authenticator app. '
+            'The secret stays on this screen only while enrollment is open.'),
+          if (!_mfaChecked) const LinearProgressIndicator(),
+          if (_mfaChecked && _factorId == null)
+            FilledButton(onPressed: _busy ? null : _enrollMfa,
+              child: const Text('Set up authenticator')),
+          if (_enrollmentSecret != null)
+            SelectableText('Add this secret to your authenticator: '
+              '$_enrollmentSecret'),
+          if (_factorId != null) ...[
+            TextField(controller: _totp, keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: '6-digit authenticator code')),
+            FilledButton(onPressed: _busy ? null : _verifyMfa,
+              child: const Text('Verify MFA')),
+          ],
+          if (_message != null) Text(_message!),
+        ] else ...[
         const Text('Enter the code the student sees in their QYNX account. '
           'Check the account ID before making any change. Owner MFA is required.'),
         const SizedBox(height: 12),
@@ -162,6 +300,7 @@ class _AdminPageState extends State<AdminPage> {
         if (_message != null)
           Padding(padding: const EdgeInsets.only(top: 16),
             child: Text(_message!)),
+        ],
       ],
     )),
   );
