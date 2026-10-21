@@ -7,7 +7,7 @@
 - The project-created `public.rls_auto_enable()` event-trigger function inherited public execution. Applied migration `restrict_rls_auto_enable_api` and recorded its SQL in `supabase/migrations/20261020215830_restrict_rls_auto_enable_api.sql`.
 - Verified `anon` and `authenticated` cannot execute that function. Security advisor: zero findings after the migration.
 - Revoked automatic `anon`/`authenticated` default grants for future `public` objects owned by `postgres`; recorded in `supabase/migrations/20261020220017_revoke_postgres_public_api_default_grants.sql`.
-- **Action needed in Supabase Dashboard:** `Integrations > Data API > Automatically expose new tables` must be OFF. Default grants on future `supabase_admin`-owned objects are still present; the connected migration role cannot modify another role's defaults. Until the toggle is off, create no user/content tables through the Dashboard.
+- Owner's screenshot shows `Integrations > Data API > Automatically expose new tables` OFF; exposed tables list is empty and exposed functions count is 0/1. The isolated project still has no public tables and the security advisor reports no findings. Internal `supabase_admin` default ACL entries remain visible to SQL, so inspect actual grants and RLS on every new table rather than assuming a toggle alone is sufficient.
 - No student records, payment details, question objects or question text have been uploaded.
 
 ## Content storage sequence
