@@ -57,11 +57,17 @@ class _StudyPageState extends State<StudyPage> {
       setState(() => _block = block);
       await _loadQuestion(_position);
     } on QynxApiException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (mounted) {
+        setState(() => _error = error.message);
+      }
     } catch (_) {
-      if (mounted) setState(() => _error = 'Unable to load this block.');
+      if (mounted) {
+        setState(() => _error = 'Unable to load this block.');
+      }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+      }
     }
   }
 
@@ -82,14 +88,22 @@ class _StudyPageState extends State<StudyPage> {
       if ((_block?['mode'] == 'tutor' && _attempts.containsKey(position)) ||
           _block?['status'] == 'finished') {
         final solution = await _api.solution(widget.blockId, position);
-        if (mounted) setState(() => _feedback = solution);
+        if (mounted) {
+          setState(() => _feedback = solution);
+        }
       }
     } on QynxApiException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (mounted) {
+        setState(() => _error = error.message);
+      }
     } catch (_) {
-      if (mounted) setState(() => _error = 'Connection lost. Retry this item.');
+      if (mounted) {
+        setState(() => _error = 'Connection lost. Retry this item.');
+      }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+      }
     }
   }
 
@@ -105,12 +119,18 @@ class _StudyPageState extends State<StudyPage> {
         if (answer.containsKey('correctAnswerId')) _feedback = answer;
       });
     } on QynxApiException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (mounted) {
+        setState(() => _error = error.message);
+      }
     } catch (_) {
-      if (mounted) setState(() => _error =
-          'Could not confirm your answer. Retry with the same selection.');
+      if (mounted) {
+        setState(() => _error =
+            'Could not confirm your answer. Retry with the same selection.');
+      }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+      }
     }
   }
 
@@ -124,11 +144,17 @@ class _StudyPageState extends State<StudyPage> {
         await _loadQuestion(_position);
       }
     } on QynxApiException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (mounted) {
+        setState(() => _error = error.message);
+      }
     } catch (_) {
-      if (mounted) setState(() => _error = 'Unable to finish. Retry.');
+      if (mounted) {
+        setState(() => _error = 'Unable to finish. Retry.');
+      }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+      }
     }
   }
 
