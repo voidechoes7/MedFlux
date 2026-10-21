@@ -169,6 +169,37 @@ test('question access checks block ownership and current entitlement before R2',
   assert.equal(r2Reads, 1);
 });
 
+test('admin order lookup rejects owner sessions without verified MFA', async () => {
+  let calls = 0;
+  const response = await handle(request('/v1/admin/order/ABCDEFGHJKLM'), {
+    ...env, OWNER_USER_ID: userId,
+  }, async () => {
+    calls++;
+    return Response.json({ id: userId });
+  });
+  assert.equal(response.status, 403);
+  assert.equal(calls, 1);
+});
+
+test('link code is created server-side and stored only as a hash', async () => {
+  let persisted;
+  const response = await handle(new Request('https://api.example.test/v1/link-code', {
+    method: 'POST', headers: { Authorization: `Bearer ${token}` },
+  }), env, async (input, options) => {
+    if (new URL(input).pathname === '/auth/v1/user') {
+      return Response.json({ id: userId });
+    }
+    persisted = JSON.parse(options.body);
+    return new Response(null, { status: 201 });
+  });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.match(result.code, /^[A-HJ-NP-Z2-9]{12}$/);
+  assert.equal(persisted.user_id, userId);
+  assert.match(persisted.order_code_hash, /^\\x[0-9a-f]{64}$/);
+  assert.ok(!JSON.stringify(persisted).includes(result.code));
+});
+
 test('missing private binding fails closed even with a valid-looking token', async () => {
   let calls = 0;
   const response = await handle(request('/v1/catalog'), {
