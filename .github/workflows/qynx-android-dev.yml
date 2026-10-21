@@ -74,7 +74,7 @@ jobs:
         run: |
           set -euo pipefail
           apk=build/app/outputs/flutter-apk/app-debug.apk
-          if unzip -Z1 "$apk" | grep -Eiq '(^|/)(db\.db|media/|content\.db|.*\.sqlite)$'; then
+          if unzip -Z1 "$apk" | grep -Eiq '(^|/)(db\.db|media/.*|database/local/.*|content\.db|.*\.sqlite)$'; then
             echo '::error::A content database or media folder entered the APK.'
             exit 1
           fi
