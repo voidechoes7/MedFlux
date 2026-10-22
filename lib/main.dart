@@ -111,8 +111,10 @@ class _LoginPageState extends State<_LoginPage> {
           email: email, password: _password.text);
       }
     } on AuthException {
-      if (mounted) setState(() => _message =
-        'Check your email, password, and confirmation status.');
+      if (mounted) {
+        setState(() => _message =
+          'Check your email, password, and confirmation status.');
+      }
     } catch (_) {
       if (mounted) setState(() => _message = 'Unable to connect. Try again.');
     } finally {

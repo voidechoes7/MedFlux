@@ -56,12 +56,14 @@ class _QynxHomeState extends State<QynxHome> {
       } catch (_) {
         // Account and catalog remain usable during a progress-service outage.
       }
-      if (mounted) setState(() {
-        _account = results[0];
-        _catalog = results[1];
-        _blocks = (results[2]['blocks'] as List?) ?? const [];
-        _progress = progress;
-      });
+      if (mounted) {
+        setState(() {
+          _account = results[0];
+          _catalog = results[1];
+          _blocks = (results[2]['blocks'] as List?) ?? const [];
+          _progress = progress;
+        });
+      }
     } on QynxApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } catch (_) {
@@ -120,8 +122,10 @@ class _QynxHomeState extends State<QynxHome> {
     } on QynxApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } catch (_) {
-      if (mounted) setState(() => _error =
-        'Unable to confirm this block. Retry with the same selection.');
+      if (mounted) {
+        setState(() => _error =
+          'Unable to confirm this block. Retry with the same selection.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
