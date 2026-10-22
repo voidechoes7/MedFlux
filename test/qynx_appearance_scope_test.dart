@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   testWidgets('theme updates keep appearance available across routes',
       (tester) async {
+    SharedPreferences.setMockInitialValues({});
     final appearance = QynxAppearance(SharedPreferencesAsync());
     await tester.pumpWidget(QynxApp(
       configured: false, appearance: appearance));
