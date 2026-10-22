@@ -202,6 +202,25 @@ async function me(userId, env, base, fetcher) {
   return json({ userId, access: access.kind, expiresAt: access.expiresAt ?? null });
 }
 
+async function progress(userId, env, base, fetcher) {
+  const response = await fetcher(
+    new URL('/rest/v1/rpc/qynx_progress_summary', base), {
+      method: 'POST',
+      headers: { apikey: env.SUPABASE_SECRET_KEY,
+        'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_user_id: userId }),
+      cache: 'no-store',
+    });
+  if (!response.ok) throw new Error('Progress unavailable');
+  const result = await response.json();
+  if (!Number.isInteger(result?.blocks) ||
+      !Number.isInteger(result?.answered) ||
+      !Array.isArray(result?.subjects)) {
+    throw new Error('Invalid progress response');
+  }
+  return json(result);
+}
+
 async function catalog(env, base, fetcher) {
   const [subjects, systems] = await Promise.all([
     rows(base, env, 'qynx_catalog_subjects', 'id,name,question_count',
@@ -565,7 +584,7 @@ export async function handle(request, env, fetcher = fetch) {
       .exec(url.pathname);
     const adminLookup = /^\/v1\/admin\/order\/([A-HJ-NP-Z2-9]{12})$/
       .exec(url.pathname);
-    const known = ['/v1/me', '/v1/catalog', '/v1/blocks',
+    const known = ['/v1/me', '/v1/catalog', '/v1/progress', '/v1/blocks',
       '/v1/link-code', '/v1/admin/access'].includes(url.pathname);
     if (!known && !item && !mediaItem && !adminLookup && !answerItem &&
         !solutionItem && !blockRoute && !finishRoute) {
@@ -639,6 +658,7 @@ export async function handle(request, env, fetcher = fetch) {
       item[1], item[2]);
     if (url.pathname === '/v1/me') return me(userId, env, base, fetcher);
     if (url.pathname === '/v1/catalog') return catalog(env, base, fetcher);
+    if (url.pathname === '/v1/progress') return progress(userId, env, base, fetcher);
     return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
   } catch {
     // Never reflect an upstream response, token, object key, or secret.
