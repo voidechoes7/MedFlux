@@ -39,6 +39,15 @@ class _QynxHomeState extends State<QynxHome> {
     (_catalog?['subjects'] as List?) ?? const [];
   List<dynamic> get _systemRows =>
     (_catalog?['systems'] as List?) ?? const [];
+  Map<String, List<Map>> get _systemGroups {
+    final groups = <String, List<Map>>{};
+    for (final item in _systemRows) {
+      if (item is! Map || item['id'] is! int) continue;
+      final major = '${item['name'] ?? ''}'.split(' (').first.trim();
+      if (major.isNotEmpty) groups.putIfAbsent(major, () => []).add(item);
+    }
+    return groups;
+  }
   String get _access => _account?['access'] as String? ?? 'unknown';
   bool get _canStudy => ['owner', 'paid', 'trial'].contains(_access);
 
@@ -207,40 +216,45 @@ class _QynxHomeState extends State<QynxHome> {
   Future<void> _chooseSystems() async {
     final choice = Set<int>.of(_systems);
     final search = TextEditingController();
+    final groups = _systemGroups;
     final selected = await showModalBottomSheet<Set<int>>(
       context: context, isScrollControlled: true,
       builder: (context) => FractionallySizedBox(heightFactor: .86,
         child: StatefulBuilder(builder: (context, update) {
           final needle = search.text.trim().toLowerCase();
-          final visible = _systemRows.where((item) => item is Map &&
-            '${item['name']}'.toLowerCase().contains(needle));
+          final visible = groups.entries.where((entry) =>
+            entry.key.toLowerCase().contains(needle));
           return SafeArea(child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Choose systems & topics',
+                Text('Choose systems',
                   style: Theme.of(context).textTheme.headlineSmall),
                 const SizedBox(height: 8),
-                const Text('Select none to include every topic.'),
+                const Text('Select none to include every system.'),
                 const SizedBox(height: 15),
                 TextField(controller: search,
                   onChanged: (_) => update(() {}),
                   decoration: const InputDecoration(
-                    hintText: 'Search systems or topics',
+                    hintText: 'Search systems',
                     prefixIcon: Icon(Icons.search_rounded))),
                 const SizedBox(height: 10),
                 Expanded(child: ListView(children: [
-                  for (final item in visible)
-                    if (item is Map && item['id'] is int)
-                      CheckboxListTile(
-                        value: choice.contains(item['id']),
-                        title: Text('${item['name']}'),
-                        subtitle: Text('${item['questionCount']} questions'),
-                        onChanged: (_) => update(() {
+                  for (final group in visible)
+                    CheckboxListTile(
+                      value: group.value.every((item) =>
+                        choice.contains(item['id'] as int)),
+                      title: Text(group.key),
+                      subtitle: Text('${group.value.fold<int>(0,
+                        (sum, item) => sum +
+                          (item['questionCount'] as int? ?? 0))} questions'),
+                      onChanged: (selected) => update(() {
+                        for (final item in group.value) {
                           final id = item['id'] as int;
-                          choice.contains(id) ? choice.remove(id) : choice.add(id);
-                        }),
-                      ),
+                          selected == true ? choice.add(id) : choice.remove(id);
+                        }
+                      }),
+                    ),
                 ])),
                 Row(children: [
                   TextButton(onPressed: () => update(choice.clear),
@@ -410,7 +424,7 @@ class _QynxHomeState extends State<QynxHome> {
           value: '${_subjectRows.length}', label: 'Subjects')),
         const SizedBox(width: 12),
         Expanded(child: QynxMetric(icon: Icons.account_tree_outlined,
-          value: '${_systemRows.length}', label: 'Topics')),
+          value: '${_systemGroups.length}', label: 'Systems')),
       ]),
       const SizedBox(height: 20),
       FilledButton.icon(onPressed: _canStudy ? () => _select(2) : null,
@@ -503,9 +517,10 @@ class _QynxHomeState extends State<QynxHome> {
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.account_tree_outlined, color: qynxBlue),
-            title: const Text('Systems & topics'),
-            subtitle: Text(_systems.isEmpty ? 'All topics'
-              : '${_systems.length} selected'),
+            title: const Text('Systems'),
+            subtitle: Text(_systems.isEmpty ? 'All systems'
+              : '${_systemGroups.values.where((items) => items.any((item) =>
+                  _systems.contains(item['id']))).length} selected'),
             trailing: const Icon(Icons.chevron_right),
             onTap: _chooseSystems,
           ),
@@ -696,7 +711,7 @@ class _QynxHomeState extends State<QynxHome> {
       _intro('Your account', 'Manage access and sign-in on this device.'),
       _statusCard(),
       const SizedBox(height: 15),
-      QynxPanel(child: Column(
+      if (_access != 'owner') QynxPanel(child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Text('Account link code'),
           const SizedBox(height: 7),
@@ -712,6 +727,10 @@ class _QynxHomeState extends State<QynxHome> {
           ],
         ])),
       if (_access == 'owner') ...[
+        const QynxPanel(child: Text(
+          'Students generate a private account code on their own devices. '
+          'Enter their code in Owner access controls to approve a trial or plan. '
+          'Your owner account already has full study access.')),
         const SizedBox(height: 15),
         FilledButton.icon(
           onPressed: () => Navigator.of(context).push(
@@ -741,6 +760,7 @@ class _QynxHomeState extends State<QynxHome> {
       _ => _homePage(),
     };
     return Scaffold(
+      extendBody: true,
       appBar: AppBar(
         title: Text(titles[_tab]),
         actions: [
@@ -821,7 +841,7 @@ class _QynxHomeState extends State<QynxHome> {
       body: QynxBackdrop(child: RefreshIndicator(
         onRefresh: () => _tab == 6 ? _openReview(_reviewKind) : _refresh(),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(19, 0, 19, 26),
+          padding: const EdgeInsets.fromLTRB(19, 0, 19, 116),
           children: [
             if (_busy) const LinearProgressIndicator(),
             if (_error != null) ...[
