@@ -1,5 +1,10 @@
 name: Import private QYNX content
 on:
+  push:
+    branches:
+      - codex/qynx-secure-foundation
+    paths:
+      - .github/workflows/import-private-content.yml
   workflow_dispatch:
 permissions:
   contents: read
