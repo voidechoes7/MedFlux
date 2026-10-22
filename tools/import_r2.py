@@ -15,6 +15,7 @@ import tempfile
 
 import boto3
 from botocore.config import Config
+from botocore.exceptions import ClientError
 
 BUCKET = 'qynx-content-dev'
 PART_SHA = (
@@ -40,7 +41,14 @@ def sha256_file(path):
 
 def download(client, key, target, expected, append=False):
     digest = hashlib.sha256()
-    response = client.get_object(Bucket=BUCKET, Key=key)
+    try:
+        response = client.get_object(Bucket=BUCKET, Key=key)
+    except ClientError as error:
+        if error.response.get('Error', {}).get('Code') == 'NoSuchKey':
+            listing = client.list_objects_v2(Bucket=BUCKET, MaxKeys=30)
+            print('First R2 object keys:',
+                  [item['Key'] for item in listing.get('Contents', [])])
+        raise
     size = 0
     with target.open('ab' if append else 'wb') as output:
         for chunk in response['Body'].iter_chunks(chunk_size=1024 * 1024):
@@ -91,9 +99,9 @@ def run(repo):
         base = Path(temporary)
         db = base / 'db.db'
         archive = base / 'media.zip'
-        download(client, 'incoming/db.db', db, DB_SHA)
+        download(client, 'Incoming/db.db', db, DB_SHA)
         for number, digest in enumerate(PART_SHA, 1):
-            download(client, f'incoming/qynx-media-{number:02d}.bin', archive, digest, append=True)
+            download(client, f'Incoming/qynx-media-{number:02d}.bin', archive, digest, append=True)
         if sha256_file(archive) != ZIP_SHA:
             raise ValueError('Combined media archive integrity mismatch')
         output = base / 'prepared'

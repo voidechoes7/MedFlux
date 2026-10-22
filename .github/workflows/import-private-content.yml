@@ -2,7 +2,7 @@ name: Import private QYNX content
 on:
   push:
     branches:
-      - codex/qynx-secure-foundation
+      - main
     paths:
       - .github/workflows/import-private-content.yml
   workflow_dispatch:
@@ -37,3 +37,4 @@ jobs:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: python tools/import_r2.py
+# Import staged objects from the verified case-sensitive Incoming prefix.
