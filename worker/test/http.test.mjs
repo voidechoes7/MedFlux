@@ -99,6 +99,7 @@ test('block creation uses verified identity and the atomic database RPC', async 
   const response = await handle(new Request('https://api.example.test/v1/blocks', {
     method: 'POST', headers: { Authorization: `Bearer ${token}` },
     body: JSON.stringify({ mode: 'exam', size: 40,
+      subjectIds: [107], systemIds: [1016, 1017],
       idempotencyKey: 'request_0123456789',
       p_user_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
       p_owner_user_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' }),
@@ -111,10 +112,12 @@ test('block creation uses verified identity and the atomic database RPC', async 
   });
   assert.equal(response.status, 201);
   const sent = JSON.parse(calls[1].options.body);
-  assert.equal(calls[1].path, '/rest/v1/rpc/qynx_create_block');
+  assert.equal(calls[1].path, '/rest/v1/rpc/qynx_create_filtered_block');
   assert.equal(sent.p_user_id, userId);
   assert.equal(sent.p_owner_user_id, null);
-  assert.equal(Object.keys(sent).length, 5);
+  assert.deepEqual(sent.p_subject_ids, [107]);
+  assert.deepEqual(sent.p_system_ids, [1016, 1017]);
+  assert.equal(Object.keys(sent).length, 7);
   assert.equal((await response.json()).source, 'trial');
 });
 
