@@ -79,6 +79,23 @@ test('me derives subscription from trusted user ID, never from request body', as
   assert.ok(urls.slice(1).every((url) => url.searchParams.get('user_id') === `eq.${userId}`));
 });
 
+test('progress uses the verified user ID and is not directly exposed', async () => {
+  let sent;
+  const response = await handle(request('/v1/progress'), env,
+    async (input, options) => {
+      const path = new URL(input).pathname;
+      if (path === '/auth/v1/user') return Response.json({ id: userId });
+      assert.equal(path, '/rest/v1/rpc/qynx_progress_summary');
+      sent = { body: JSON.parse(options.body), headers: options.headers };
+      return Response.json({ blocks: 2, finishedBlocks: 1, answered: 7,
+        subjects: [{ id: 1, name: 'Anatomy', answered: 7 }] });
+    });
+  assert.equal(response.status, 200);
+  assert.deepEqual(sent.body, { p_user_id: userId });
+  assert.equal(sent.headers.apikey, env.SUPABASE_SECRET_KEY);
+  assert.equal((await response.json()).answered, 7);
+});
+
 test('unknown routes, query strings and anonymous block creation stay closed', async () => {
   let calls = 0;
   const fetcher = () => { calls++; };

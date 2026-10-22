@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
+import 'package:qynx_qbank/src/presentation/qynx_design.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
 
@@ -242,39 +243,62 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
       appBar: AppBar(title: Text(
         '${_block?['mode'] == 'exam' ? 'Exam' : 'Tutor'} · '
         'Question ${_position + 1}/$size')),
-      body: SafeArea(child: ListView(padding: const EdgeInsets.all(16),
+      body: QynxBackdrop(child: SafeArea(child: ListView(
+        padding: const EdgeInsets.fromLTRB(17, 13, 17, 28),
         children: [
           if (_busy) const LinearProgressIndicator(),
           if (_error != null) ...[
-            Text(_error!, style: const TextStyle(color: Colors.orangeAccent)),
+            QynxPanel(child: Text(_error!,
+              style: const TextStyle(color: Color(0xFF9A3F36)))),
             TextButton(onPressed: () => _loadQuestion(_position),
               child: const Text('Retry question')),
           ],
           if (_question != null) ...[
-            Text('${_question!['title'] ?? ''}',
-              style: Theme.of(context).textTheme.titleLarge),
-            _html('${_question!['stemHtml'] ?? ''}'),
-            _attachments(_question!),
-            const Divider(),
+            QynxIntro(title: '${_question!['title'] ?? 'Question ${_position + 1}'}',
+              subtitle: '${_block?['mode'] == 'exam' ? 'Exam' : 'Tutor'} mode · '
+                '${_position + 1} of $size'),
+            QynxPanel(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                _html('${_question!['stemHtml'] ?? ''}'),
+                _attachments(_question!),
+              ])),
+            const SizedBox(height: 17),
             for (final choice in choices)
               if (choice is Map && choice['id'] is int)
-                ListTile(
-                  leading: Icon(_selected == choice['id']
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_unchecked),
-                  onTap: _attempts.containsKey(_position) || finished
-                      ? null : () => setState(
-                          () => _selected = choice['id'] as int),
-                  title: _html('${choice['html'] ?? ''}'),
+                Padding(padding: const EdgeInsets.only(bottom: 10),
+                  child: QynxPanel(padding: EdgeInsets.zero,
+                    child: ListTile(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(25)),
+                      selected: _selected == choice['id'],
+                      selectedTileColor: const Color(0xFFCBE6F5),
+                      leading: Icon(_selected == choice['id']
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_unchecked,
+                        color: qynxBlue),
+                      onTap: _attempts.containsKey(_position) || finished
+                        ? null : () => setState(
+                            () => _selected = choice['id'] as int),
+                      title: _html('${choice['html'] ?? ''}'),
+                    ),
+                  ),
                 ),
             if (!_attempts.containsKey(_position) && !finished)
               FilledButton(onPressed: _selected == null || _busy
                   ? null : _submit, child: const Text('Submit answer')),
             if (_feedback != null) ...[
-              const Divider(),
-              Text('Correct answer: ${_feedback!['correctAnswerId']}',
-                style: Theme.of(context).textTheme.titleMedium),
-              _html('${_feedback!['explanationHtml'] ?? ''}'),
+              const SizedBox(height: 15),
+              QynxPanel(child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Answer & explanation',
+                    style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 7),
+                  Text('Correct answer: ${_feedback!['correctAnswerId']}',
+                    style: const TextStyle(color: qynxBlue,
+                      fontWeight: FontWeight.w700)),
+                  _html('${_feedback!['explanationHtml'] ?? ''}'),
+                ])),
             ],
             const SizedBox(height: 14),
             Row(children: [
@@ -291,7 +315,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
                 child: const Text('Finish block')),
           ],
         ],
-      )),
+      ))),
     );
   }
 }

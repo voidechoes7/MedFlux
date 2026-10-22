@@ -17,13 +17,18 @@ class QynxApi {
 
   Future<Map<String, dynamic>> me() => _get('/v1/me');
   Future<Map<String, dynamic>> catalog() => _get('/v1/catalog');
+  Future<Map<String, dynamic>> progress() => _get('/v1/progress');
   Future<Map<String, dynamic>> linkCode() => _request('POST', '/v1/link-code');
   Future<Map<String, dynamic>> createBlock({
     required String mode,
     required int size,
     required String idempotencyKey,
+    List<int>? subjectIds,
+    List<int>? systemIds,
   }) => _request('POST', '/v1/blocks', {
     'mode': mode, 'size': size, 'idempotencyKey': idempotencyKey,
+    if (subjectIds != null) 'subjectIds': subjectIds,
+    if (systemIds != null) 'systemIds': systemIds,
   });
   Future<Map<String, dynamic>> question(String blockId, int position) =>
       _get('/v1/blocks/$blockId/items/$position');
@@ -143,6 +148,10 @@ class QynxApi {
         'Access is pending, expired, or unavailable for this block.');
     }
     if (status == 409) {
+      if (body.contains('NOT_ENOUGH_QUESTIONS')) {
+        throw const QynxApiException(
+          'There are not enough questions for these filters. Choose more topics.');
+      }
       throw const QynxApiException(
         'This request conflicts with an earlier action. Refresh your account.');
     }
