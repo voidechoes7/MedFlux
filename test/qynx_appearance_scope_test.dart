@@ -3,11 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:qynx_qbank/main.dart';
 import 'package:qynx_qbank/src/presentation/qynx_appearance.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
   testWidgets('theme updates keep appearance available across routes',
       (tester) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
     final appearance = QynxAppearance(SharedPreferencesAsync());
     await tester.pumpWidget(QynxApp(
       configured: false, appearance: appearance));
