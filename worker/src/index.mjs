@@ -532,6 +532,18 @@ export async function handle(request, env, fetcher = fetch) {
     if (request.method === 'GET' && url.pathname === '/health') {
       return json({ status: 'ok' });
     }
+    if (request.method === 'GET' && url.pathname === '/auth/confirmed') {
+      return new Response('<!doctype html><html lang="en"><meta charset="utf-8">' +
+        '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+        '<title>QYNX account</title><body style="font:18px system-ui;' +
+        'max-width:34rem;margin:12vh auto;padding:1.5rem;color:#172442">' +
+        '<h1>Return to QYNX QBank</h1>' +
+        '<p>Your confirmation link was processed. Open the QYNX app ' +
+        'and sign in with your email and password.</p></body></html>', {
+        headers: { ...SAFE_HEADERS, 'Content-Type': 'text/html; charset=utf-8',
+          'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'" },
+      });
+    }
     if (url.search) return json({ error: 'NOT_FOUND' }, 404);
     const item = /^\/v1\/blocks\/([0-9a-f-]{36})\/items\/([0-9]{1,2})$/i
       .exec(url.pathname);
