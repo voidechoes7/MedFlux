@@ -37,4 +37,4 @@ jobs:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: python tools/import_r2.py
-# Diagnose exact incoming R2 keys before publishing the catalog.
+# Import staged objects from the verified case-sensitive Incoming prefix.
