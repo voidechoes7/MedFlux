@@ -1,6 +1,11 @@
 name: QYNX Worker public smoke check
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'worker/**'
+      - '.github/workflows/qynx-worker-smoke.yml'
   workflow_dispatch:
 
 permissions:
