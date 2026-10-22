@@ -309,7 +309,7 @@ test('tutor feedback follows an atomic recorded answer; exam feedback stays hidd
       return Response.json([{ id: questionId, published: true,
         r2_object_key: `private/v1/questions/${questionId}.json` }]);
     }
-    if (url.pathname.endsWith('qynx_answer_item')) {
+    if (url.pathname.endsWith('qynx_answer_item_v2')) {
       rpcBody = JSON.parse(options.body);
       return Response.json({ selectedAnswer: 1,
         answeredAt: '2026-10-21T00:00:00Z', replay: false });
@@ -325,6 +325,7 @@ test('tutor feedback follows an atomic recorded answer; exam feedback stays hidd
   const tutor = await handle(make(), { ...env, CONTENT: bucket }, fetcher);
   assert.equal(tutor.status, 200);
   assert.equal(rpcBody.p_user_id, userId);
+  assert.equal(rpcBody.p_correct_answer, 2);
   assert.equal((await tutor.json()).correctAnswerId, 2);
   mode = 'exam';
   const exam = await handle(make(), { ...env, CONTENT: bucket }, fetcher);
@@ -357,3 +358,30 @@ test('user rate limit stops database and R2 reads after Auth verification', asyn
   assert.equal(calls, 1);
 });
 
+test('revoked account cannot list review items or change a bookmark', async () => {
+  let reads = 0;
+  const deniedEnv = { ...env, CONTENT: { get: async () => {
+    reads++;
+    return null;
+  } } };
+  const fetcher = async (input) => {
+    const pathname = new URL(input).pathname;
+    if (pathname === '/auth/v1/user') return Response.json({ id: userId });
+    if (pathname.endsWith('qynx_blocks')) return Response.json([{
+      id: '22222222-2222-4222-8222-222222222222',
+      user_id: userId, mode: 'tutor', access_source: 'paid',
+      trial_grant_id: null, question_count: 40, status: 'active',
+    }]);
+    return Response.json([]);
+  };
+  const reviewResponse = await handle(request('/v1/review/marked'),
+    deniedEnv, fetcher);
+  assert.equal(reviewResponse.status, 403);
+  const bookmarkResponse = await handle(new Request(
+    'https://api.example.test/v1/blocks/22222222-2222-4222-8222-222222222222/items/0/bookmark',
+    { method: 'POST', headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ bookmarked: true }) }),
+    deniedEnv, fetcher);
+  assert.equal(bookmarkResponse.status, 403);
+  assert.equal(reads, 0);
+});

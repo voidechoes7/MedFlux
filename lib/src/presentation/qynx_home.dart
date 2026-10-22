@@ -22,6 +22,8 @@ class _QynxHomeState extends State<QynxHome> {
   Map<String, dynamic>? _catalog;
   Map<String, dynamic>? _progress;
   List<dynamic> _blocks = const [];
+  List<dynamic> _reviewItems = const [];
+  String _reviewKind = 'marked';
   Set<int> _subjects = {};
   Set<int> _systems = {};
   int _tab = 0;
@@ -89,10 +91,35 @@ class _QynxHomeState extends State<QynxHome> {
     }
   }
 
-  Future<void> _openBlock(String id) async {
+  Future<void> _openBlock(String id, {int position = 0}) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => StudyPage(blockId: id)));
-    if (mounted) await _refresh();
+      builder: (_) => StudyPage(blockId: id, initialPosition: position)));
+    if (mounted) {
+      await _refresh();
+      if (_tab == 6) await _openReview(_reviewKind);
+    }
+  }
+
+  Future<void> _openReview(String kind) async {
+    setState(() {
+      _reviewKind = kind;
+      _reviewItems = const [];
+      _tab = 6;
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final response = await _api.review(kind);
+      if (mounted) setState(() =>
+        _reviewItems = (response['items'] as List?) ?? const []);
+    } on QynxApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() =>
+        _error = 'Unable to load your review list.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _createBlock() async {
@@ -463,8 +490,15 @@ class _QynxHomeState extends State<QynxHome> {
 
   Widget _progressPage() {
     final progress = _progress;
+    final unique = progress?['uniqueAnswered'] as int? ?? 0;
+    final answered = progress?['answered'] as int? ?? 0;
+    final correct = progress?['correct'] as int? ?? 0;
+    final incorrect = progress?['incorrect'] as int? ?? 0;
+    final scored = correct + incorrect;
+    final total = _subjectRows.fold<int>(0, (sum, item) =>
+      sum + (item is Map ? (item['questionCount'] as int? ?? 0) : 0));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _intro('Your progress',
+      _intro('My progress',
         'Your answers and finished blocks sync through your QYNX account.'),
       if (progress == null)
         const QynxPanel(child: Text(
@@ -472,29 +506,64 @@ class _QynxHomeState extends State<QynxHome> {
       else ...[
         Row(children: [
           Expanded(child: QynxMetric(icon: Icons.task_alt_rounded,
-            value: '${progress['answered'] ?? 0}', label: 'Answered')),
+            value: '$unique', label: 'Unique answered')),
           const SizedBox(width: 12),
           Expanded(child: QynxMetric(icon: Icons.history_rounded,
             value: '${progress['finishedBlocks'] ?? 0}',
             label: 'Finished blocks')),
         ]),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(child: QynxMetric(icon: Icons.check_circle_outline,
+            value: '$correct', label: 'Correct attempts')),
+          const SizedBox(width: 12),
+          Expanded(child: QynxMetric(icon: Icons.highlight_off,
+            value: '$incorrect', label: 'Incorrect attempts')),
+        ]),
+        const SizedBox(height: 12),
+        QynxPanel(child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Overall performance',
+              style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 13),
+            Row(children: [
+              SizedBox(width: 94, height: 94, child: Stack(
+                alignment: Alignment.center, children: [
+                  SizedBox.expand(child: CircularProgressIndicator(
+                    value: scored == 0 ? 0 : correct / scored,
+                    strokeWidth: 9,
+                    backgroundColor:
+                      Theme.of(context).colorScheme.surfaceContainerHighest)),
+                  Text(scored == 0 ? '—' :
+                    '${(correct * 100 / scored).round()}%',
+                    style: Theme.of(context).textTheme.titleLarge),
+                ])),
+              const SizedBox(width: 20),
+              Expanded(child: Text(
+                '$answered attempts · $unique of $total questions explored'
+                '${answered > scored ? '\n${answered - scored} earlier attempts '
+                  'have no stored score.' : ''}')),
+            ]),
+          ])),
         const SizedBox(height: 22),
-        Text('Answered by subject',
-          style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 11),
-        for (final item in (progress['subjects'] as List? ?? const []))
-          if (item is Map)
-            Padding(padding: const EdgeInsets.only(bottom: 9),
-              child: QynxPanel(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18, vertical: 15),
-                child: Row(children: [
-                  Expanded(child: Text('${item['name']}')),
-                  Text('${item['answered'] ?? 0}',
-                    style: const TextStyle(color: qynxBlue,
-                      fontWeight: FontWeight.w700)),
-                ]),
-              )),
+        for (final category in ['subjects', 'systems'])
+          Padding(padding: const EdgeInsets.only(bottom: 12),
+            child: QynxPanel(padding: EdgeInsets.zero,
+              child: ExpansionTile(
+                leading: Icon(category == 'subjects'
+                  ? Icons.category_outlined : Icons.account_tree_outlined),
+                title: Text(category == 'subjects'
+                  ? 'Performance by discipline' : 'Performance by system'),
+                subtitle: Text('${(progress[category] as List? ?? const [])
+                  .where((item) => item is Map &&
+                    (item['answered'] as int? ?? 0) > 0).length} attempted'),
+                children: [
+                  for (final item in (progress[category] as List? ?? const []))
+                    if (item is Map && (item['answered'] as int? ?? 0) > 0)
+                      ListTile(title: Text('${item['name']}'),
+                        trailing: Text('${item['correct'] ?? 0} / '
+                          '${item['answered'] ?? 0}')),
+                ]))),
       ],
       const SizedBox(height: 10),
       OutlinedButton.icon(onPressed: () => _select(4),
@@ -539,6 +608,41 @@ class _QynxHomeState extends State<QynxHome> {
     ],
   );
 
+  Widget _reviewPage() {
+    final title = switch (_reviewKind) {
+      'incorrect' => 'Incorrect',
+      'unused' => 'Unused',
+      'notes' => 'Notes',
+      _ => 'Marked',
+    };
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _intro(title, _reviewKind == 'unused'
+        ? 'Questions not answered in your existing blocks.'
+        : 'Your saved study history follows your QYNX account.'),
+      if (_reviewItems.isEmpty && !_busy && _error == null)
+        QynxPanel(child: Text('No ${title.toLowerCase()} questions yet.')),
+      for (final entry in _reviewItems)
+        if (entry is Map && entry['blockId'] is String &&
+            entry['position'] is int)
+          Padding(padding: const EdgeInsets.only(bottom: 10),
+            child: QynxPanel(padding: EdgeInsets.zero,
+              child: ListTile(
+                leading: CircleAvatar(child: Text(
+                  '${(entry['position'] as int) + 1}')),
+                title: Text('Question ID ${'${entry['questionId'] ?? ''}'
+                  .substring(0, 8).toUpperCase()}'),
+                subtitle: Text(
+                  '${entry['correct'] == false ? 'Incorrect' :
+                    entry['correct'] == true ? 'Correct' : 'Not scored'}'
+                  '${entry['hasNote'] == true ? ' · Note' : ''}'
+                  '${entry['bookmarked'] == true ? ' · Marked' : ''}'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _openBlock(entry['blockId'] as String,
+                  position: entry['position'] as int),
+              ))),
+    ]);
+  }
+
   Widget _accountPage() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _intro('Your account', 'Manage access and sign-in on this device.'),
@@ -578,13 +682,14 @@ class _QynxHomeState extends State<QynxHome> {
   @override
   Widget build(BuildContext context) {
     const titles = ['Dashboard', 'Study library', 'Create test',
-      'Progress', 'Previous tests', 'Account'];
+      'Progress', 'Previous tests', 'Account', 'Review'];
     final content = switch (_tab) {
       1 => _libraryPage(),
       2 => _testPage(),
       3 => _progressPage(),
       4 => _historyPage(),
       5 => _accountPage(),
+      6 => _reviewPage(),
       _ => _homePage(),
     };
     return Scaffold(
@@ -633,6 +738,12 @@ class _QynxHomeState extends State<QynxHome> {
         _drawerItem(3, Icons.insights_outlined, 'Progress'),
         _drawerItem(4, Icons.history, 'Previous tests'),
         const Padding(padding: EdgeInsets.fromLTRB(22, 18, 0, 9),
+          child: Text('REVIEW', style: TextStyle(letterSpacing: 1.5))),
+        _reviewDrawerItem('marked', Icons.bookmark_outlined, 'Marked'),
+        _reviewDrawerItem('incorrect', Icons.error_outline, 'Incorrect'),
+        _reviewDrawerItem('unused', Icons.fiber_new_outlined, 'Unused'),
+        _reviewDrawerItem('notes', Icons.sticky_note_2_outlined, 'Notes'),
+        const Padding(padding: EdgeInsets.fromLTRB(22, 18, 0, 9),
           child: Text('ACCOUNT & SETTINGS',
             style: TextStyle(letterSpacing: 1.5))),
         _drawerItem(5, Icons.manage_accounts_outlined, 'Account & access'),
@@ -649,7 +760,7 @@ class _QynxHomeState extends State<QynxHome> {
       bottomNavigationBar: QynxDock(
         selected: _tab <= 3 ? _tab : 0, onSelect: _select),
       body: QynxBackdrop(child: RefreshIndicator(
-        onRefresh: _refresh,
+        onRefresh: () => _tab == 6 ? _openReview(_reviewKind) : _refresh(),
         child: ListView(
           padding: const EdgeInsets.fromLTRB(19, 0, 19, 26),
           children: [
@@ -680,4 +791,18 @@ class _QynxHomeState extends State<QynxHome> {
       },
     ),
   );
+
+  Widget _reviewDrawerItem(String kind, IconData icon, String label) =>
+    Padding(padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 2),
+      child: ListTile(
+        selected: _tab == 6 && _reviewKind == kind,
+        selectedTileColor: Theme.of(context).colorScheme.primaryContainer,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(25)),
+        leading: Icon(icon), title: Text(label),
+        onTap: () {
+          Navigator.pop(context);
+          _openReview(kind);
+        },
+      ));
 }

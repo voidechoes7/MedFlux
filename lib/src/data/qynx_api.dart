@@ -18,6 +18,12 @@ class QynxApi {
   Future<Map<String, dynamic>> me() => _get('/v1/me');
   Future<Map<String, dynamic>> catalog() => _get('/v1/catalog');
   Future<Map<String, dynamic>> progress() => _get('/v1/progress');
+  Future<Map<String, dynamic>> review(String kind) {
+    if (!['marked', 'incorrect', 'unused', 'notes'].contains(kind)) {
+      throw const QynxApiException('Invalid review type.');
+    }
+    return _get('/v1/review/$kind');
+  }
   Future<Map<String, dynamic>> linkCode() => _request('POST', '/v1/link-code');
   Future<Map<String, dynamic>> createBlock({
     required String mode,
@@ -104,6 +110,14 @@ class QynxApi {
   ) => _request('POST', '/v1/blocks/$blockId/items/$position/answer', {
     'selectedAnswer': selectedAnswer,
   });
+  Future<Map<String, dynamic>> setBookmark(
+      String blockId, int position, bool bookmarked) =>
+    _request('POST', '/v1/blocks/$blockId/items/$position/bookmark',
+      {'bookmarked': bookmarked});
+  Future<Map<String, dynamic>> saveNote(
+      String blockId, int position, String note) =>
+    _request('POST', '/v1/blocks/$blockId/items/$position/note',
+      {'note': note});
 
   Future<Map<String, dynamic>> _get(String path) =>
       _request('GET', path);
@@ -176,4 +190,3 @@ class QynxApiException implements Exception {
   const QynxApiException(this.message);
   final String message;
 }
-

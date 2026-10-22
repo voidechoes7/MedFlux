@@ -12,8 +12,9 @@ import 'package:video_player/video_player.dart';
 /// Displays only the current server-authorized question. No persistent
 /// question cache, local SQLite import, or R2 object URL is used.
 class StudyPage extends StatefulWidget {
-  const StudyPage({required this.blockId, super.key});
+  const StudyPage({required this.blockId, this.initialPosition = 0, super.key});
   final String blockId;
+  final int initialPosition;
 
   @override
   State<StudyPage> createState() => _StudyPageState();
@@ -27,6 +28,8 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
   final _attempts = <int, int>{};
   int _position = 0;
   int? _selected;
+  bool _bookmarked = false;
+  String _note = '';
   bool _busy = false;
   bool _foreground = true;
   int _epoch = 0;
@@ -93,6 +96,8 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
       final started = DateTime.tryParse('${block['createdAt'] ?? ''}');
       setState(() {
         _block = block;
+        _position = widget.initialPosition.clamp(
+          0, ((block['size'] as int? ?? 1) - 1).clamp(0, 39)).toInt();
         _elapsedSeconds = started == null ? 0 :
           DateTime.now().difference(started).inSeconds.clamp(0, 864000).toInt();
       });
@@ -120,13 +125,19 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
       _question = null;
       _feedback = null;
       _selected = _attempts[position];
+      _bookmarked = false;
+      _note = '';
       _position = position;
     });
     final requestEpoch = _epoch;
     try {
       final question = await _api.question(widget.blockId, position);
       if (!mounted || requestEpoch != _epoch || !_foreground) return;
-      setState(() => _question = question);
+      setState(() {
+        _question = question;
+        _bookmarked = question['bookmarked'] == true;
+        _note = question['note'] as String? ?? '';
+      });
       if ((_block?['mode'] == 'tutor' && _attempts.containsKey(position)) ||
           _block?['status'] == 'finished') {
         final solution = await _api.solution(widget.blockId, position);
@@ -200,6 +211,54 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
       if (mounted) {
         setState(() => _busy = false);
       }
+    }
+  }
+
+  Future<void> _toggleBookmark() async {
+    if (_question == null || _busy) return;
+    final desired = !_bookmarked;
+    setState(() { _busy = true; _error = null; });
+    try {
+      await _api.setBookmark(widget.blockId, _position, desired);
+      if (mounted) setState(() => _bookmarked = desired);
+    } on QynxApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not update the marker.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _editNote() async {
+    if (_question == null || _busy) return;
+    final controller = TextEditingController(text: _note);
+    final note = await showDialog<String>(context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Question note'),
+        content: TextField(controller: controller, autofocus: true,
+          minLines: 4, maxLines: 8, maxLength: 4000,
+          decoration: const InputDecoration(
+            hintText: 'Write a private note for this question.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog),
+            child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialog, controller.text),
+            child: const Text('Save')),
+        ],
+      ));
+    controller.dispose();
+    if (note == null || !mounted) return;
+    setState(() { _busy = true; _error = null; });
+    try {
+      final saved = await _api.saveNote(widget.blockId, _position, note);
+      if (mounted) setState(() => _note = saved['note'] as String? ?? '');
+    } on QynxApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not sync the note.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -303,7 +362,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
             child: Chip(label: Text(_clockText),
               avatar: const Icon(Icons.timer_outlined, size: 18))),
           IconButton(tooltip: 'Question navigator',
-            onPressed: size > 0 ? () => _showNavigator(size) : null,
+            onPressed: size > 0 && !_busy ? () => _showNavigator(size) : null,
             icon: const Icon(Icons.grid_view_rounded)),
         ],
         bottom: PreferredSize(preferredSize: const Size.fromHeight(3),
@@ -319,9 +378,16 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
               icon: const Icon(Icons.arrow_back_rounded)),
             const SizedBox(width: 8),
             IconButton.filledTonal(
-              tooltip: 'Question navigator',
-              onPressed: size > 0 ? () => _showNavigator(size) : null,
-              icon: const Icon(Icons.grid_view_rounded)),
+              tooltip: 'Question note',
+              onPressed: _question == null ? null : _editNote,
+              icon: Icon(_note.isEmpty ? Icons.note_add_outlined
+                : Icons.sticky_note_2_rounded)),
+            const SizedBox(width: 8),
+            IconButton.filledTonal(
+              tooltip: _bookmarked ? 'Remove marker' : 'Mark question',
+              onPressed: _question == null ? null : _toggleBookmark,
+              icon: Icon(_bookmarked ? Icons.bookmark_rounded
+                : Icons.bookmark_border_rounded)),
             const Spacer(),
             if (!finished && _position + 1 == size)
               TextButton(onPressed: _busy ? null : _finish,
