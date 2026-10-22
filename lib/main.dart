@@ -34,7 +34,9 @@ class QynxApp extends StatelessWidget {
   final QynxAppearance appearance;
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
+  Widget build(BuildContext context) => QynxAppearanceScope(
+    appearance: appearance,
+    child: AnimatedBuilder(
     animation: appearance,
     builder: (context, _) => MaterialApp(
     title: 'QYNX QBank',
@@ -46,8 +48,7 @@ class QynxApp extends StatelessWidget {
       ? const _AccountGate()
       : const Scaffold(body: Center(child: Text(
           'QYNX development configuration is required before sign-in.'))),
-    builder: (context, child) => QynxAppearanceScope(
-      appearance: appearance, child: child ?? const SizedBox.shrink()),
+    ),
     ),
   );
 }

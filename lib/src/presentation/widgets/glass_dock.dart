@@ -91,7 +91,7 @@ class _GlassDockState extends State<GlassDock> {
     final active = _previewIndex ?? widget.selectedIndex;
     final duration = reducedMotion
         ? Duration.zero
-        : Duration(milliseconds: _trackingPointer == null ? 260 : 55);
+        : Duration(milliseconds: _trackingPointer == null ? 340 : 85);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
@@ -113,7 +113,7 @@ class _GlassDockState extends State<GlassDock> {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(40),
           child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 26, sigmaY: 26),
+            filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
             child: DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(40),
@@ -122,16 +122,16 @@ class _GlassDockState extends State<GlassDock> {
                   end: Alignment.bottomRight,
                   colors: dark
                       ? [
-                          scheme.surfaceContainerHigh.withValues(alpha: .88),
-                          scheme.surface.withValues(alpha: .82),
+                          scheme.surfaceContainerHigh.withValues(alpha: .62),
+                          scheme.surface.withValues(alpha: .53),
                         ]
                       : [
-                          Colors.white.withValues(alpha: .86),
-                          scheme.primaryContainer.withValues(alpha: .72),
+                          Colors.white.withValues(alpha: .57),
+                          scheme.primaryContainer.withValues(alpha: .46),
                         ],
                 ),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: dark ? .32 : .91),
+                  color: Colors.white.withValues(alpha: dark ? .28 : .62),
                   width: 1.1,
                 ),
               ),
@@ -254,9 +254,9 @@ class _GlassLens extends StatelessWidget {
           begin: Alignment(-1 + touchFraction * .7, -1),
           end: const Alignment(1, 1),
           colors: [
-            scheme.tertiary.withValues(alpha: dark ? .40 : .26),
-            Colors.white.withValues(alpha: dark ? .65 : .98),
-            scheme.primary.withValues(alpha: dark ? .53 : .26),
+            scheme.tertiary.withValues(alpha: dark ? .31 : .19),
+            Colors.white.withValues(alpha: dark ? .52 : .67),
+            scheme.primary.withValues(alpha: dark ? .41 : .18),
           ],
         ),
         boxShadow: [
@@ -281,14 +281,14 @@ class _GlassLens extends StatelessWidget {
                   end: const Alignment(.9, 1),
                   colors: dark
                       ? [
-                          Colors.white.withValues(alpha: .25),
-                          scheme.primary.withValues(alpha: .24),
-                          Colors.white.withValues(alpha: .07),
+                          Colors.white.withValues(alpha: .18),
+                          scheme.primary.withValues(alpha: .14),
+                          Colors.white.withValues(alpha: .05),
                         ]
                       : [
-                          Colors.white.withValues(alpha: .69),
-                          scheme.primaryContainer.withValues(alpha: .49),
-                          Colors.white.withValues(alpha: .32),
+                          Colors.white.withValues(alpha: .47),
+                          scheme.primaryContainer.withValues(alpha: .30),
+                          Colors.white.withValues(alpha: .20),
                         ],
                 ),
               ),

@@ -286,6 +286,12 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
         '${seconds.toString().padLeft(2, '0')}';
   }
 
+  String _answerLetter(List<dynamic> choices, int? answerId) {
+    final index = choices.indexWhere(
+      (choice) => choice is Map && choice['id'] == answerId);
+    return index < 0 ? '—' : String.fromCharCode(65 + index);
+  }
+
   void _showNavigator(int size) {
     showModalBottomSheet<void>(context: context, isScrollControlled: true,
       builder: (sheet) => SafeArea(child: Padding(
@@ -424,9 +430,6 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
                 Text('QUESTION STEM', style: TextStyle(
                   color: scheme.primary, letterSpacing: 1.2)),
                 const SizedBox(height: 14),
-                if ('${_question!['title'] ?? ''}'.trim().isNotEmpty)
-                  Text('${_question!['title']}',
-                    style: Theme.of(context).textTheme.titleLarge),
                 MediaQuery(data: MediaQuery.of(context).copyWith(
                   textScaler: TextScaler.linear(appearance.textScale)),
                   child: _html('${_question!['stemHtml'] ?? ''}')),
@@ -434,21 +437,26 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
               ])),
             const SizedBox(height: 14),
             QynxPanel(child: Column(children: [
-              for (final choice in choices)
-                if (choice is Map && choice['id'] is int)
+              for (var index = 0; index < choices.length; index++)
+                if (choices[index] is Map && choices[index]['id'] is int)
                   Card(
-                    color: _selected == choice['id']
+                    color: _selected == choices[index]['id']
                       ? scheme.primaryContainer : scheme.surface,
                     child: ListTile(
-                      leading: Icon(_selected == choice['id']
+                      leading: CircleAvatar(
+                        backgroundColor: scheme.primaryContainer,
+                        child: Text(String.fromCharCode(65 + index),
+                          style: TextStyle(color: scheme.onPrimaryContainer,
+                            fontWeight: FontWeight.w700))),
+                      trailing: Icon(_selected == choices[index]['id']
                           ? Icons.radio_button_checked
                           : Icons.radio_button_unchecked),
                       onTap: _attempts.containsKey(_position) || finished
                           ? null : () => setState(
-                              () => _selected = choice['id'] as int),
+                              () => _selected = choices[index]['id'] as int),
                       title: MediaQuery(data: MediaQuery.of(context).copyWith(
                         textScaler: TextScaler.linear(appearance.textScale)),
-                        child: _html('${choice['html'] ?? ''}')),
+                        child: _html('${choices[index]['html'] ?? ''}')),
                     ),
                   ),
             ])),
@@ -475,7 +483,8 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
                             ? 'Tinted' : 'Clear')),
                       ]),
                       const SizedBox(height: 12),
-                      Text('Correct answer: ${_feedback!['correctAnswerId']}',
+                      Text('Correct answer: ${_answerLetter(choices,
+                        _feedback!['correctAnswerId'] as int?)}',
                         style: Theme.of(context).textTheme.titleMedium),
                       MediaQuery(data: MediaQuery.of(context).copyWith(
                         textScaler: TextScaler.linear(appearance.textScale)),
