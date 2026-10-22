@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:neo_qbank/src/presentation/widgets/glass_dock.dart';
+import 'package:qynx_qbank/src/presentation/widgets/glass_dock.dart';
 
 void main() {
   testWidgets('dock selects on tap and on press-and-slide release',

@@ -1,0 +1,867 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+import 'package:qynx_qbank/src/data/qynx_api.dart';
+import 'package:qynx_qbank/src/presentation/admin_page.dart';
+import 'package:qynx_qbank/src/presentation/qynx_design.dart';
+import 'package:qynx_qbank/src/presentation/qynx_settings.dart';
+import 'package:qynx_qbank/src/presentation/study_page.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class QynxHome extends StatefulWidget {
+  const QynxHome({super.key});
+
+  @override
+  State<QynxHome> createState() => _QynxHomeState();
+}
+
+class _QynxHomeState extends State<QynxHome> {
+  late final QynxApi _api = QynxApi(Supabase.instance.client);
+  Map<String, dynamic>? _account;
+  Map<String, dynamic>? _catalog;
+  Map<String, dynamic>? _progress;
+  List<dynamic> _blocks = const [];
+  List<dynamic> _reviewItems = const [];
+  String _reviewKind = 'marked';
+  Set<int> _subjects = {};
+  Set<int> _systems = {};
+  int _tab = 0;
+  int _size = 40;
+  String _mode = 'tutor';
+  String? _linkCode;
+  String? _pendingKey;
+  String? _pendingFingerprint;
+  String? _error;
+  bool _busy = false;
+
+  List<dynamic> get _subjectRows =>
+    (_catalog?['subjects'] as List?) ?? const [];
+  List<dynamic> get _systemRows =>
+    (_catalog?['systems'] as List?) ?? const [];
+  String get _access => _account?['access'] as String? ?? 'unknown';
+  bool get _canStudy => ['owner', 'paid', 'trial'].contains(_access);
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    if (_busy) return;
+    setState(() { _busy = true; _error = null; });
+    try {
+      final results = await Future.wait([_api.me(), _api.catalog(), _api.blocks()]);
+      Map<String, dynamic>? progress;
+      try {
+        progress = await _api.progress();
+      } catch (_) {
+        // Account and catalog remain usable during a progress-service outage.
+      }
+      if (mounted) {
+        setState(() {
+          _account = results[0];
+          _catalog = results[1];
+          _blocks = (results[2]['blocks'] as List?) ?? const [];
+          _progress = progress;
+        });
+      }
+    } on QynxApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Unable to connect. Pull down to retry.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _requestCode() async {
+    if (_busy) return;
+    setState(() { _busy = true; _error = null; });
+    try {
+      final response = await _api.linkCode();
+      if (mounted) setState(() => _linkCode = response['code'] as String?);
+    } on QynxApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Unable to issue a code. Try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _openBlock(String id, {int position = 0}) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => StudyPage(blockId: id, initialPosition: position)));
+    if (mounted) {
+      await _refresh();
+      if (_tab == 6) await _openReview(_reviewKind);
+    }
+  }
+
+  Future<void> _openReview(String kind) async {
+    setState(() {
+      _reviewKind = kind;
+      _reviewItems = const [];
+      _tab = 6;
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final response = await _api.review(kind);
+      if (mounted) {
+        setState(() =>
+          _reviewItems = (response['items'] as List?) ?? const []);
+      }
+    } on QynxApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Unable to load your review list.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _createBlock() async {
+    if (!_canStudy || _busy) return;
+    final count = _access == 'trial' ? 40 : _size;
+    final selectedSubjects = _subjects.toList()..sort();
+    final selectedSystems = _systems.toList()..sort();
+    final fingerprint = jsonEncode([_mode, count, selectedSubjects,
+      selectedSystems]);
+    if (_pendingKey == null || _pendingFingerprint != fingerprint) {
+      final random = Random.secure();
+      _pendingKey = base64Url.encode(List<int>.generate(
+        18, (_) => random.nextInt(256))).replaceAll('=', '');
+      _pendingFingerprint = fingerprint;
+    }
+    setState(() { _busy = true; _error = null; });
+    try {
+      final block = await _api.createBlock(
+        mode: _mode, size: count, idempotencyKey: _pendingKey!,
+        subjectIds: selectedSubjects.isEmpty ? null : selectedSubjects,
+        systemIds: selectedSystems.isEmpty ? null : selectedSystems);
+      _pendingKey = null;
+      _pendingFingerprint = null;
+      final id = block['id'] as String;
+      if (!mounted) return;
+      setState(() => _busy = false);
+      await _openBlock(id);
+    } on QynxApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error =
+          'Unable to confirm this block. Retry with the same selection.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _chooseSubjects() async {
+    final choice = Set<int>.of(_subjects);
+    final selected = await showModalBottomSheet<Set<int>>(
+      context: context, isScrollControlled: true,
+      builder: (context) => FractionallySizedBox(heightFactor: .78,
+        child: StatefulBuilder(builder: (context, update) =>
+          SafeArea(child: Padding(
+            padding: const EdgeInsets.fromLTRB(22, 22, 22, 8),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Choose subjects',
+                  style: Theme.of(context).textTheme.headlineSmall),
+                const SizedBox(height: 8),
+                const Text('Select none to include every subject.'),
+                const SizedBox(height: 16),
+                Expanded(child: ListView(children: [
+                  for (final item in _subjectRows)
+                    if (item is Map && item['id'] is int)
+                      CheckboxListTile(
+                        value: choice.contains(item['id']),
+                        title: Text('${item['name']}'),
+                        subtitle: Text('${item['questionCount']} questions'),
+                        onChanged: (_) => update(() {
+                          final id = item['id'] as int;
+                          choice.contains(id) ? choice.remove(id) : choice.add(id);
+                        }),
+                      ),
+                ])),
+                Row(children: [
+                  TextButton(onPressed: () => update(choice.clear),
+                    child: const Text('All subjects')),
+                  const Spacer(),
+                  FilledButton(onPressed: () => Navigator.pop(context, choice),
+                    child: const Text('Apply')),
+                ]),
+              ]),
+          )),
+        )),
+    );
+    if (selected != null && mounted) setState(() => _subjects = selected);
+  }
+
+  Future<void> _chooseSystems() async {
+    final choice = Set<int>.of(_systems);
+    final search = TextEditingController();
+    final selected = await showModalBottomSheet<Set<int>>(
+      context: context, isScrollControlled: true,
+      builder: (context) => FractionallySizedBox(heightFactor: .86,
+        child: StatefulBuilder(builder: (context, update) {
+          final needle = search.text.trim().toLowerCase();
+          final visible = _systemRows.where((item) => item is Map &&
+            '${item['name']}'.toLowerCase().contains(needle));
+          return SafeArea(child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Choose systems & topics',
+                  style: Theme.of(context).textTheme.headlineSmall),
+                const SizedBox(height: 8),
+                const Text('Select none to include every topic.'),
+                const SizedBox(height: 15),
+                TextField(controller: search,
+                  onChanged: (_) => update(() {}),
+                  decoration: const InputDecoration(
+                    hintText: 'Search systems or topics',
+                    prefixIcon: Icon(Icons.search_rounded))),
+                const SizedBox(height: 10),
+                Expanded(child: ListView(children: [
+                  for (final item in visible)
+                    if (item is Map && item['id'] is int)
+                      CheckboxListTile(
+                        value: choice.contains(item['id']),
+                        title: Text('${item['name']}'),
+                        subtitle: Text('${item['questionCount']} questions'),
+                        onChanged: (_) => update(() {
+                          final id = item['id'] as int;
+                          choice.contains(id) ? choice.remove(id) : choice.add(id);
+                        }),
+                      ),
+                ])),
+                Row(children: [
+                  TextButton(onPressed: () => update(choice.clear),
+                    child: const Text('All systems')),
+                  const Spacer(),
+                  FilledButton(onPressed: () => Navigator.pop(context, choice),
+                    child: const Text('Apply')),
+                ]),
+              ]),
+          ));
+        })),
+    );
+    search.dispose();
+    if (selected != null && mounted) setState(() => _systems = selected);
+  }
+
+  void _select(int tab) {
+    setState(() { _tab = tab; _error = null; });
+  }
+
+  void _openSettings() {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => const QynxSettings()));
+  }
+
+  Future<void> _findQuestion() async {
+    final field = TextEditingController();
+    final raw = await showDialog<String>(context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Find question'),
+        content: Column(mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Enter the numeric ID shown in a question. '
+              'Lookup is limited to your existing blocks.'),
+            const SizedBox(height: 16),
+            TextField(controller: field, autofocus: true,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Question ID'),
+              onSubmitted: (value) => Navigator.pop(dialog, value)),
+          ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog),
+            child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialog, field.text),
+            child: const Text('Find')),
+        ],
+      ));
+    field.dispose();
+    if (raw == null || !mounted) return;
+    final sourceId = int.tryParse(raw.trim());
+    if (sourceId == null || sourceId < 1 || sourceId > 999999) {
+      setState(() => _error = 'Enter a valid numeric question ID.');
+      return;
+    }
+    setState(() { _busy = true; _error = null; });
+    try {
+      final match = await _api.findQuestion(sourceId);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      await _openBlock(match['blockId'] as String,
+        position: match['position'] as int);
+    } on QynxApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Question lookup unavailable.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _intro(String title, String subtitle) =>
+    QynxIntro(title: title, subtitle: subtitle);
+
+  Widget _statusCard() {
+    final expiration = _account?['expiresAt'] as String?;
+    final expiryText = expiration == null ? null
+      : DateTime.tryParse(expiration)?.toLocal().toString();
+    final label = switch (_access) {
+      'owner' => 'Owner workspace',
+      'paid' => 'Full QBank access',
+      'trial' => 'Your trial is active',
+      _ => 'Access awaiting approval',
+    };
+    return Container(
+      padding: const EdgeInsets.all(23),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(27),
+        gradient: const LinearGradient(colors: [
+          Color(0xFF245C83), Color(0xFF6DADD1)])),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Icon(Icons.shield_outlined, color: Colors.white, size: 33),
+        const SizedBox(height: 25),
+        Text(label, style: const TextStyle(color: Colors.white,
+          fontSize: 23, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 7),
+        Text(expiryText == null
+          ? _canStudy ? 'Your access is verified by the QYNX server.'
+              : 'You can explore the full catalog while access is pending.'
+          : 'Expires: $expiryText',
+          style: const TextStyle(color: Color(0xFFF1FAFF), height: 1.35)),
+        const SizedBox(height: 17),
+        if (_canStudy)
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.white,
+              side: const BorderSide(color: Colors.white70)),
+            onPressed: () => _select(2),
+            icon: const Icon(Icons.add_circle_outline),
+            label: const Text('Create a test'))
+        else
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.white,
+              side: const BorderSide(color: Colors.white70)),
+            onPressed: _busy ? null : _requestCode,
+            icon: const Icon(Icons.key_outlined),
+            label: const Text('Get account code')),
+      ]),
+    );
+  }
+
+  Widget _homePage() {
+    final total = _subjectRows.fold<int>(0, (sum, item) =>
+      sum + (item is Map ? (item['questionCount'] as int? ?? 0) : 0));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _intro('Your study space', 'A focused QBank for USMLE Step 1.'),
+      _statusCard(),
+      if (_linkCode != null) ...[
+        const SizedBox(height: 12),
+        QynxPanel(child: SelectableText(
+          'Your account code: $_linkCode\nShare it privately with the owner.')),
+      ],
+      const SizedBox(height: 18),
+      Row(children: [
+        Expanded(child: QynxMetric(icon: Icons.quiz_outlined,
+          value: '$total', label: 'Questions')),
+        const SizedBox(width: 12),
+        Expanded(child: QynxMetric(icon: Icons.menu_book_rounded,
+          value: '${_subjectRows.length}', label: 'Subjects')),
+      ]),
+      const SizedBox(height: 22),
+      Text('Pick up where you left off',
+        style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 10),
+      if (_blocks.isEmpty)
+        const QynxPanel(child: Text(
+          'Your blocks will appear here after you create your first test.'))
+      else
+        _blockTile(_blocks.first),
+      const SizedBox(height: 14),
+      OutlinedButton.icon(onPressed: () => _select(1),
+        icon: const Icon(Icons.menu_book_outlined),
+        label: const Text('Explore the study library')),
+    ]);
+  }
+
+  Widget _libraryPage() {
+    final total = _subjectRows.fold<int>(0, (sum, item) =>
+      sum + (item is Map ? (item['questionCount'] as int? ?? 0) : 0));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _intro('Step 1 QBank',
+        'Browse the complete catalog. Questions load from QYNX when a block is open.'),
+      QynxMetric(icon: Icons.quiz_outlined, value: '$total', label: 'Questions'),
+      const SizedBox(height: 12),
+      Row(children: [
+        Expanded(child: QynxMetric(icon: Icons.category_outlined,
+          value: '${_subjectRows.length}', label: 'Subjects')),
+        const SizedBox(width: 12),
+        Expanded(child: QynxMetric(icon: Icons.account_tree_outlined,
+          value: '${_systemRows.length}', label: 'Topics')),
+      ]),
+      const SizedBox(height: 20),
+      FilledButton.icon(onPressed: _canStudy ? () => _select(2) : null,
+        icon: const Icon(Icons.play_arrow_rounded),
+        label: const Text('Create test')),
+      const SizedBox(height: 21),
+      Text('Subjects', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 10),
+      for (final item in _subjectRows)
+        if (item is Map)
+          Padding(padding: const EdgeInsets.only(bottom: 9),
+            child: QynxPanel(
+              padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 15),
+              child: Row(children: [
+                const Icon(Icons.layers_outlined, color: qynxBlue),
+                const SizedBox(width: 13),
+                Expanded(child: Text('${item['name']}')),
+                Text('${item['questionCount']}',
+                  style: const TextStyle(color: qynxBlue,
+                    fontWeight: FontWeight.w700)),
+              ]),
+            )),
+    ]);
+  }
+
+  Widget _choice(String mode, IconData icon, String title, String detail) {
+    final selected = _mode == mode;
+    final colors = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: () => setState(() => _mode = mode),
+      borderRadius: BorderRadius.circular(20),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.all(17),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          color: selected ? colors.primaryContainer : Colors.transparent,
+          border: Border.all(color: selected
+            ? colors.primary : colors.outlineVariant)),
+        child: Row(children: [
+          Icon(icon, color: colors.primary, size: 26),
+          const SizedBox(width: 14),
+          Expanded(child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 4),
+              Text(detail, style: TextStyle(color: colors.onSurfaceVariant)),
+            ])),
+          Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off,
+            color: colors.primary),
+        ]),
+      ),
+    );
+  }
+
+  Widget _testPage() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _intro('Create a study block',
+        'Choose how to practice with the QYNX Step 1 catalog.'),
+      QynxPanel(child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Study mode', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 5),
+          const Text('Choose when feedback appears.'),
+          const SizedBox(height: 16),
+          _choice('tutor', Icons.school_rounded, 'Tutor',
+            'See the explanation after you submit each answer.'),
+          const SizedBox(height: 9),
+          _choice('exam', Icons.timer_outlined, 'Exam',
+            'Answers stay hidden until you finish the block.'),
+        ])),
+      const SizedBox(height: 15),
+      QynxPanel(child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Question source', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 9),
+          const Text('QYNX · Step 1 QBank',
+            style: TextStyle(color: qynxBlue, fontWeight: FontWeight.w600)),
+          const Divider(height: 27),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.category_outlined, color: qynxBlue),
+            title: const Text('Subjects'),
+            subtitle: Text(_subjects.isEmpty ? 'All subjects'
+              : '${_subjects.length} selected'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: _chooseSubjects,
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.account_tree_outlined, color: qynxBlue),
+            title: const Text('Systems & topics'),
+            subtitle: Text(_systems.isEmpty ? 'All topics'
+              : '${_systems.length} selected'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: _chooseSystems,
+          ),
+          const Divider(height: 23),
+          Text('Questions in this test',
+            style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 12),
+          if (_access == 'trial')
+            const Text('Trial · 40 questions in each approved mode.')
+          else
+            Wrap(spacing: 8, children: [
+              for (final count in [10, 20, 40])
+                ChoiceChip(label: Text('$count'), selected: _size == count,
+                  onSelected: (_) => setState(() => _size = count)),
+            ]),
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            onPressed: _canStudy && !_busy ? _createBlock : null,
+            icon: const Icon(Icons.play_arrow_rounded),
+            label: Text(_busy ? 'Please wait…' : 'Start ${_mode == 'exam'
+              ? 'exam' : 'tutor'} block'),
+          ),
+          if (!_canStudy) ...[
+            const SizedBox(height: 12),
+            const Text('Your owner must approve trial or plan access first.'),
+          ],
+        ])),
+    ],
+  );
+
+  Widget _progressPage() {
+    final progress = _progress;
+    final unique = progress?['uniqueAnswered'] as int? ?? 0;
+    final answered = progress?['answered'] as int? ?? 0;
+    final correct = progress?['correct'] as int? ?? 0;
+    final incorrect = progress?['incorrect'] as int? ?? 0;
+    final scored = correct + incorrect;
+    final total = _subjectRows.fold<int>(0, (sum, item) =>
+      sum + (item is Map ? (item['questionCount'] as int? ?? 0) : 0));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _intro('My progress',
+        'Your answers and finished blocks sync through your QYNX account.'),
+      if (progress == null)
+        const QynxPanel(child: Text(
+          'Progress is temporarily unavailable. Pull down to retry.'))
+      else ...[
+        Row(children: [
+          Expanded(child: QynxMetric(icon: Icons.task_alt_rounded,
+            value: '$unique', label: 'Unique answered')),
+          const SizedBox(width: 12),
+          Expanded(child: QynxMetric(icon: Icons.history_rounded,
+            value: '${progress['finishedBlocks'] ?? 0}',
+            label: 'Finished blocks')),
+        ]),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(child: QynxMetric(icon: Icons.check_circle_outline,
+            value: '$correct', label: 'Correct attempts')),
+          const SizedBox(width: 12),
+          Expanded(child: QynxMetric(icon: Icons.highlight_off,
+            value: '$incorrect', label: 'Incorrect attempts')),
+        ]),
+        const SizedBox(height: 12),
+        QynxPanel(child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Overall performance',
+              style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 13),
+            Row(children: [
+              SizedBox(width: 94, height: 94, child: Stack(
+                alignment: Alignment.center, children: [
+                  SizedBox.expand(child: CircularProgressIndicator(
+                    value: scored == 0 ? 0 : correct / scored,
+                    strokeWidth: 9,
+                    backgroundColor:
+                      Theme.of(context).colorScheme.surfaceContainerHighest)),
+                  Text(scored == 0 ? '—' :
+                    '${(correct * 100 / scored).round()}%',
+                    style: Theme.of(context).textTheme.titleLarge),
+                ])),
+              const SizedBox(width: 20),
+              Expanded(child: Text(
+                '$answered attempts · $unique of $total questions explored'
+                '${answered > scored ? '\n${answered - scored} earlier attempts '
+                  'have no stored score.' : ''}')),
+            ]),
+          ])),
+        const SizedBox(height: 22),
+        for (final category in ['subjects', 'systems'])
+          Padding(padding: const EdgeInsets.only(bottom: 12),
+            child: QynxPanel(padding: EdgeInsets.zero,
+              child: ExpansionTile(
+                leading: Icon(category == 'subjects'
+                  ? Icons.category_outlined : Icons.account_tree_outlined),
+                title: Text(category == 'subjects'
+                  ? 'Performance by discipline' : 'Performance by system'),
+                subtitle: Text('${(progress[category] as List? ?? const [])
+                  .where((item) => item is Map &&
+                    (item['answered'] as int? ?? 0) > 0).length} attempted'),
+                children: [
+                  for (final item in (progress[category] as List? ?? const []))
+                    if (item is Map && (item['answered'] as int? ?? 0) > 0)
+                      ListTile(title: Text('${item['name']}'),
+                        trailing: Text('${item['correct'] ?? 0} / '
+                          '${item['answered'] ?? 0}')),
+                ]))),
+      ],
+      const SizedBox(height: 10),
+      OutlinedButton.icon(onPressed: () => _select(4),
+        icon: const Icon(Icons.history),
+        label: const Text('Previous tests')),
+    ]);
+  }
+
+  Widget _blockTile(dynamic entry) {
+    if (entry is! Map) return const SizedBox.shrink();
+    return Padding(padding: const EdgeInsets.only(bottom: 10),
+      child: QynxPanel(
+        padding: EdgeInsets.zero,
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 20, vertical: 9),
+          leading: Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(color: const Color(0xFFDBEFF5),
+              borderRadius: BorderRadius.circular(14)),
+            child: Icon(entry['mode'] == 'exam'
+              ? Icons.timer_outlined : Icons.school_outlined,
+              color: qynxBlue)),
+          title: Text('${entry['mode'] == 'exam' ? 'Exam' : 'Tutor'} · '
+            '${entry['size'] ?? 0} questions'),
+          subtitle: Text(entry['status'] == 'finished'
+            ? 'Finished · review available' : 'In progress'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: entry['id'] is String
+            ? () => _openBlock(entry['id'] as String) : null,
+        ),
+      ),
+    );
+  }
+
+  Widget _historyPage() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _intro('Previous tests', 'Resume or review your question blocks.'),
+      if (_blocks.isEmpty)
+        const QynxPanel(child: Text('No blocks yet. Create a test to start.')),
+      for (final block in _blocks) _blockTile(block),
+    ],
+  );
+
+  Widget _reviewPage() {
+    final title = switch (_reviewKind) {
+      'incorrect' => 'Incorrect',
+      'unused' => 'Unused',
+      'notes' => 'Notes',
+      _ => 'Marked',
+    };
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _intro(title, _reviewKind == 'unused'
+        ? 'Questions not answered in your existing blocks.'
+        : 'Your saved study history follows your QYNX account.'),
+      if (_reviewItems.isEmpty && !_busy && _error == null)
+        QynxPanel(child: Text('No ${title.toLowerCase()} questions yet.')),
+      for (final entry in _reviewItems)
+        if (entry is Map && entry['blockId'] is String &&
+            entry['position'] is int)
+          Padding(padding: const EdgeInsets.only(bottom: 10),
+            child: QynxPanel(padding: EdgeInsets.zero,
+              child: ListTile(
+                leading: CircleAvatar(child: Text(
+                  '${(entry['position'] as int) + 1}')),
+                title: Text('Question ${(entry['position'] as int) + 1} '
+                  'in this block'),
+                subtitle: Text(
+                  '${entry['correct'] == false ? 'Incorrect' :
+                    entry['correct'] == true ? 'Correct' : 'Not scored'}'
+                  '${entry['hasNote'] == true ? ' · Note' : ''}'
+                  '${entry['bookmarked'] == true ? ' · Marked' : ''}'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _openBlock(entry['blockId'] as String,
+                  position: entry['position'] as int),
+              ))),
+    ]);
+  }
+
+  Widget _accountPage() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _intro('Your account', 'Manage access and sign-in on this device.'),
+      _statusCard(),
+      const SizedBox(height: 15),
+      QynxPanel(child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('Account link code'),
+          const SizedBox(height: 7),
+          const Text('Share a new code privately with the QYNX owner '
+            'when requesting trial or plan access.'),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(onPressed: _busy ? null : _requestCode,
+            icon: const Icon(Icons.key_outlined),
+            label: const Text('Generate code')),
+          if (_linkCode != null) ...[
+            const SizedBox(height: 13),
+            SelectableText('Your code: $_linkCode'),
+          ],
+        ])),
+      if (_access == 'owner') ...[
+        const SizedBox(height: 15),
+        FilledButton.icon(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const AdminPage())),
+          icon: const Icon(Icons.admin_panel_settings_outlined),
+          label: const Text('Owner access controls'),
+        ),
+      ],
+      const SizedBox(height: 20),
+      OutlinedButton.icon(
+        onPressed: () => Supabase.instance.client.auth.signOut(),
+        icon: const Icon(Icons.logout), label: const Text('Sign out')),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    const titles = ['Dashboard', 'Study library', 'Create test',
+      'Progress', 'Previous tests', 'Account', 'Review'];
+    final content = switch (_tab) {
+      1 => _libraryPage(),
+      2 => _testPage(),
+      3 => _progressPage(),
+      4 => _historyPage(),
+      5 => _accountPage(),
+      6 => _reviewPage(),
+      _ => _homePage(),
+    };
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(titles[_tab]),
+        actions: [
+          IconButton(tooltip: 'Find question',
+            onPressed: _busy ? null : _findQuestion,
+            icon: const Icon(Icons.manage_search_rounded)),
+          IconButton(tooltip: 'Create test', onPressed: () => _select(2),
+            icon: const Icon(Icons.add_circle_outline_rounded)),
+          IconButton(tooltip: 'Refresh',
+            onPressed: _busy ? null : _refresh,
+            icon: const Icon(Icons.refresh_rounded)),
+          IconButton(tooltip: 'Account',
+            onPressed: () => _select(5),
+            icon: const Icon(Icons.account_circle_outlined)),
+        ],
+      ),
+      drawer: Drawer(child: SafeArea(child: ListView(children: [
+        Padding(padding: const EdgeInsets.all(19),
+          child: Container(padding: const EdgeInsets.all(17),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.primaryContainer,
+              borderRadius: BorderRadius.circular(22)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  ClipRRect(borderRadius: BorderRadius.circular(14),
+                    child: Image.asset('assets/branding/qynx_logo.jpg',
+                      width: 49, height: 49)),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('QYNX QBANK', style: Theme.of(context)
+                        .textTheme.titleMedium),
+                      Text('STEP 1 · CLOUD STUDY', style: TextStyle(
+                        fontSize: 11, letterSpacing: 1,
+                        color: Theme.of(context).colorScheme.primary)),
+                    ])),
+                ]),
+              ]),
+          )),
+        const Padding(padding: EdgeInsets.fromLTRB(22, 17, 0, 9),
+          child: Text('STUDY', style: TextStyle(letterSpacing: 1.5))),
+        _drawerItem(0, Icons.dashboard_outlined, 'Dashboard'),
+        _drawerItem(1, Icons.menu_book_outlined, 'Study library'),
+        _drawerItem(2, Icons.add_circle_outline, 'Create test'),
+        _drawerItem(3, Icons.insights_outlined, 'Progress'),
+        _drawerItem(4, Icons.history, 'Previous tests'),
+        const Padding(padding: EdgeInsets.fromLTRB(22, 18, 0, 9),
+          child: Text('REVIEW', style: TextStyle(letterSpacing: 1.5))),
+        _reviewDrawerItem('marked', Icons.bookmark_outlined, 'Marked'),
+        _reviewDrawerItem('incorrect', Icons.error_outline, 'Incorrect'),
+        _reviewDrawerItem('unused', Icons.fiber_new_outlined, 'Unused'),
+        _reviewDrawerItem('notes', Icons.sticky_note_2_outlined, 'Notes'),
+        ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 28),
+          leading: const Icon(Icons.manage_search_rounded),
+          title: const Text('Find questions'),
+          onTap: () {
+            Navigator.pop(context);
+            _findQuestion();
+          }),
+        const Padding(padding: EdgeInsets.fromLTRB(22, 18, 0, 9),
+          child: Text('ACCOUNT & SETTINGS',
+            style: TextStyle(letterSpacing: 1.5))),
+        _drawerItem(5, Icons.manage_accounts_outlined, 'Account & access'),
+        ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 28),
+          leading: const Icon(Icons.tune_rounded),
+          title: const Text('Settings'),
+          onTap: () {
+            Navigator.pop(context);
+            _openSettings();
+          }),
+        const SizedBox(height: 25),
+      ]))),
+      bottomNavigationBar: QynxDock(
+        selected: _tab <= 3 ? _tab : 0, onSelect: _select),
+      body: QynxBackdrop(child: RefreshIndicator(
+        onRefresh: () => _tab == 6 ? _openReview(_reviewKind) : _refresh(),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(19, 0, 19, 26),
+          children: [
+            if (_busy) const LinearProgressIndicator(),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              QynxPanel(child: Text(_error!,
+                style: const TextStyle(color: Color(0xFF9A3F36)))),
+            ],
+            content,
+          ],
+        ),
+      )),
+    );
+  }
+
+  Widget _drawerItem(int tab, IconData icon, String label) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 2),
+    child: ListTile(
+      selected: _tab == tab,
+      selectedTileColor: Theme.of(context).colorScheme.primaryContainer,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(25)),
+      leading: Icon(icon), title: Text(label),
+      onTap: () {
+        Navigator.pop(context);
+        setState(() { _tab = tab; _error = null; });
+      },
+    ),
+  );
+
+  Widget _reviewDrawerItem(String kind, IconData icon, String label) =>
+    Padding(padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 2),
+      child: ListTile(
+        selected: _tab == 6 && _reviewKind == kind,
+        selectedTileColor: Theme.of(context).colorScheme.primaryContainer,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(25)),
+        leading: Icon(icon), title: Text(label),
+        onTap: () {
+          Navigator.pop(context);
+          _openReview(kind);
+        },
+      ));
+}

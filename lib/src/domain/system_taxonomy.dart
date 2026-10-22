@@ -1,4 +1,4 @@
-import 'package:neo_qbank/src/domain/content_models.dart';
+import 'package:qynx_qbank/src/domain/content_models.dart';
 
 class SystemTaxonomyGroup {
   const SystemTaxonomyGroup({required this.label, required this.topics});

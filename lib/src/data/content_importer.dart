@@ -2,10 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:neo_qbank/src/data/app_paths.dart';
-import 'package:neo_qbank/src/data/content_source.dart';
-import 'package:neo_qbank/src/data/legacy_content_database.dart';
-import 'package:neo_qbank/src/data/user_database.dart';
+import 'package:qynx_qbank/src/data/app_paths.dart';
+import 'package:qynx_qbank/src/data/content_source.dart';
+import 'package:qynx_qbank/src/data/legacy_content_database.dart';
+import 'package:qynx_qbank/src/data/user_database.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 import 'package:uuid/uuid.dart';

@@ -2,10 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
-import 'package:neo_qbank/src/domain/backup_models.dart';
-import 'package:neo_qbank/src/domain/activation_models.dart';
-import 'package:neo_qbank/src/domain/study_models.dart';
-import 'package:neo_qbank/src/domain/study_activity.dart';
+import 'package:qynx_qbank/src/domain/backup_models.dart';
+import 'package:qynx_qbank/src/domain/activation_models.dart';
+import 'package:qynx_qbank/src/domain/study_models.dart';
+import 'package:qynx_qbank/src/domain/study_activity.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:uuid/uuid.dart';
 

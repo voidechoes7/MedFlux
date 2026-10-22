@@ -1,90 +1,21 @@
-# QBank commercial starter (source handoff)
+# QYNX QBank
 
-This is a **clean source snapshot** of NEO-QBANK 0.7.11, taken from commit
-`aed5a425818927e8b9b1cf6e4fa099b90590563d`. It includes the Flutter
-interface and app logic for Android, iOS, and Windows; local SQLite schemas;
-Supabase activation and encrypted sync code and SQL; the private R2 video
-Worker; tests; native integration; and installer scripts.
+Independent Android USMLE Step 1 study app. This is a private development repository. The active Flutter entry point uses QYNX email/password accounts and a separate Cloudflare Worker and Supabase project. NEO-QBANK production is not modified.
 
-It is a starting point for a **different product**. It does not include a
-commercial SaaS backend, checkout, subscriptions, signup portal, production
-deployment, or rights to third-party question/video content.
+## Current development build
 
-## Important separation from the personal app
+- QYNX-branded dashboard, study library, block builder, tutor/exam review, previous tests, progress, notes, markers, account and owner access controls.
+- Complete catalog counts are visible while question content is requested one item at a time from the private R2-backed Worker. The APK contains no question database or media package. Answers and explanations are sent only after the server permits feedback for the block mode.
+- Server-owned access decisions, manually approved trial and subscriptions, and synchronized answers, notes, and markers are implemented for the QYNX project. Trial limits and idempotent block creation are enforced on the server.
+- Independent Android package `com.qynx.qynx_qbank`; secure Android window. The development APK is built in [QYNX Android development APK](.github/workflows/qynx-android-dev.yml) with an ephemeral debug signature. It cannot be updated in place across differently signed builds.
+- The old local import, personal activation, video library, and offline question cache remain only as unreachable migration reference files. Do not run the NEO SQL files or its deployment templates against QYNX.
 
-- The original Supabase URL and publishable key were removed. Supply the URL
-  and **publishable** key of a new project using the two `--dart-define`
-  parameters in `lib/src/data/cloud_config.dart`. Never ship a `service_role`
-  or Supabase secret key in a client application.
-- No personal QBank database, questions, answer packages, media, videos,
-  progress database, Cloudflare credentials, activation codes, signing files,
-  installers, or original Git history are included.
-- The workflows are under `ci-templates/`, so publishing this repository
-  does not start three installer jobs. Move and adapt them to
-  `.github/workflows/` only after your new backend, app IDs, signing keys,
-  and billing limits are ready.
-- The source still uses NEO-QBANK's provisional display name, logos, Dart
-  package name, Android application ID, iOS bundle ID, and Windows installer
-  identity. Change **all** of these for your new product before installing it
-  alongside the personal app or distributing it. A new Android signing key
-  will also be needed for the new app ID; keep that key and password offline.
-- The Worker is a personal private-video gateway. Its shared bearer token
-  is **not** subscriber authorization. A paid multi-user catalog needs
-  per-user entitlements, server-side checks and short-lived playback access.
+## Build and deployment
 
-## Publish to your other GitHub account with GitHub Desktop
+The Android workflow generates the platform files with Flutter 3.47.2, runs Worker policy tests and Flutter analysis, checks the APK archive for a bundled database/media folder, and uploads an arm64 debug APK. The Worker lives in `worker/` and uses the private `qynx-content-dev` R2 binding; its Supabase secret is configured in Cloudflare, never in the APK or Git. Supabase migrations live in `supabase/migrations/`.
 
-1. Download and **extract** the ZIP on your computer. Do not upload the ZIP as
-   one file to GitHub: that would not create a usable source repository.
-2. Sign in to the intended GitHub account in GitHub Desktop. Select
-   **File → Add local repository**, then select the extracted folder. It
-   contains one clean initial commit and **no remote** pointing to the
-   personal repository.
-3. Select **Publish repository**, enter your new repository name, and keep
-   **Keep this code private** checked. Verify the destination account before
-   publishing.
-4. If you prefer the terminal, create an **empty private** repository in the
-   new account, then inside this folder run:
+See [architecture](docs/ARCHITECTURE.md), [content pipeline](docs/CONTENT_PIPELINE.md), and [Telegram drafts](docs/TELEGRAM_COPY.md). The question/media corpus is private and excluded from this repository.
 
-   ```bash
-   git remote add origin https://github.com/YOUR_NEW_ACCOUNT/YOUR_NEW_REPO.git
-   git push -u origin main
-   ```
+## Verification boundary
 
-This is a snapshot, not a fork: earlier public/private commit history does
-not travel to the new account.
-
-## Development setup
-
-Use the Flutter version in the CI templates (3.47.2) or a compatible stable
-version. Run `flutter pub get`, `flutter analyze`, and `flutter test`. The
-private video Worker has a separate `node --test cloud/video-worker.test.mjs`
-test. No personal backend account is required to inspect the code or run the
-local tests.
-
-Before testing cloud activation/sync, create a **separate** Supabase project,
-review the SQL in `database/cloud/` and apply it only to that new project.
-Enable the required authentication mode, verify RLS and RPC permissions, and
-test with synthetic users. The existing SQL represents the personal app's
-activation model; do a security review before exposing a commercial service.
-Build-time client configuration uses:
-
-```bash
-flutter run \
-  --dart-define=COMMERCIAL_SUPABASE_URL=https://YOUR_PROJECT.supabase.co \
-  --dart-define=COMMERCIAL_SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
-```
-
-The new app also needs its **own** private R2 bucket and Worker secrets if
-video streaming is retained. `cloud/wrangler.toml.example` is a template,
-not a deployed connection.
-
-## Before a commercial launch
-
-Replace branding and app identifiers; define your content rights and author
-or license questions/media; add real accounts, subscriptions and payment
-webhooks; enforce entitlements on a trusted backend; test revocation and
-expiry; review Supabase RLS and the video gateway; establish privacy terms,
-support, backups and recovery; then sign and test each platform. The current
-offline content import feature and personal activation system do not by
-themselves provide those SaaS controls.
+Automated policy tests and Android build checks do not replace a real-device test of registration, owner MFA, trial approval, tutor/exam media and answers, paid access, expiry/revocation, and cross-device sync. This debug APK is for personal testing, not a signed release or an assertion that the full flow has passed. Admin operations require server-verified owner rights and MFA. Keep release signing credentials separate from NEO-QBANK and outside Git.

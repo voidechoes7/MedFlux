@@ -6,17 +6,17 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:neo_qbank/src/application/app_controller.dart';
-import 'package:neo_qbank/src/data/user_database.dart';
-import 'package:neo_qbank/src/domain/content_models.dart';
-import 'package:neo_qbank/src/domain/library_catalog.dart';
-import 'package:neo_qbank/src/domain/study_models.dart';
-import 'package:neo_qbank/src/presentation/home_shell.dart';
-import 'package:neo_qbank/src/presentation/pages/create_test_page.dart';
-import 'package:neo_qbank/src/presentation/pages/settings_page.dart';
-import 'package:neo_qbank/src/presentation/pages/study_screen.dart';
-import 'package:neo_qbank/src/presentation/theme.dart';
-import 'package:neo_qbank/src/presentation/widgets/page_frame.dart';
+import 'package:qynx_qbank/src/application/app_controller.dart';
+import 'package:qynx_qbank/src/data/user_database.dart';
+import 'package:qynx_qbank/src/domain/content_models.dart';
+import 'package:qynx_qbank/src/domain/library_catalog.dart';
+import 'package:qynx_qbank/src/domain/study_models.dart';
+import 'package:qynx_qbank/src/presentation/home_shell.dart';
+import 'package:qynx_qbank/src/presentation/pages/create_test_page.dart';
+import 'package:qynx_qbank/src/presentation/pages/settings_page.dart';
+import 'package:qynx_qbank/src/presentation/pages/study_screen.dart';
+import 'package:qynx_qbank/src/presentation/theme.dart';
+import 'package:qynx_qbank/src/presentation/widgets/page_frame.dart';
 
 class _PreviewController extends AppController {
   _PreviewController(this.user, NeoPalette palette) : super.forTesting(AppState(

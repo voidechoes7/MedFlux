@@ -1,0 +1,47 @@
+{
+  "name": "qynx-medical-qbank",
+  "main": "worker/src/index.mjs",
+  "compatibility_date": "2026-10-21",
+  "r2_buckets": [
+    {
+      "binding": "CONTENT",
+      "bucket_name": "qynx-content-dev"
+    }
+  ],
+  "previews": {
+    "r2_buckets": [
+      {
+        "binding": "CONTENT",
+        "bucket_name": "qynx-content-dev"
+      }
+    ],
+    "vars": {
+      "SUPABASE_URL": "https://qxmoeeghcjgklwrnnwtp.supabase.co",
+      "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_9b-SdxuXMgodvY5-1V4yQg_yCAIRJAP"
+    },
+    "ratelimits": [
+      {
+        "name": "QYNX_RATE",
+        "namespace_id": "8121002",
+        "simple": {
+          "limit": 240,
+          "period": 60
+        }
+      }
+    ]
+  },
+  "vars": {
+    "SUPABASE_URL": "https://qxmoeeghcjgklwrnnwtp.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_9b-SdxuXMgodvY5-1V4yQg_yCAIRJAP"
+  },
+  "ratelimits": [
+    {
+      "name": "QYNX_RATE",
+      "namespace_id": "8121001",
+      "simple": {
+        "limit": 240,
+        "period": 60
+      }
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:neo_qbank/src/data/legacy_content_database.dart';
+import 'package:qynx_qbank/src/data/legacy_content_database.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 void main() {

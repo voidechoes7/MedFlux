@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:neo_qbank/src/application/app_controller.dart';
-import 'package:neo_qbank/src/domain/study_models.dart';
-import 'package:neo_qbank/src/presentation/widgets/page_frame.dart';
-import 'package:neo_qbank/src/presentation/pages/question_list_page.dart';
+import 'package:qynx_qbank/src/application/app_controller.dart';
+import 'package:qynx_qbank/src/domain/study_models.dart';
+import 'package:qynx_qbank/src/presentation/widgets/page_frame.dart';
+import 'package:qynx_qbank/src/presentation/pages/question_list_page.dart';
 
 class QBankPage extends ConsumerWidget {
   const QBankPage({this.onBack, this.onCreateTest, super.key});
@@ -103,7 +103,7 @@ class QBankPage extends ConsumerWidget {
             leading: Icon(Icons.shield_outlined),
             title: Text('Immutable content boundary'),
             subtitle: Text(
-                'NEO-QBANK opens content.db read-only. Attempts, notes, marks, and sessions are stored separately in user.db.'),
+                'QYNX QBank opens content.db read-only. Attempts, notes, marks, and sessions are stored separately in user.db.'),
           ),
         ),
       ],

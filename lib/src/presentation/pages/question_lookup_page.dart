@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:neo_qbank/src/application/app_controller.dart';
-import 'package:neo_qbank/src/domain/content_models.dart';
-import 'package:neo_qbank/src/presentation/pages/study_screen.dart';
-import 'package:neo_qbank/src/presentation/widgets/page_frame.dart';
+import 'package:qynx_qbank/src/application/app_controller.dart';
+import 'package:qynx_qbank/src/domain/content_models.dart';
+import 'package:qynx_qbank/src/presentation/pages/study_screen.dart';
+import 'package:qynx_qbank/src/presentation/widgets/page_frame.dart';
 
 class QuestionLookupPage extends ConsumerStatefulWidget {
   const QuestionLookupPage({this.initialQuestionId, super.key});

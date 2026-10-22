@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:neo_qbank/src/application/app_controller.dart';
-import 'package:neo_qbank/src/domain/library_catalog.dart';
-import 'package:neo_qbank/src/domain/study_models.dart';
-import 'package:neo_qbank/src/presentation/pages/assessments_page.dart';
-import 'package:neo_qbank/src/presentation/pages/create_test_page.dart';
-import 'package:neo_qbank/src/presentation/pages/qbank_page.dart';
-import 'package:neo_qbank/src/presentation/pages/session_results_page.dart';
-import 'package:neo_qbank/src/presentation/pages/study_screen.dart';
-import 'package:neo_qbank/src/presentation/widgets/page_frame.dart';
-import 'package:neo_qbank/src/presentation/widgets/study_activity_card.dart';
+import 'package:qynx_qbank/src/application/app_controller.dart';
+import 'package:qynx_qbank/src/domain/library_catalog.dart';
+import 'package:qynx_qbank/src/domain/study_models.dart';
+import 'package:qynx_qbank/src/presentation/pages/assessments_page.dart';
+import 'package:qynx_qbank/src/presentation/pages/create_test_page.dart';
+import 'package:qynx_qbank/src/presentation/pages/qbank_page.dart';
+import 'package:qynx_qbank/src/presentation/pages/session_results_page.dart';
+import 'package:qynx_qbank/src/presentation/pages/study_screen.dart';
+import 'package:qynx_qbank/src/presentation/widgets/page_frame.dart';
+import 'package:qynx_qbank/src/presentation/widgets/study_activity_card.dart';
 
 class DashboardPage extends ConsumerWidget {
   const DashboardPage({required this.onNavigate, super.key});

@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:neo_qbank/src/data/app_paths.dart';
-import 'package:neo_qbank/src/data/content_source.dart';
-import 'package:neo_qbank/src/domain/video_catalog.dart';
+import 'package:qynx_qbank/src/data/app_paths.dart';
+import 'package:qynx_qbank/src/data/content_source.dart';
+import 'package:qynx_qbank/src/domain/video_catalog.dart';
 import 'package:path/path.dart' as p;
 
 class LibraryVideo {

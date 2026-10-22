@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:neo_qbank/src/data/video_library.dart';
-import 'package:neo_qbank/src/domain/video_catalog.dart';
+import 'package:qynx_qbank/src/data/video_library.dart';
+import 'package:qynx_qbank/src/domain/video_catalog.dart';
 import 'package:path/path.dart' as p;
 
 /// A private, provider-independent HTTPS catalog. No object-store credentials

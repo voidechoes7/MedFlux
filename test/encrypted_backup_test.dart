@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:neo_qbank/src/data/encrypted_backup.dart';
-import 'package:neo_qbank/src/domain/auth_contract.dart';
-import 'package:neo_qbank/src/domain/backup_models.dart';
+import 'package:qynx_qbank/src/data/encrypted_backup.dart';
+import 'package:qynx_qbank/src/domain/auth_contract.dart';
+import 'package:qynx_qbank/src/domain/backup_models.dart';
 
 void main() {
   test('encrypted backup round-trips without plaintext leakage', () async {

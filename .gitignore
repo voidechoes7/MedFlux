@@ -1,0 +1,38 @@
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+coverage/
+**/flutter/ephemeral/
+**/GeneratedPluginRegistrant.*
+.metadata
+# IDE and local settings
+.idea/
+.vscode/
+*.iml
+.DS_Store
+# Credentials, release signing, downloaded content, and local databases
+.env
+.env.*
+!.env.example
+**/key.properties
+**/*.keystore
+**/*.jks
+**/*.p12
+**/*.pem
+**/*signing_password*
+**/local.properties
+**/*.db
+**/*.sqlite
+**/*.sqlite3
+**/*.zip
+**/*.apk
+**/*.aab
+**/*.ipa
+private/
+secrets/
+content/

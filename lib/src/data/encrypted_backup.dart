@@ -4,7 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
-import 'package:neo_qbank/src/domain/backup_models.dart';
+import 'package:qynx_qbank/src/domain/backup_models.dart';
 
 class EncryptedBackup {
   const EncryptedBackup();

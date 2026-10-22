@@ -79,6 +79,23 @@ test('me derives subscription from trusted user ID, never from request body', as
   assert.ok(urls.slice(1).every((url) => url.searchParams.get('user_id') === `eq.${userId}`));
 });
 
+test('progress uses the verified user ID and is not directly exposed', async () => {
+  let sent;
+  const response = await handle(request('/v1/progress'), env,
+    async (input, options) => {
+      const path = new URL(input).pathname;
+      if (path === '/auth/v1/user') return Response.json({ id: userId });
+      assert.equal(path, '/rest/v1/rpc/qynx_progress_summary');
+      sent = { body: JSON.parse(options.body), headers: options.headers };
+      return Response.json({ blocks: 2, finishedBlocks: 1, answered: 7,
+        subjects: [{ id: 1, name: 'Anatomy', answered: 7 }] });
+    });
+  assert.equal(response.status, 200);
+  assert.deepEqual(sent.body, { p_user_id: userId });
+  assert.equal(sent.headers.apikey, env.SUPABASE_SECRET_KEY);
+  assert.equal((await response.json()).answered, 7);
+});
+
 test('unknown routes, query strings and anonymous block creation stay closed', async () => {
   let calls = 0;
   const fetcher = () => { calls++; };
@@ -99,6 +116,7 @@ test('block creation uses verified identity and the atomic database RPC', async 
   const response = await handle(new Request('https://api.example.test/v1/blocks', {
     method: 'POST', headers: { Authorization: `Bearer ${token}` },
     body: JSON.stringify({ mode: 'exam', size: 40,
+      subjectIds: [107], systemIds: [1016, 1017],
       idempotencyKey: 'request_0123456789',
       p_user_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
       p_owner_user_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' }),
@@ -111,10 +129,12 @@ test('block creation uses verified identity and the atomic database RPC', async 
   });
   assert.equal(response.status, 201);
   const sent = JSON.parse(calls[1].options.body);
-  assert.equal(calls[1].path, '/rest/v1/rpc/qynx_create_block');
+  assert.equal(calls[1].path, '/rest/v1/rpc/qynx_create_filtered_block');
   assert.equal(sent.p_user_id, userId);
   assert.equal(sent.p_owner_user_id, null);
-  assert.equal(Object.keys(sent).length, 5);
+  assert.deepEqual(sent.p_subject_ids, [107]);
+  assert.deepEqual(sent.p_system_ids, [1016, 1017]);
+  assert.equal(Object.keys(sent).length, 7);
   assert.equal((await response.json()).source, 'trial');
 });
 
@@ -289,7 +309,7 @@ test('tutor feedback follows an atomic recorded answer; exam feedback stays hidd
       return Response.json([{ id: questionId, published: true,
         r2_object_key: `private/v1/questions/${questionId}.json` }]);
     }
-    if (url.pathname.endsWith('qynx_answer_item')) {
+    if (url.pathname.endsWith('qynx_answer_item_v2')) {
       rpcBody = JSON.parse(options.body);
       return Response.json({ selectedAnswer: 1,
         answeredAt: '2026-10-21T00:00:00Z', replay: false });
@@ -305,6 +325,7 @@ test('tutor feedback follows an atomic recorded answer; exam feedback stays hidd
   const tutor = await handle(make(), { ...env, CONTENT: bucket }, fetcher);
   assert.equal(tutor.status, 200);
   assert.equal(rpcBody.p_user_id, userId);
+  assert.equal(rpcBody.p_correct_answer, 2);
   assert.equal((await tutor.json()).correctAnswerId, 2);
   mode = 'exam';
   const exam = await handle(make(), { ...env, CONTENT: bucket }, fetcher);
@@ -337,3 +358,57 @@ test('user rate limit stops database and R2 reads after Auth verification', asyn
   assert.equal(calls, 1);
 });
 
+test('revoked account cannot list review items or change a bookmark', async () => {
+  let reads = 0;
+  const deniedEnv = { ...env, CONTENT: { get: async () => {
+    reads++;
+    return null;
+  } } };
+  const fetcher = async (input) => {
+    const pathname = new URL(input).pathname;
+    if (pathname === '/auth/v1/user') return Response.json({ id: userId });
+    if (pathname.endsWith('qynx_blocks')) return Response.json([{
+      id: '22222222-2222-4222-8222-222222222222',
+      user_id: userId, mode: 'tutor', access_source: 'paid',
+      trial_grant_id: null, question_count: 40, status: 'active',
+    }]);
+    return Response.json([]);
+  };
+  const reviewResponse = await handle(request('/v1/review/marked'),
+    deniedEnv, fetcher);
+  assert.equal(reviewResponse.status, 403);
+  const bookmarkResponse = await handle(new Request(
+    'https://api.example.test/v1/blocks/22222222-2222-4222-8222-222222222222/items/0/bookmark',
+    { method: 'POST', headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ bookmarked: true }) }),
+    deniedEnv, fetcher);
+  assert.equal(bookmarkResponse.status, 403);
+  assert.equal(reads, 0);
+});
+
+test('numeric question lookup is restricted to a verified account', async () => {
+  let rpcBody;
+  const response = await handle(request('/v1/find/19601'), env,
+    async (input, options) => {
+      const pathname = new URL(input).pathname;
+      if (pathname === '/auth/v1/user') {
+        return Response.json({ id: userId });
+      }
+      if (pathname.endsWith('qynx_paid_access')) {
+        return Response.json([{
+          user_id: userId, starts_at: '2026-01-01T00:00:00Z',
+          expires_at: '2099-01-01T00:00:00Z', status: 'active',
+        }]);
+      }
+      if (pathname.endsWith('qynx_find_question')) {
+        rpcBody = JSON.parse(options.body);
+        return Response.json({});
+      }
+      return Response.json([]);
+    });
+  assert.equal(response.status, 404);
+  assert.deepEqual(rpcBody, { p_user_id: userId, p_source_id: 19601 });
+  const anonymous = await handle(request('/v1/find/19601', ''),
+    env, () => { throw new Error('No anonymous upstream call'); });
+  assert.equal(anonymous.status, 401);
+});

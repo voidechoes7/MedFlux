@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:neo_qbank/src/domain/lab_reference.dart';
-import 'package:neo_qbank/src/domain/study_models.dart';
+import 'package:qynx_qbank/src/domain/lab_reference.dart';
+import 'package:qynx_qbank/src/domain/study_models.dart';
 
 void main() {
   test('timed exam blocks allocate ninety seconds per question', () {

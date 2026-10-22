@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:neo_qbank/src/presentation/widgets/page_frame.dart';
+import 'package:qynx_qbank/src/presentation/widgets/page_frame.dart';
 
 class AboutPage extends StatelessWidget {
   const AboutPage({super.key});
@@ -9,7 +9,7 @@ class AboutPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PageFrame(
-      title: 'About NEO-QBANK',
+      title: 'About QYNX QBank',
       subtitle:
           'An independent, private, offline-first medical study workspace.',
       children: [
@@ -37,12 +37,12 @@ class AboutPage extends StatelessWidget {
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Image.asset(
-                    'assets/branding/neo_qbank_neon_icon.png',
+                    'assets/branding/qynx_logo.jpg',
                     fit: BoxFit.cover,
                   ),
                 ),
                 const SizedBox(height: 18),
-                Text('NEO-QBANK',
+                Text('QYNX QBank',
                     style: Theme.of(context).textTheme.headlineMedium),
                 const SizedBox(height: 5),
                 const Text('Version 0.7.6 · Private study runtime'),
@@ -79,7 +79,7 @@ class AboutPage extends StatelessWidget {
                         ),
                         SizedBox(height: 7),
                         Text(
-                          'A free Apple signature lasts 7 days. Before it expires, reinstall or auto-refresh the same IPA through Sideloadly using the same Apple Account and bundle ID. Install over NEO-QBANK—do not delete it—so local content and settings remain.',
+                          'A free Apple signature lasts 7 days. Before it expires, reinstall or auto-refresh the same IPA through Sideloadly using the same Apple Account and bundle ID. Install over QYNX QBank—do not delete it—so local content and settings remain.',
                         ),
                       ],
                     ),
@@ -106,7 +106,7 @@ class AboutPage extends StatelessWidget {
                 const _Guarantee(
                     icon: Icons.person_off_outlined,
                     text:
-                        'No personal profile or email login is required inside NEO-QBANK.'),
+                        'No personal profile or email login is required inside QYNX QBank.'),
                 const _Guarantee(
                     icon: Icons.sync_lock_rounded,
                     text:

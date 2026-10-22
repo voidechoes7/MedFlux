@@ -7,14 +7,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
-import 'package:neo_qbank/src/data/app_paths.dart';
-import 'package:neo_qbank/src/application/app_controller.dart';
-import 'package:neo_qbank/src/data/content_source.dart';
-import 'package:neo_qbank/src/data/remote_video_library.dart';
-import 'package:neo_qbank/src/data/video_library.dart';
-import 'package:neo_qbank/src/domain/video_catalog.dart';
-import 'package:neo_qbank/src/domain/video_resume.dart';
-import 'package:neo_qbank/src/presentation/widgets/page_frame.dart';
+import 'package:qynx_qbank/src/data/app_paths.dart';
+import 'package:qynx_qbank/src/application/app_controller.dart';
+import 'package:qynx_qbank/src/data/content_source.dart';
+import 'package:qynx_qbank/src/data/remote_video_library.dart';
+import 'package:qynx_qbank/src/data/video_library.dart';
+import 'package:qynx_qbank/src/domain/video_catalog.dart';
+import 'package:qynx_qbank/src/domain/video_resume.dart';
+import 'package:qynx_qbank/src/presentation/widgets/page_frame.dart';
 
 class VideoLibraryPage extends ConsumerStatefulWidget {
   const VideoLibraryPage({super.key});

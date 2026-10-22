@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:neo_qbank/src/domain/content_models.dart';
+import 'package:qynx_qbank/src/domain/content_models.dart';
 
 void main() {
   test('blocking integrity result rejects orphan answers', () {
