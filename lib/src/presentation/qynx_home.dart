@@ -438,6 +438,7 @@ class _QynxHomeState extends State<QynxHome> {
 
   Widget _choice(String mode, IconData icon, String title, String detail) {
     final selected = _mode == mode;
+    final colors = Theme.of(context).colorScheme;
     return InkWell(
       onTap: () => setState(() => _mode = mode),
       borderRadius: BorderRadius.circular(20),
@@ -446,22 +447,21 @@ class _QynxHomeState extends State<QynxHome> {
         padding: const EdgeInsets.all(17),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
-          color: selected ? const Color(0xFFA9D1EC) : Colors.transparent,
+          color: selected ? colors.primaryContainer : Colors.transparent,
           border: Border.all(color: selected
-            ? qynxSky : const Color(0xFFD7E5ED))),
+            ? colors.primary : colors.outlineVariant)),
         child: Row(children: [
-          Icon(icon, color: qynxBlue, size: 26),
+          Icon(icon, color: colors.primary, size: 26),
           const SizedBox(width: 14),
           Expanded(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(title, style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 4),
-              Text(detail, style: const TextStyle(
-                color: Color(0xFF4F697B))),
+              Text(detail, style: TextStyle(color: colors.onSurfaceVariant)),
             ])),
           Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off,
-            color: qynxBlue),
+            color: colors.primary),
         ]),
       ),
     );
@@ -677,8 +677,8 @@ class _QynxHomeState extends State<QynxHome> {
               child: ListTile(
                 leading: CircleAvatar(child: Text(
                   '${(entry['position'] as int) + 1}')),
-                title: Text('Question ID ${'${entry['questionId'] ?? ''}'
-                  .substring(0, 8).toUpperCase()}'),
+                title: Text('Question ${(entry['position'] as int) + 1} '
+                  'in this block'),
                 subtitle: Text(
                   '${entry['correct'] == false ? 'Incorrect' :
                     entry['correct'] == true ? 'Correct' : 'Not scored'}'
