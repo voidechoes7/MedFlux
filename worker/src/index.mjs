@@ -364,7 +364,7 @@ async function resolveQuestion(userId, env, base, fetcher, blockId, index) {
       limit: '1' }, fetcher))[0];
   if (!item) return json({ error: 'NOT_FOUND' }, 404);
   const selected = (await rows(base, env, 'qynx_catalog_questions',
-    'id,r2_object_key,published',
+    'id,source_id,r2_object_key,published',
     { id: `eq.${item.question_id}`, limit: '1' }, fetcher))[0];
   if (!selected?.published ||
       !/^private\/v[1-9][0-9]*\/questions\/[0-9a-f-]{36}\.json$/.test(
@@ -377,7 +377,7 @@ async function resolveQuestion(userId, env, base, fetcher, blockId, index) {
   if (content.id !== item.question_id || !Array.isArray(content.choices)) {
     throw new Error('Question mismatch');
   }
-  return { block, content, position };
+  return { block, content, position, sourceId: selected.source_id };
 }
 
 function questionMediaIds(content) {
@@ -392,7 +392,7 @@ async function question(userId, env, base, fetcher, blockId, index) {
   const resolved = await resolveQuestion(userId, env, base, fetcher,
     blockId, index);
   if (resolved instanceof Response) return resolved;
-  const { block, content, position } = resolved;
+  const { block, content, position, sourceId } = resolved;
   const cleanChoices = content.choices.map(({ id, html }) => ({ id, html }));
   const [marked, notes] = await Promise.all([
     rows(base, env, 'qynx_bookmarks', 'question_id',
@@ -405,7 +405,7 @@ async function question(userId, env, base, fetcher, blockId, index) {
   // An exam only reveals answers after finishing; Tutor reveal also follows
   // a server-recorded answer. This initial read contains no solution.
   return json({
-    id: content.id, position, mode: block.mode,
+    id: content.id, sourceId, position, mode: block.mode,
     bookmarked: marked.length > 0, note: notes[0]?.body ?? '',
     title: content.title, stemHtml: content.stemHtml,
     choices: cleanChoices, questionType: content.questionType,
@@ -434,6 +434,29 @@ async function review(userId, kind, env, base, fetcher) {
     throw new Error('Invalid review response');
   }
   return json({ items });
+}
+
+async function findQuestion(userId, sourceId, env, base, fetcher) {
+  if ((await accessFor(userId, env, base, fetcher)).kind === 'none') {
+    return json({ error: 'ACCESS_REQUIRED' }, 403);
+  }
+  const response = await fetcher(
+    new URL('/rest/v1/rpc/qynx_find_question', base), {
+      method: 'POST',
+      headers: { apikey: env.SUPABASE_SECRET_KEY,
+        'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        p_user_id: userId, p_source_id: Number(sourceId),
+      }),
+      cache: 'no-store',
+    });
+  if (!response.ok) throw new Error('Question lookup unavailable');
+  const result = await response.json();
+  if (!UUID.test(result?.blockId ?? '') ||
+      !Number.isInteger(result?.position)) {
+    return json({ error: 'NOT_FOUND' }, 404);
+  }
+  return json(result);
 }
 
 async function updateStudyFlag(request, userId, env, base, fetcher,
@@ -673,13 +696,15 @@ export async function handle(request, env, fetcher = fetch) {
       .exec(url.pathname);
     const reviewRoute = /^\/v1\/review\/(marked|incorrect|unused|notes)$/
       .exec(url.pathname);
+    const findRoute = /^\/v1\/find\/([1-9][0-9]{0,5})$/
+      .exec(url.pathname);
     const adminLookup = /^\/v1\/admin\/order\/([A-HJ-NP-Z2-9]{12})$/
       .exec(url.pathname);
     const known = ['/v1/me', '/v1/catalog', '/v1/progress', '/v1/blocks',
       '/v1/link-code', '/v1/admin/access'].includes(url.pathname);
     if (!known && !item && !mediaItem && !adminLookup && !answerItem &&
         !solutionItem && !blockRoute && !finishRoute && !flagItem &&
-        !reviewRoute) {
+        !reviewRoute && !findRoute) {
       return json({ error: 'NOT_FOUND' }, 404);
     }
     if (request.method !== 'GET' &&
@@ -696,7 +721,8 @@ export async function handle(request, env, fetcher = fetch) {
       return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
     }
     if (request.method === 'POST' &&
-        (blockRoute || solutionItem || item || mediaItem || reviewRoute)) {
+        (blockRoute || solutionItem || item || mediaItem || reviewRoute ||
+          findRoute)) {
       return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
     }
     const base = configured(env);
@@ -730,6 +756,9 @@ export async function handle(request, env, fetcher = fetch) {
     }
     if (reviewRoute) {
       return review(userId, reviewRoute[1], env, base, fetcher);
+    }
+    if (findRoute) {
+      return findQuestion(userId, findRoute[1], env, base, fetcher);
     }
     if (finishRoute) {
       return finishBlock(userId, env, base, fetcher, finishRoute[1]);

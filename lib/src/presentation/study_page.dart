@@ -410,8 +410,10 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
           if (_question != null) ...[
             QynxPanel(child: Wrap(spacing: 9, runSpacing: 7,
               children: [
-                Chip(label: Text('ID ${id.length >= 8
-                  ? id.substring(0, 8).toUpperCase() : id}')),
+                Chip(label: Text(_question?['sourceId'] is int
+                  ? 'ID ${_question!['sourceId']}'
+                  : 'ID ${id.length >= 8
+                    ? id.substring(0, 8).toUpperCase() : id}')),
                 Chip(label: Text(_block?['mode'] == 'exam' ? 'Exam' : 'Tutor')),
                 Chip(avatar: const Icon(Icons.timer_outlined, size: 18),
                   label: Text(_clockText)),

@@ -24,6 +24,12 @@ class QynxApi {
     }
     return _get('/v1/review/$kind');
   }
+  Future<Map<String, dynamic>> findQuestion(int sourceId) {
+    if (sourceId < 1 || sourceId > 999999) {
+      throw const QynxApiException('Enter a valid question ID.');
+    }
+    return _get('/v1/find/$sourceId');
+  }
   Future<Map<String, dynamic>> linkCode() => _request('POST', '/v1/link-code');
   Future<Map<String, dynamic>> createBlock({
     required String mode,
@@ -168,6 +174,10 @@ class QynxApi {
       }
       throw const QynxApiException(
         'This request conflicts with an earlier action. Refresh your account.');
+    }
+    if (status == 404) {
+      throw const QynxApiException(
+        'This item was not found in your available blocks.');
     }
     if (status == 429) {
       throw const QynxApiException(

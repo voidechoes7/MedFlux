@@ -110,13 +110,16 @@ class _QynxHomeState extends State<QynxHome> {
     });
     try {
       final response = await _api.review(kind);
-      if (mounted) setState(() =>
-        _reviewItems = (response['items'] as List?) ?? const []);
+      if (mounted) {
+        setState(() =>
+          _reviewItems = (response['items'] as List?) ?? const []);
+      }
     } on QynxApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } catch (_) {
-      if (mounted) setState(() =>
-        _error = 'Unable to load your review list.');
+      if (mounted) {
+        setState(() => _error = 'Unable to load your review list.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -261,6 +264,51 @@ class _QynxHomeState extends State<QynxHome> {
   void _openSettings() {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => const QynxSettings()));
+  }
+
+  Future<void> _findQuestion() async {
+    final field = TextEditingController();
+    final raw = await showDialog<String>(context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Find question'),
+        content: Column(mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Enter the numeric ID shown in a question. '
+              'Lookup is limited to your existing blocks.'),
+            const SizedBox(height: 16),
+            TextField(controller: field, autofocus: true,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Question ID'),
+              onSubmitted: (value) => Navigator.pop(dialog, value)),
+          ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog),
+            child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialog, field.text),
+            child: const Text('Find')),
+        ],
+      ));
+    field.dispose();
+    if (raw == null || !mounted) return;
+    final sourceId = int.tryParse(raw.trim());
+    if (sourceId == null || sourceId < 1 || sourceId > 999999) {
+      setState(() => _error = 'Enter a valid numeric question ID.');
+      return;
+    }
+    setState(() { _busy = true; _error = null; });
+    try {
+      final match = await _api.findQuestion(sourceId);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      await _openBlock(match['blockId'] as String,
+        position: match['position'] as int);
+    } on QynxApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Question lookup unavailable.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Widget _intro(String title, String subtitle) =>
@@ -696,6 +744,9 @@ class _QynxHomeState extends State<QynxHome> {
       appBar: AppBar(
         title: Text(titles[_tab]),
         actions: [
+          IconButton(tooltip: 'Find question',
+            onPressed: _busy ? null : _findQuestion,
+            icon: const Icon(Icons.manage_search_rounded)),
           IconButton(tooltip: 'Create test', onPressed: () => _select(2),
             icon: const Icon(Icons.add_circle_outline_rounded)),
           IconButton(tooltip: 'Refresh',
@@ -743,6 +794,14 @@ class _QynxHomeState extends State<QynxHome> {
         _reviewDrawerItem('incorrect', Icons.error_outline, 'Incorrect'),
         _reviewDrawerItem('unused', Icons.fiber_new_outlined, 'Unused'),
         _reviewDrawerItem('notes', Icons.sticky_note_2_outlined, 'Notes'),
+        ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 28),
+          leading: const Icon(Icons.manage_search_rounded),
+          title: const Text('Find questions'),
+          onTap: () {
+            Navigator.pop(context);
+            _findQuestion();
+          }),
         const Padding(padding: EdgeInsets.fromLTRB(22, 18, 0, 9),
           child: Text('ACCOUNT & SETTINGS',
             style: TextStyle(letterSpacing: 1.5))),

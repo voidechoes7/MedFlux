@@ -385,3 +385,30 @@ test('revoked account cannot list review items or change a bookmark', async () =
   assert.equal(bookmarkResponse.status, 403);
   assert.equal(reads, 0);
 });
+
+test('numeric question lookup is restricted to a verified account', async () => {
+  let rpcBody;
+  const response = await handle(request('/v1/find/19601'), env,
+    async (input, options) => {
+      const pathname = new URL(input).pathname;
+      if (pathname === '/auth/v1/user') {
+        return Response.json({ id: userId });
+      }
+      if (pathname.endsWith('qynx_paid_access')) {
+        return Response.json([{
+          user_id: userId, starts_at: '2026-01-01T00:00:00Z',
+          expires_at: '2099-01-01T00:00:00Z', status: 'active',
+        }]);
+      }
+      if (pathname.endsWith('qynx_find_question')) {
+        rpcBody = JSON.parse(options.body);
+        return Response.json({});
+      }
+      return Response.json([]);
+    });
+  assert.equal(response.status, 404);
+  assert.deepEqual(rpcBody, { p_user_id: userId, p_source_id: 19601 });
+  const anonymous = await handle(request('/v1/find/19601', ''),
+    env, () => { throw new Error('No anonymous upstream call'); });
+  assert.equal(anonymous.status, 401);
+});
