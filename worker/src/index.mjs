@@ -1,0 +1,632 @@
+import { effectiveAccess, decideQuestionRead } from './access.mjs';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SAFE_HEADERS = {
+  'Cache-Control': 'no-store, max-age=0',
+  'Pragma': 'no-cache',
+  'Referrer-Policy': 'no-referrer',
+  'X-Content-Type-Options': 'nosniff',
+};
+
+function json(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...SAFE_HEADERS, 'Content-Type': 'application/json; charset=utf-8' },
+  });
+}
+
+function configured(env) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY ||
+      !env.SUPABASE_SECRET_KEY || !env.CONTENT ||
+      typeof env.QYNX_RATE?.limit !== 'function') {
+    throw new Error('QYNX Worker is not configured');
+  }
+  const base = new URL(env.SUPABASE_URL);
+  if (base.protocol !== 'https:' || base.username || base.password ||
+      base.pathname !== '/' || base.search || base.hash) {
+    throw new Error('Invalid Supabase URL');
+  }
+  return base;
+}
+
+async function authenticatedUser(request, env, base, fetcher) {
+  const authorization = request.headers.get('Authorization') ?? '';
+  if (!/^Bearer [A-Za-z0-9_.-]{20,8192}$/.test(authorization)) return null;
+  const response = await fetcher(new URL('/auth/v1/user', base), {
+    headers: {
+      apikey: env.SUPABASE_PUBLISHABLE_KEY,
+      Authorization: authorization,
+    },
+    cache: 'no-store',
+  });
+  if (response.status === 401 || response.status === 403) return null;
+  if (!response.ok) throw new Error('Auth service unavailable');
+  const user = await response.json();
+  return UUID.test(user?.id ?? '') ? user.id : null;
+}
+
+function verifiedAal(request, userId) {
+  try {
+    // Only inspect the SAME JWT that /auth/v1/user already accepted.
+    const token = request.headers.get('Authorization')?.slice(7) ?? '';
+    const encoded = token.split('.')[1];
+    const claims = JSON.parse(atob(encoded.replace(/-/g, '+').replace(/_/g, '/')));
+    return claims.sub === userId && claims.aal === 'aal2';
+  } catch {
+    return false;
+  }
+}
+
+async function ownerAuthorized(request, userId, env, base, fetcher) {
+  if (userId !== env.OWNER_USER_ID || !verifiedAal(request, userId)) {
+    return false;
+  }
+  const records = await rows(base, env, 'qynx_admins', 'active',
+    { user_id: `eq.${userId}`, limit: '1' }, fetcher);
+  return records[0]?.active === true;
+}
+
+async function codeHash(code) {
+  const bytes = await crypto.subtle.digest('SHA-256',
+    new TextEncoder().encode(`qynx-order-v1:${code}`));
+  return `\\x${[...new Uint8Array(bytes)]
+    .map((part) => part.toString(16).padStart(2, '0')).join('')}`;
+}
+
+async function linkCode(userId, env, base, fetcher) {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const random = crypto.getRandomValues(new Uint8Array(12));
+  const code = [...random].map((value) => alphabet[value & 31]).join('');
+  const expiresAt = new Date(Date.now() + 14 * 86400_000).toISOString();
+  const url = new URL('/rest/v1/qynx_accounts', base);
+  url.searchParams.set('on_conflict', 'user_id');
+  const response = await fetcher(url, {
+    method: 'POST',
+    headers: {
+      apikey: env.SUPABASE_SECRET_KEY,
+      'Content-Type': 'application/json',
+      Prefer: 'resolution=merge-duplicates',
+    },
+    body: JSON.stringify({
+      user_id: userId, order_code_hash: await codeHash(code),
+      order_code_expires_at: expiresAt,
+    }),
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new Error('Link code unavailable');
+  return json({ code, expiresAt });
+}
+
+async function lookupCode(code, env, base, fetcher) {
+  if (!/^[A-HJ-NP-Z2-9]{12}$/.test(code)) return null;
+  const records = await rows(base, env, 'qynx_accounts',
+    'user_id,created_at,order_code_expires_at',
+    { order_code_hash: `eq.${await codeHash(code)}`,
+      limit: '1' }, fetcher);
+  const record = records[0];
+  if (!record || Date.parse(record.order_code_expires_at) <= Date.now()) {
+    return null;
+  }
+  return record;
+}
+
+async function changeAccess(request, actorId, env, base, fetcher) {
+  let body;
+  try {
+    const raw = await request.text();
+    if (raw.length > 1024) return json({ error: 'INVALID_REQUEST' }, 400);
+    body = JSON.parse(raw);
+  } catch {
+    return json({ error: 'INVALID_REQUEST' }, 400);
+  }
+  if (!body || !/^[A-HJ-NP-Z2-9]{12}$/.test(body.code ?? '') ||
+      !['approve_trial','grant','renew','suspend','resume','revoke']
+        .includes(body.action) ||
+      (['grant','renew'].includes(body.action) &&
+        (![1,3,6].includes(body.months) ||
+          typeof body.reference !== 'string' ||
+          body.reference.length < 3 || body.reference.length > 100))) {
+    return json({ error: 'INVALID_REQUEST' }, 400);
+  }
+  const account = await lookupCode(body.code, env, base, fetcher);
+  if (!account) return json({ error: 'ACCOUNT_NOT_FOUND' }, 404);
+  const rpc = new URL('/rest/v1/rpc/qynx_change_access', base);
+  const response = await fetcher(rpc, {
+    method: 'POST',
+    headers: {
+      apikey: env.SUPABASE_SECRET_KEY,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      p_actor: actorId, p_owner: env.OWNER_USER_ID,
+      p_subject: account.user_id, p_action: body.action,
+      p_months: ['grant','renew'].includes(body.action) ?
+        body.months : null,
+      p_reference: typeof body.reference === 'string' ?
+        body.reference.slice(0, 100) : null,
+    }),
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new Error('Access update unavailable');
+  const result = await response.json();
+  if (result?.error) return json({ error: result.error }, 409);
+  return json(result);
+}
+
+async function rows(base, env, table, fields, filter, fetcher) {
+  const url = new URL(`/rest/v1/${table}`, base);
+  url.searchParams.set('select', fields);
+  for (const [key, value] of Object.entries(filter)) url.searchParams.set(key, value);
+  const response = await fetcher(url, {
+    headers: { apikey: env.SUPABASE_SECRET_KEY, Accept: 'application/json' },
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new Error('QYNX database unavailable');
+  const data = await response.json();
+  if (!Array.isArray(data)) throw new Error('Invalid database response');
+  return data;
+}
+
+async function accessFor(userId, env, base, fetcher) {
+  const [paidRows, trialRows, ownerRows] = await Promise.all([
+    rows(base, env, 'qynx_paid_access', 'user_id,starts_at,expires_at,status',
+      { user_id: `eq.${userId}`, limit: '1' }, fetcher),
+    rows(base, env, 'qynx_trial_grants', 'id,user_id,starts_at,expires_at,status',
+      { user_id: `eq.${userId}`, limit: '1' }, fetcher),
+    env.OWNER_USER_ID === userId
+      ? rows(base, env, 'qynx_admins', 'user_id,active',
+        { user_id: `eq.${userId}`, limit: '1' }, fetcher)
+      : Promise.resolve([]),
+  ]);
+  const paid = paidRows[0];
+  const trial = trialRows[0];
+  const access = effectiveAccess({
+    userId,
+    ownerUserId: env.OWNER_USER_ID,
+    ownerActive: ownerRows[0]?.active === true,
+    subscription: paid && {
+      userId: paid.user_id, startsAt: paid.starts_at,
+      expiresAt: paid.expires_at, status: paid.status,
+    },
+    trial: trial && {
+      id: trial.id, userId: trial.user_id, startsAt: trial.starts_at,
+      expiresAt: trial.expires_at, status: trial.status,
+    },
+    now: new Date().toISOString(),
+  });
+  return access;
+}
+
+async function me(userId, env, base, fetcher) {
+  const access = await accessFor(userId, env, base, fetcher);
+  return json({ userId, access: access.kind, expiresAt: access.expiresAt ?? null });
+}
+
+async function catalog(env, base, fetcher) {
+  const [subjects, systems] = await Promise.all([
+    rows(base, env, 'qynx_catalog_subjects', 'id,name,question_count',
+      { order: 'id.asc', limit: '200' }, fetcher),
+    rows(base, env, 'qynx_catalog_systems', 'id,name,question_count',
+      { order: 'id.asc', limit: '500' }, fetcher),
+  ]);
+  const clean = (items) => items.map(({ id, name, question_count }) => ({
+    id, name, questionCount: question_count,
+  }));
+  return json({ subjects: clean(subjects), systems: clean(systems) });
+}
+
+async function createBlock(request, userId, env, base, fetcher) {
+  if (Number(request.headers.get('content-length') || 0) > 1024) {
+    return json({ error: 'INVALID_REQUEST' }, 400);
+  }
+  let body;
+  try {
+    const raw = await request.text();
+    if (raw.length > 1024) return json({ error: 'INVALID_REQUEST' }, 400);
+    body = JSON.parse(raw);
+  } catch {
+    return json({ error: 'INVALID_REQUEST' }, 400);
+  }
+  if (!body || Array.isArray(body) || typeof body !== 'object' ||
+      !['tutor', 'exam'].includes(body.mode) ||
+      !Number.isInteger(body.size) || body.size < 1 || body.size > 40 ||
+      typeof body.idempotencyKey !== 'string' ||
+      !/^[A-Za-z0-9_-]{16,100}$/.test(body.idempotencyKey)) {
+    return json({ error: 'INVALID_REQUEST' }, 400);
+  }
+  // The identity and owner ID come exclusively from verified server state.
+  const rpc = new URL('/rest/v1/rpc/qynx_create_block', base);
+  const response = await fetcher(rpc, {
+    method: 'POST',
+    headers: {
+      apikey: env.SUPABASE_SECRET_KEY,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      p_user_id: userId, p_mode: body.mode, p_size: body.size,
+      p_idempotency_key: body.idempotencyKey,
+      p_owner_user_id: UUID.test(env.OWNER_USER_ID ?? '') ?
+        env.OWNER_USER_ID : null,
+    }),
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new Error('QYNX transaction unavailable');
+  const result = await response.json();
+  const status = {
+    INVALID_REQUEST: 400, ACCESS_REQUIRED: 403,
+    TRIAL_BLOCK_SIZE: 403, TRIAL_MODE_USED: 403,
+    IDEMPOTENCY_CONFLICT: 409, CATALOG_NOT_READY: 503,
+    BLOCK_RATE_LIMIT: 429,
+  };
+  if (result?.error) {
+    return json({ error: result.error },
+      status[result.error] ?? 503);
+  }
+  if (!UUID.test(result?.id ?? '')) throw new Error('Invalid block response');
+  return json({
+    id: result.id, mode: result.mode, size: result.size,
+    source: result.source, createdAt: result.createdAt,
+    replay: result.replay,
+  }, result.replay ? 200 : 201);
+}
+
+async function blockSummary(userId, env, base, fetcher, blockId = null) {
+  const filters = { user_id: `eq.${userId}`,
+    order: 'created_at.desc', limit: blockId ? '1' : '30' };
+  if (blockId) filters.id = `eq.${blockId}`;
+  const blocks = await rows(base, env, 'qynx_blocks',
+    'id,mode,access_source,question_count,status,created_at,finished_at',
+    filters, fetcher);
+  if (blockId && !blocks.length) return json({ error: 'NOT_FOUND' }, 404);
+  const clean = (block) => ({
+    id: block.id, mode: block.mode, source: block.access_source,
+    size: block.question_count, status: block.status,
+    createdAt: block.created_at, finishedAt: block.finished_at,
+  });
+  if (!blockId) return json({ blocks: blocks.map(clean) });
+  const attempts = await rows(base, env, 'qynx_attempts',
+    'position,selected_answer,answered_at',
+    { block_id: `eq.${blockId}`, order: 'position.asc', limit: '40' },
+    fetcher);
+  return json({ ...clean(blocks[0]), attempts: attempts.map((entry) => ({
+    position: entry.position, selectedAnswer: entry.selected_answer,
+    answeredAt: entry.answered_at,
+  })) });
+}
+
+async function finishBlock(userId, env, base, fetcher, blockId) {
+  const response = await fetcher(new URL('/rest/v1/rpc/qynx_finish_block', base), {
+    method: 'POST',
+    headers: { apikey: env.SUPABASE_SECRET_KEY,
+      'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      p_user_id: userId,
+      p_owner_user_id: UUID.test(env.OWNER_USER_ID ?? '') ?
+        env.OWNER_USER_ID : null,
+      p_block_id: blockId,
+    }), cache: 'no-store',
+  });
+  if (!response.ok) throw new Error('Finish transaction unavailable');
+  const result = await response.json();
+  if (result?.error) return json({ error: result.error },
+    result.error === 'NOT_FOUND' ? 404 : 403);
+  return json({ id: result.id, finishedAt: result.finishedAt,
+    replay: result.replay });
+}
+
+async function resolveQuestion(userId, env, base, fetcher, blockId, index) {
+  const position = Number(index);
+  if (!UUID.test(blockId) || !/^(0|[1-9][0-9]?)$/.test(index) ||
+      position >= 40) return json({ error: 'NOT_FOUND' }, 404);
+  const block = (await rows(base, env, 'qynx_blocks',
+    'id,user_id,mode,access_source,trial_grant_id,question_count,status',
+    { id: `eq.${blockId}`, user_id: `eq.${userId}`, limit: '1' },
+    fetcher))[0];
+  if (!block) return json({ error: 'NOT_FOUND' }, 404);
+  const access = await accessFor(userId, env, base, fetcher);
+  const decision = decideQuestionRead({
+    userId,
+    block: { userId: block.user_id, status: block.status,
+      source: block.access_source, grantId: block.trial_grant_id,
+      size: block.question_count },
+    position, access,
+  });
+  if (!decision.allowed) return json({ error: decision.code },
+    decision.code === 'NOT_FOUND' ? 404 : 403);
+  const item = (await rows(base, env, 'qynx_block_items',
+    'question_id',
+    { block_id: `eq.${blockId}`, position: `eq.${position}`,
+      limit: '1' }, fetcher))[0];
+  if (!item) return json({ error: 'NOT_FOUND' }, 404);
+  const selected = (await rows(base, env, 'qynx_catalog_questions',
+    'id,r2_object_key,published',
+    { id: `eq.${item.question_id}`, limit: '1' }, fetcher))[0];
+  if (!selected?.published ||
+      !/^private\/v[1-9][0-9]*\/questions\/[0-9a-f-]{36}\.json$/.test(
+        selected.r2_object_key)) {
+    throw new Error('Content record unavailable');
+  }
+  const object = await env.CONTENT.get(selected.r2_object_key);
+  if (!object || object.size > 200_000) throw new Error('Question unavailable');
+  const content = await object.json();
+  if (content.id !== item.question_id || !Array.isArray(content.choices)) {
+    throw new Error('Question mismatch');
+  }
+  return { block, content, position };
+}
+
+function questionMediaIds(content) {
+  const markup = [content.stemHtml,
+    ...(content.choices ?? []).map((choice) => choice.html)].join(' ');
+  const inline = Array.from(markup.matchAll(
+    /qynx-media:([0-9a-f-]{36})/gi), (match) => match[1]);
+  return new Set([...(content.attachedMediaIds ?? []), ...inline]);
+}
+
+async function question(userId, env, base, fetcher, blockId, index) {
+  const resolved = await resolveQuestion(userId, env, base, fetcher,
+    blockId, index);
+  if (resolved instanceof Response) return resolved;
+  const { block, content, position } = resolved;
+  const cleanChoices = content.choices.map(({ id, html }) => ({ id, html }));
+  // An exam only reveals answers after finishing; Tutor reveal also follows
+  // a server-recorded answer. This initial read contains no solution.
+  return json({
+    id: content.id, position, mode: block.mode,
+    title: content.title, stemHtml: content.stemHtml,
+    choices: cleanChoices, questionType: content.questionType,
+    questionFormatType: content.questionFormatType,
+    attachedMediaIds: content.attachedMediaIds,
+    media: (content.media ?? []).filter(({ id }) =>
+      questionMediaIds(content).has(id)).map(({ id, mime }) => ({ id, mime })),
+  });
+}
+
+async function answer(request, userId, env, base, fetcher, blockId, index) {
+  const resolved = await resolveQuestion(userId, env, base, fetcher,
+    blockId, index);
+  if (resolved instanceof Response) return resolved;
+  let selectedAnswer;
+  try {
+    const raw = await request.text();
+    if (raw.length > 256) return json({ error: 'INVALID_REQUEST' }, 400);
+    selectedAnswer = JSON.parse(raw)?.selectedAnswer;
+  } catch {
+    return json({ error: 'INVALID_REQUEST' }, 400);
+  }
+  if (!Number.isInteger(selectedAnswer) ||
+      !resolved.content.choices.some((choice) => choice.id === selectedAnswer)) {
+    return json({ error: 'INVALID_REQUEST' }, 400);
+  }
+  const rpc = new URL('/rest/v1/rpc/qynx_answer_item', base);
+  const response = await fetcher(rpc, {
+    method: 'POST',
+    headers: {
+      apikey: env.SUPABASE_SECRET_KEY,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      p_user_id: userId,
+      p_owner_user_id: UUID.test(env.OWNER_USER_ID ?? '') ?
+        env.OWNER_USER_ID : null,
+      p_block_id: blockId, p_position: resolved.position,
+      p_selected_answer: selectedAnswer,
+    }),
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new Error('Answer transaction unavailable');
+  const result = await response.json();
+  if (result?.error) {
+    const codes = {
+      INVALID_REQUEST: 400, NOT_FOUND: 404,
+      BLOCK_UNAVAILABLE: 403, ACCESS_REQUIRED: 403,
+      ANSWER_CONFLICT: 409,
+    };
+    return json({ error: result.error }, codes[result.error] ?? 503);
+  }
+  const feedback = resolved.block.mode === 'tutor' ? {
+    correctAnswerId: resolved.content.correctAnswerId,
+    explanationHtml: resolved.content.explanationHtml,
+    references: resolved.content.references,
+  } : {};
+  return json({
+    selectedAnswer, answeredAt: result.answeredAt,
+    replay: result.replay, ...feedback,
+  });
+}
+
+async function solution(userId, env, base, fetcher, blockId, index) {
+  const resolved = await resolveQuestion(userId, env, base, fetcher,
+    blockId, index);
+  if (resolved instanceof Response) return resolved;
+  if (resolved.block.mode === 'exam' &&
+      resolved.block.status !== 'finished') {
+    return json({ error: 'EXAM_IN_PROGRESS' }, 403);
+  }
+  if (resolved.block.mode === 'tutor') {
+    const attempt = await rows(base, env, 'qynx_attempts', 'position',
+      { block_id: `eq.${blockId}`,
+        position: `eq.${resolved.position}`, limit: '1' }, fetcher);
+    if (!attempt.length) return json({ error: 'ANSWER_REQUIRED' }, 403);
+  }
+  return json({
+    correctAnswerId: resolved.content.correctAnswerId,
+    explanationHtml: resolved.content.explanationHtml,
+    references: resolved.content.references,
+  });
+}
+
+async function media(userId, env, base, fetcher, blockId, index, mediaId,
+  rangeHeader) {
+  if (!UUID.test(mediaId)) return json({ error: 'NOT_FOUND' }, 404);
+  const resolved = await resolveQuestion(userId, env, base, fetcher,
+    blockId, index);
+  if (resolved instanceof Response) return resolved;
+  const record = (resolved.content.media ?? []).find(
+    (entry) => entry.id === mediaId);
+  if (!record || !/^private\/v[1-9][0-9]*\/media\/[0-9a-f-]{36}\.(jpg|png|gif|mp4|mp3)$/.test(
+    record.key ?? '')) return json({ error: 'NOT_FOUND' }, 404);
+  if (!questionMediaIds(resolved.content).has(mediaId)) {
+    if (resolved.block.mode === 'exam' &&
+        resolved.block.status !== 'finished') {
+      return json({ error: 'EXAM_IN_PROGRESS' }, 403);
+    }
+    if (resolved.block.mode === 'tutor') {
+      const attempts = await rows(base, env, 'qynx_attempts', 'position',
+        { block_id: `eq.${blockId}`,
+          position: `eq.${resolved.position}`, limit: '1' }, fetcher);
+      if (!attempts.length) return json({ error: 'ANSWER_REQUIRED' }, 403);
+    }
+  }
+  const types = {
+    jpg: 'image/jpeg', png: 'image/png', gif: 'image/gif',
+    mp4: 'video/mp4', mp3: 'audio/mpeg',
+  };
+  const ext = record.key.split('.').pop();
+  if (record.mime !== types[ext]) throw new Error('Invalid media type');
+  // A small byte range lets Android buffer video without storing the file.
+  // Disallow unrestricted range requests and never return a public R2 URL.
+  if (ext === 'mp4' && !rangeHeader) {
+    return json({ error: 'RANGE_REQUIRED' }, 416);
+  }
+  let range;
+  if (rangeHeader) {
+    const match = /^bytes=([0-9]+)-([0-9]*)$/.exec(rangeHeader);
+    if (!match) return json({ error: 'INVALID_RANGE' }, 416);
+    const start = Number(match[1]);
+    const end = match[2] ? Number(match[2]) : start + 1_048_575;
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
+        end < start || end - start >= 1_048_576) {
+      return json({ error: 'INVALID_RANGE' }, 416);
+    }
+    range = { offset: start, length: end - start + 1 };
+  }
+  const object = await env.CONTENT.get(record.key, range ? { range } : {});
+  if (!object || object.size > 80_000_000 ||
+      (!range && object.size > 5_000_000)) {
+    throw new Error('Media unavailable');
+  }
+  const headers = {
+    ...SAFE_HEADERS,
+    'Content-Type': record.mime,
+    'Content-Disposition': 'inline',
+    'Accept-Ranges': 'bytes',
+  };
+  if (range) {
+    const realStart = object.range?.offset;
+    const realLength = object.range?.length;
+    if (realStart !== range.offset || !realLength) {
+      return json({ error: 'INVALID_RANGE' }, 416);
+    }
+    headers['Content-Range'] =
+      `bytes ${realStart}-${realStart + realLength - 1}/${object.size}`;
+  }
+  return new Response(object.body, {
+    status: range ? 206 : 200, headers,
+  });
+}
+
+export async function handle(request, env, fetcher = fetch) {
+  try {
+    const url = new URL(request.url);
+    if (request.method === 'GET' && url.pathname === '/health') {
+      return json({ status: 'ok' });
+    }
+    if (url.search) return json({ error: 'NOT_FOUND' }, 404);
+    const item = /^\/v1\/blocks\/([0-9a-f-]{36})\/items\/([0-9]{1,2})$/i
+      .exec(url.pathname);
+    const answerItem = /^\/v1\/blocks\/([0-9a-f-]{36})\/items\/([0-9]{1,2})\/answer$/i
+      .exec(url.pathname);
+    const solutionItem = /^\/v1\/blocks\/([0-9a-f-]{36})\/items\/([0-9]{1,2})\/solution$/i
+      .exec(url.pathname);
+    const blockRoute = /^\/v1\/blocks\/([0-9a-f-]{36})$/i
+      .exec(url.pathname);
+    const finishRoute = /^\/v1\/blocks\/([0-9a-f-]{36})\/finish$/i
+      .exec(url.pathname);
+    const mediaItem = /^\/v1\/blocks\/([0-9a-f-]{36})\/items\/([0-9]{1,2})\/media\/([0-9a-f-]{36})$/i
+      .exec(url.pathname);
+    const adminLookup = /^\/v1\/admin\/order\/([A-HJ-NP-Z2-9]{12})$/
+      .exec(url.pathname);
+    const known = ['/v1/me', '/v1/catalog', '/v1/blocks',
+      '/v1/link-code', '/v1/admin/access'].includes(url.pathname);
+    if (!known && !item && !mediaItem && !adminLookup && !answerItem &&
+        !solutionItem && !blockRoute && !finishRoute) {
+      return json({ error: 'NOT_FOUND' }, 404);
+    }
+    if (request.method !== 'GET' &&
+        !(request.method === 'POST' && (answerItem || finishRoute ||
+          ['/v1/blocks', '/v1/link-code',
+            '/v1/admin/access'].includes(url.pathname)))) {
+      return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
+    }
+    if (request.method === 'GET' && ['/v1/link-code',
+      '/v1/admin/access'].includes(url.pathname)) {
+      return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
+    }
+    if (request.method === 'GET' && (answerItem || finishRoute)) {
+      return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
+    }
+    if (request.method === 'POST' &&
+        (blockRoute || solutionItem || item || mediaItem)) {
+      return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
+    }
+    const base = configured(env);
+    const userId = await authenticatedUser(request, env, base, fetcher);
+    if (!userId) return json({ error: 'UNAUTHORIZED' }, 401);
+    const limit = await env.QYNX_RATE.limit({ key: userId });
+    if (!limit.success) return json({ error: 'RATE_LIMITED' }, 429);
+    if (adminLookup || url.pathname === '/v1/admin/access') {
+      if (!await ownerAuthorized(request, userId, env, base, fetcher)) {
+        return json({ error: 'FORBIDDEN' }, 403);
+      }
+      if (adminLookup) {
+        const account = await lookupCode(adminLookup[1], env, base, fetcher);
+        return account
+          ? json({ userId: account.user_id, createdAt: account.created_at,
+            codeExpiresAt: account.order_code_expires_at })
+          : json({ error: 'ACCOUNT_NOT_FOUND' }, 404);
+      }
+      return changeAccess(request, userId, env, base, fetcher);
+    }
+    if (request.method === 'POST' && url.pathname === '/v1/link-code') {
+      return linkCode(userId, env, base, fetcher);
+    }
+    if (answerItem) {
+      return answer(request, userId, env, base, fetcher,
+        answerItem[1], answerItem[2]);
+    }
+    if (finishRoute) {
+      return finishBlock(userId, env, base, fetcher, finishRoute[1]);
+    }
+    if (request.method === 'POST') {
+      return createBlock(request, userId, env, base, fetcher);
+    }
+    if (url.pathname === '/v1/blocks') {
+      return blockSummary(userId, env, base, fetcher);
+    }
+    if (blockRoute) {
+      return blockSummary(userId, env, base, fetcher, blockRoute[1]);
+    }
+    if (solutionItem) {
+      return solution(userId, env, base, fetcher,
+        solutionItem[1], solutionItem[2]);
+    }
+    if (mediaItem) {
+      // A media range is request metadata; it is never accepted from JSON.
+      return media(userId, env, base, fetcher,
+        mediaItem[1], mediaItem[2], mediaItem[3],
+        request.headers.get('Range'));
+    }
+    if (item) return question(userId, env, base, fetcher,
+      item[1], item[2]);
+    if (url.pathname === '/v1/me') return me(userId, env, base, fetcher);
+    if (url.pathname === '/v1/catalog') return catalog(env, base, fetcher);
+    return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
+  } catch {
+    // Never reflect an upstream response, token, object key, or secret.
+    return json({ error: 'SERVICE_UNAVAILABLE' }, 503);
+  }
+}
+
+export default { fetch: (request, env) => handle(request, env) };
+
