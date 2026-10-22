@@ -231,11 +231,15 @@ async function createBlock(request, userId, env, base, fetcher) {
       !['tutor', 'exam'].includes(body.mode) ||
       !Number.isInteger(body.size) || body.size < 1 || body.size > 40 ||
       typeof body.idempotencyKey !== 'string' ||
-      !/^[A-Za-z0-9_-]{16,100}$/.test(body.idempotencyKey)) {
+      !/^[A-Za-z0-9_-]{16,100}$/.test(body.idempotencyKey) ||
+      ![body.subjectIds, body.systemIds].every((ids, index) =>
+        ids == null || (Array.isArray(ids) &&
+          ids.length > 0 && ids.length <= (index === 0 ? 20 : 200) &&
+          ids.every((id) => Number.isInteger(id) && id >= 0)))) {
     return json({ error: 'INVALID_REQUEST' }, 400);
   }
   // The identity and owner ID come exclusively from verified server state.
-  const rpc = new URL('/rest/v1/rpc/qynx_create_block', base);
+  const rpc = new URL('/rest/v1/rpc/qynx_create_filtered_block', base);
   const response = await fetcher(rpc, {
     method: 'POST',
     headers: {
@@ -247,6 +251,8 @@ async function createBlock(request, userId, env, base, fetcher) {
       p_idempotency_key: body.idempotencyKey,
       p_owner_user_id: UUID.test(env.OWNER_USER_ID ?? '') ?
         env.OWNER_USER_ID : null,
+      p_subject_ids: body.subjectIds ?? null,
+      p_system_ids: body.systemIds ?? null,
     }),
     cache: 'no-store',
   });
@@ -256,7 +262,7 @@ async function createBlock(request, userId, env, base, fetcher) {
     INVALID_REQUEST: 400, ACCESS_REQUIRED: 403,
     TRIAL_BLOCK_SIZE: 403, TRIAL_MODE_USED: 403,
     IDEMPOTENCY_CONFLICT: 409, CATALOG_NOT_READY: 503,
-    BLOCK_RATE_LIMIT: 429,
+    NOT_ENOUGH_QUESTIONS: 409, BLOCK_RATE_LIMIT: 429,
   };
   if (result?.error) {
     return json({ error: result.error },
