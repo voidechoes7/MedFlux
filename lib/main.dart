@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:qynx_qbank/src/data/cloud_config.dart';
 import 'package:qynx_qbank/src/presentation/qynx_appearance.dart';
+import 'package:qynx_qbank/src/presentation/qynx_design.dart';
 import 'package:qynx_qbank/src/presentation/qynx_home.dart';
 import 'package:qynx_qbank/src/presentation/theme.dart';
 
