@@ -1,0 +1,34 @@
+name: QYNX Worker public smoke check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  public-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Wait for QYNX Worker deployment and check anonymous denial
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://qynx-medical-qbank.voidrunner-812.workers.dev"
+          for attempt in $(seq 1 36); do
+            health=$(curl --fail-with-body --silent --show-error --max-time 10 \
+              -o /tmp/qynx-health -w '%{http_code}' "$base/health" || true)
+            denied=$(curl --silent --show-error --max-time 10 \
+              -o /tmp/qynx-denied -w '%{http_code}' "$base/v1/review/marked" || true)
+            if [ "$health" = "200" ] && [ "$denied" = "401" ] \
+                && grep -q '"status":"ok"' /tmp/qynx-health \
+                && grep -q 'UNAUTHORIZED' /tmp/qynx-denied; then
+              echo "QYNX Worker is live; anonymous review is denied."
+              exit 0
+            fi
+            echo "Attempt $attempt: health=$health review=$denied"
+            sleep 10
+          done
+          echo "::error::QYNX Worker revision was not confirmed."
+          exit 1
