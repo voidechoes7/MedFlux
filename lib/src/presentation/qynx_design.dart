@@ -1,6 +1,5 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
+import 'package:qynx_qbank/src/presentation/widgets/glass_dock.dart';
 
 const qynxInk = Color(0xFF1C3447);
 const qynxBlue = Color(0xFF245C83);
@@ -66,15 +65,22 @@ class QynxBackdrop extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+    decoration: BoxDecoration(
       gradient: LinearGradient(
         begin: Alignment.topLeft, end: Alignment.bottomRight,
-        colors: [Color(0xFFD7EDFA), Color(0xFFE9F8FC), Color(0xFFD7F4EF)],
+        colors: [
+          scheme.primaryContainer.withValues(alpha: .55),
+          scheme.surface,
+          scheme.tertiaryContainer.withValues(alpha: .35),
+        ],
       ),
     ),
     child: child,
   );
+  }
 }
 
 class QynxPanel extends StatelessWidget {
@@ -102,16 +108,17 @@ class QynxIntro extends StatelessWidget {
     padding: const EdgeInsets.only(top: 12, bottom: 25),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Container(width: 42, height: 4, decoration: BoxDecoration(
-        color: qynxBlue, borderRadius: BorderRadius.circular(4))),
+        color: Theme.of(context).colorScheme.primary,
+        borderRadius: BorderRadius.circular(4))),
       const SizedBox(height: 18),
-      Text(kicker, style: const TextStyle(color: qynxBlue,
+      Text(kicker, style: TextStyle(color: Theme.of(context).colorScheme.primary,
         fontSize: 12, letterSpacing: 2, fontWeight: FontWeight.w700)),
       const SizedBox(height: 8),
       Text(title, style: Theme.of(context).textTheme.headlineMedium?.copyWith(
         fontWeight: FontWeight.w400, letterSpacing: -.6)),
       const SizedBox(height: 8),
       Text(subtitle, style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-        color: const Color(0xFF536B79), height: 1.35)),
+        color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.35)),
     ]),
   );
 }
@@ -127,9 +134,9 @@ class QynxMetric extends StatelessWidget {
   Widget build(BuildContext context) => QynxPanel(
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(
-        color: const Color(0xFFDBEFF5),
+        color: Theme.of(context).colorScheme.primaryContainer,
         borderRadius: BorderRadius.circular(14)),
-        child: Icon(icon, color: qynxBlue)),
+        child: Icon(icon, color: Theme.of(context).colorScheme.primary)),
       const SizedBox(height: 22),
       Text(value, style: Theme.of(context).textTheme.headlineMedium),
       const SizedBox(height: 4),
@@ -151,49 +158,12 @@ class QynxDock extends StatelessWidget {
       (Icons.add_circle_outline_rounded, 'Test'),
       (Icons.insights_rounded, 'Progress'),
     ];
-    return SafeArea(top: false, child: Padding(
-      padding: const EdgeInsets.fromLTRB(13, 0, 13, 9),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(34),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
-          child: Container(
-            height: 76,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(34),
-              border: Border.all(color: Colors.white.withValues(alpha: .9),
-                width: 1.5),
-              gradient: const LinearGradient(colors: [
-                Color(0xEDFFFFFF), Color(0xD7B6DBF1), Color(0xE1FFFFFF)]),
-              boxShadow: const [BoxShadow(color: Color(0x3389B9D8),
-                blurRadius: 19, offset: Offset(0, 5))],
-            ),
-            child: Row(children: [
-              for (var i = 0; i < tabs.length; i++)
-                Expanded(child: InkWell(
-                  onTap: () => onSelect(i),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    margin: const EdgeInsets.all(5),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: i == selected ? const Color(0x9987BDE0) : null,
-                    ),
-                    child: Column(mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(tabs[i].$1, color: i == selected
-                          ? qynxBlue : const Color(0xFF4A5F70)),
-                        const SizedBox(height: 3),
-                        Text(tabs[i].$2, style: TextStyle(
-                          fontSize: 11, color: i == selected
-                            ? qynxBlue : const Color(0xFF4A5F70))),
-                      ]),
-                  ),
-                )),
-            ]),
-          ),
-        ),
-      ),
-    ));
+    return GlassDock(
+      selectedIndex: selected,
+      onSelected: onSelect,
+      destinations: [
+        for (final tab in tabs) GlassDestination(tab.$2, tab.$1),
+      ],
+    );
   }
 }

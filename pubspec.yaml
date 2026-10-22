@@ -18,6 +18,7 @@ dependencies:
   # until flutter_html publishes an API-compatible update.
   html: 0.15.5+1
   supabase_flutter: 2.15.4
+  shared_preferences: 2.5.5
   # Stream media referenced by individual questions through the authenticated Worker.
   video_player: ^2.9.2
 

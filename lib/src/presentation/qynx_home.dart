@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
 import 'package:qynx_qbank/src/presentation/admin_page.dart';
 import 'package:qynx_qbank/src/presentation/qynx_design.dart';
+import 'package:qynx_qbank/src/presentation/qynx_settings.dart';
 import 'package:qynx_qbank/src/presentation/study_page.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -230,6 +231,11 @@ class _QynxHomeState extends State<QynxHome> {
     setState(() { _tab = tab; _error = null; });
   }
 
+  void _openSettings() {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => const QynxSettings()));
+  }
+
   Widget _intro(String title, String subtitle) =>
     QynxIntro(title: title, subtitle: subtitle);
 
@@ -429,14 +435,17 @@ class _QynxHomeState extends State<QynxHome> {
             onTap: _chooseSystems,
           ),
           const Divider(height: 23),
+          Text('Questions in this test',
+            style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 12),
           if (_access == 'trial')
-            const Text('Trial: 40 questions per mode, once each.')
-          else ...[
-            Text('Questions per block: $_size'),
-            Slider(value: _size.toDouble(), min: 1, max: 40, divisions: 39,
-              label: '$_size', onChanged: (value) =>
-                setState(() => _size = value.round())),
-          ],
+            const Text('Trial · 40 questions in each approved mode.')
+          else
+            Wrap(spacing: 8, children: [
+              for (final count in [10, 20, 40])
+                ChoiceChip(label: Text('$count'), selected: _size == count,
+                  onSelected: (_) => setState(() => _size = count)),
+            ]),
           const SizedBox(height: 14),
           FilledButton.icon(
             onPressed: _canStudy && !_busy ? _createBlock : null,
@@ -582,6 +591,8 @@ class _QynxHomeState extends State<QynxHome> {
       appBar: AppBar(
         title: Text(titles[_tab]),
         actions: [
+          IconButton(tooltip: 'Create test', onPressed: () => _select(2),
+            icon: const Icon(Icons.add_circle_outline_rounded)),
           IconButton(tooltip: 'Refresh',
             onPressed: _busy ? null : _refresh,
             icon: const Icon(Icons.refresh_rounded)),
@@ -594,16 +605,24 @@ class _QynxHomeState extends State<QynxHome> {
         Padding(padding: const EdgeInsets.all(19),
           child: Container(padding: const EdgeInsets.all(17),
             decoration: BoxDecoration(
-              color: const Color(0xFF8EBDE0),
+              color: Theme.of(context).colorScheme.primaryContainer,
               borderRadius: BorderRadius.circular(22)),
-            child: const Column(crossAxisAlignment: CrossAxisAlignment.start,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.auto_awesome, color: qynxBlue),
-                SizedBox(height: 8),
-                Text('QYNX QBANK', style: TextStyle(
-                  fontSize: 19, letterSpacing: 1, color: qynxInk)),
-                Text('STEP 1 · CLOUD STUDY', style: TextStyle(
-                  fontSize: 11, letterSpacing: 1, color: qynxBlue)),
+                Row(children: [
+                  ClipRRect(borderRadius: BorderRadius.circular(14),
+                    child: Image.asset('assets/branding/qynx_logo.jpg',
+                      width: 49, height: 49)),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('QYNX QBANK', style: Theme.of(context)
+                        .textTheme.titleMedium),
+                      Text('STEP 1 · CLOUD STUDY', style: TextStyle(
+                        fontSize: 11, letterSpacing: 1,
+                        color: Theme.of(context).colorScheme.primary)),
+                    ])),
+                ]),
               ]),
           )),
         const Padding(padding: EdgeInsets.fromLTRB(22, 17, 0, 9),
@@ -613,8 +632,19 @@ class _QynxHomeState extends State<QynxHome> {
         _drawerItem(2, Icons.add_circle_outline, 'Create test'),
         _drawerItem(3, Icons.insights_outlined, 'Progress'),
         _drawerItem(4, Icons.history, 'Previous tests'),
-        const Divider(height: 30),
+        const Padding(padding: EdgeInsets.fromLTRB(22, 18, 0, 9),
+          child: Text('ACCOUNT & SETTINGS',
+            style: TextStyle(letterSpacing: 1.5))),
         _drawerItem(5, Icons.manage_accounts_outlined, 'Account & access'),
+        ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 28),
+          leading: const Icon(Icons.tune_rounded),
+          title: const Text('Settings'),
+          onTap: () {
+            Navigator.pop(context);
+            _openSettings();
+          }),
+        const SizedBox(height: 25),
       ]))),
       bottomNavigationBar: QynxDock(
         selected: _tab <= 3 ? _tab : 0, onSelect: _select),
@@ -640,7 +670,7 @@ class _QynxHomeState extends State<QynxHome> {
     padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 2),
     child: ListTile(
       selected: _tab == tab,
-      selectedTileColor: const Color(0xFF9BC7E5),
+      selectedTileColor: Theme.of(context).colorScheme.primaryContainer,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(25)),
       leading: Icon(icon), title: Text(label),

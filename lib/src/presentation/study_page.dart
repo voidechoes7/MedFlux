@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
+import 'package:qynx_qbank/src/presentation/qynx_appearance.dart';
 import 'package:qynx_qbank/src/presentation/qynx_design.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
@@ -29,11 +31,18 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
   bool _foreground = true;
   int _epoch = 0;
   String? _error;
+  Timer? _ticker;
+  int _elapsedSeconds = 0;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && _foreground && _block != null) {
+        setState(() => _elapsedSeconds++);
+      }
+    });
     _loadBlock();
   }
 
@@ -61,6 +70,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _ticker?.cancel();
     PaintingBinding.instance.imageCache.clear();
     PaintingBinding.instance.imageCache.clearLiveImages();
     super.dispose();
@@ -80,7 +90,12 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
         }
       }
       if (!mounted) return;
-      setState(() => _block = block);
+      final started = DateTime.tryParse('${block['createdAt'] ?? ''}');
+      setState(() {
+        _block = block;
+        _elapsedSeconds = started == null ? 0 :
+          DateTime.now().difference(started).inSeconds.clamp(0, 864000).toInt();
+      });
       await _loadQuestion(_position);
     } on QynxApiException catch (error) {
       if (mounted) {
@@ -205,6 +220,44 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     ],
   );
 
+  String get _clockText {
+    final minutes = _elapsedSeconds ~/ 60;
+    final seconds = _elapsedSeconds % 60;
+    return '${minutes.toString().padLeft(2, '0')}:'
+        '${seconds.toString().padLeft(2, '0')}';
+  }
+
+  void _showNavigator(int size) {
+    showModalBottomSheet<void>(context: context, isScrollControlled: true,
+      builder: (sheet) => SafeArea(child: Padding(
+        padding: const EdgeInsets.fromLTRB(22, 22, 22, 28),
+        child: Column(mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Questions', style: Theme.of(sheet).textTheme.headlineSmall),
+          const SizedBox(height: 5),
+          const Text('Filled circles have a recorded answer.'),
+          const SizedBox(height: 18),
+          Wrap(spacing: 9, runSpacing: 9, children: [
+            for (var i = 0; i < size; i++)
+              SizedBox(width: 52, height: 52,
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: _position == i
+                      ? Theme.of(sheet).colorScheme.primaryContainer
+                      : _attempts.containsKey(i)
+                        ? Theme.of(sheet).colorScheme.tertiaryContainer : null,
+                    padding: EdgeInsets.zero),
+                  onPressed: () {
+                    Navigator.pop(sheet);
+                    _loadQuestion(i);
+                  },
+                  child: Text('${i + 1}'),
+                )),
+          ]),
+        ]),
+      )));
+  }
+
   Widget _attachments(Map<String, dynamic> question) {
     final ids = (question['attachedMediaIds'] as List?) ?? const [];
     final entries = (question['media'] as List?) ?? const [];
@@ -239,80 +292,128 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     final size = _block?['size'] as int? ?? 0;
     final choices = (_question?['choices'] as List?) ?? const [];
     final finished = _block?['status'] == 'finished';
+    final scheme = Theme.of(context).colorScheme;
+    final appearance = QynxAppearanceScope.of(context);
+    final id = '${_question?['id'] ?? ''}';
     return Scaffold(
-      appBar: AppBar(title: Text(
-        '${_block?['mode'] == 'exam' ? 'Exam' : 'Tutor'} · '
-        'Question ${_position + 1}/$size')),
+      appBar: AppBar(
+        title: Text('Q ${_position + 1}/$size'),
+        actions: [
+          Padding(padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Chip(label: Text(_clockText),
+              avatar: const Icon(Icons.timer_outlined, size: 18))),
+          IconButton(tooltip: 'Question navigator',
+            onPressed: size > 0 ? () => _showNavigator(size) : null,
+            icon: const Icon(Icons.grid_view_rounded)),
+        ],
+        bottom: PreferredSize(preferredSize: const Size.fromHeight(3),
+          child: LinearProgressIndicator(value: size == 0 ? 0 :
+            (_position + 1) / size, minHeight: 3))),
+      bottomNavigationBar: SafeArea(top: false,
+        child: Padding(padding: const EdgeInsets.fromLTRB(14, 7, 14, 9),
+          child: Row(children: [
+            IconButton.filledTonal(
+              tooltip: 'Previous question',
+              onPressed: _busy || _position == 0 ? null :
+                () => _loadQuestion(_position - 1),
+              icon: const Icon(Icons.arrow_back_rounded)),
+            const SizedBox(width: 8),
+            IconButton.filledTonal(
+              tooltip: 'Question navigator',
+              onPressed: size > 0 ? () => _showNavigator(size) : null,
+              icon: const Icon(Icons.grid_view_rounded)),
+            const Spacer(),
+            if (!finished && _position + 1 == size)
+              TextButton(onPressed: _busy ? null : _finish,
+                child: const Text('Finish test')),
+            FilledButton.icon(
+              onPressed: _busy || _position + 1 >= size ? null :
+                () => _loadQuestion(_position + 1),
+              icon: const Icon(Icons.arrow_forward_rounded),
+              label: const Text('Continue')),
+          ]))),
       body: QynxBackdrop(child: SafeArea(child: ListView(
-        padding: const EdgeInsets.fromLTRB(17, 13, 17, 28),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: [
           if (_busy) const LinearProgressIndicator(),
           if (_error != null) ...[
-            QynxPanel(child: Text(_error!,
-              style: const TextStyle(color: Color(0xFF9A3F36)))),
+            Text(_error!, style: TextStyle(color: scheme.error)),
             TextButton(onPressed: () => _loadQuestion(_position),
               child: const Text('Retry question')),
           ],
           if (_question != null) ...[
-            QynxIntro(title: '${_question!['title'] ?? 'Question ${_position + 1}'}',
-              subtitle: '${_block?['mode'] == 'exam' ? 'Exam' : 'Tutor'} mode · '
-                '${_position + 1} of $size'),
+            QynxPanel(child: Wrap(spacing: 9, runSpacing: 7,
+              children: [
+                Chip(label: Text('ID ${id.length >= 8
+                  ? id.substring(0, 8).toUpperCase() : id}')),
+                Chip(label: Text(_block?['mode'] == 'exam' ? 'Exam' : 'Tutor')),
+                Chip(avatar: const Icon(Icons.timer_outlined, size: 18),
+                  label: Text(_clockText)),
+              ])),
+            const SizedBox(height: 14),
             QynxPanel(child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                _html('${_question!['stemHtml'] ?? ''}'),
+              crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('QUESTION STEM', style: TextStyle(
+                  color: scheme.primary, letterSpacing: 1.2)),
+                const SizedBox(height: 14),
+                if ('${_question!['title'] ?? ''}'.trim().isNotEmpty)
+                  Text('${_question!['title']}',
+                    style: Theme.of(context).textTheme.titleLarge),
+                MediaQuery(data: MediaQuery.of(context).copyWith(
+                  textScaler: TextScaler.linear(appearance.textScale)),
+                  child: _html('${_question!['stemHtml'] ?? ''}')),
                 _attachments(_question!),
               ])),
-            const SizedBox(height: 17),
-            for (final choice in choices)
-              if (choice is Map && choice['id'] is int)
-                Padding(padding: const EdgeInsets.only(bottom: 10),
-                  child: QynxPanel(padding: EdgeInsets.zero,
+            const SizedBox(height: 14),
+            QynxPanel(child: Column(children: [
+              for (final choice in choices)
+                if (choice is Map && choice['id'] is int)
+                  Card(
+                    color: _selected == choice['id']
+                      ? scheme.primaryContainer : scheme.surface,
                     child: ListTile(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(25)),
-                      selected: _selected == choice['id'],
-                      selectedTileColor: const Color(0xFFCBE6F5),
                       leading: Icon(_selected == choice['id']
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_unchecked,
-                        color: qynxBlue),
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_unchecked),
                       onTap: _attempts.containsKey(_position) || finished
-                        ? null : () => setState(
-                            () => _selected = choice['id'] as int),
-                      title: _html('${choice['html'] ?? ''}'),
+                          ? null : () => setState(
+                              () => _selected = choice['id'] as int),
+                      title: MediaQuery(data: MediaQuery.of(context).copyWith(
+                        textScaler: TextScaler.linear(appearance.textScale)),
+                        child: _html('${choice['html'] ?? ''}')),
                     ),
                   ),
-                ),
+            ])),
             if (!_attempts.containsKey(_position) && !finished)
-              FilledButton(onPressed: _selected == null || _busy
-                  ? null : _submit, child: const Text('Submit answer')),
+              Padding(padding: const EdgeInsets.only(top: 14),
+                child: FilledButton(onPressed: _selected == null || _busy
+                    ? null : _submit, child: const Text('Submit answer'))),
             if (_feedback != null) ...[
               const SizedBox(height: 15),
-              QynxPanel(child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text('Answer & explanation',
-                    style: Theme.of(context).textTheme.titleLarge),
-                  const SizedBox(height: 7),
-                  Text('Correct answer: ${_feedback!['correctAnswerId']}',
-                    style: const TextStyle(color: qynxBlue,
-                      fontWeight: FontWeight.w700)),
-                  _html('${_feedback!['explanationHtml'] ?? ''}'),
-                ])),
+              Card(color: appearance.tintedExplanation
+                ? scheme.tertiaryContainer.withValues(alpha: .45)
+                : scheme.surface,
+                child: Padding(padding: const EdgeInsets.all(20),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        const Icon(Icons.lightbulb_outline_rounded),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text('Explanation',
+                          style: Theme.of(context).textTheme.headlineSmall)),
+                        TextButton(onPressed: () => appearance.setTint(
+                          !appearance.tintedExplanation),
+                          child: Text(appearance.tintedExplanation
+                            ? 'Tinted' : 'Clear')),
+                      ]),
+                      const SizedBox(height: 12),
+                      Text('Correct answer: ${_feedback!['correctAnswerId']}',
+                        style: Theme.of(context).textTheme.titleMedium),
+                      MediaQuery(data: MediaQuery.of(context).copyWith(
+                        textScaler: TextScaler.linear(appearance.textScale)),
+                        child: _html('${_feedback!['explanationHtml'] ?? ''}')),
+                    ]))),
             ],
-            const SizedBox(height: 14),
-            Row(children: [
-              OutlinedButton(onPressed: _busy || _position == 0 ? null :
-                () => _loadQuestion(_position - 1),
-                child: const Text('Previous')),
-              const Spacer(),
-              OutlinedButton(onPressed: _busy || _position + 1 >= size ? null :
-                () => _loadQuestion(_position + 1),
-                child: const Text('Next')),
-            ]),
-            if (!finished)
-              TextButton(onPressed: _busy ? null : _finish,
-                child: const Text('Finish block')),
           ],
         ],
       ))),

@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:qynx_qbank/src/data/cloud_config.dart';
-import 'package:qynx_qbank/src/presentation/qynx_design.dart';
+import 'package:qynx_qbank/src/presentation/qynx_appearance.dart';
 import 'package:qynx_qbank/src/presentation/qynx_home.dart';
+import 'package:qynx_qbank/src/presentation/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,22 +21,33 @@ Future<void> main() async {
       publishableKey: CloudConfig.publishableKey,
     );
   }
-  runApp(QynxApp(configured: configured));
+  final appearance = QynxAppearance(SharedPreferencesAsync());
+  await appearance.load();
+  runApp(QynxApp(configured: configured, appearance: appearance));
 }
 
 class QynxApp extends StatelessWidget {
-  const QynxApp({super.key, required this.configured});
+  const QynxApp({super.key, required this.configured,
+    required this.appearance});
   final bool configured;
+  final QynxAppearance appearance;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: appearance,
+    builder: (context, _) => MaterialApp(
     title: 'QYNX QBank',
     debugShowCheckedModeBanner: false,
-    theme: qynxTheme(),
+    theme: buildNeoTheme(Brightness.light, appearance.palette),
+    darkTheme: buildNeoTheme(Brightness.dark, appearance.palette),
+    themeMode: appearance.palette.darkOnly ? ThemeMode.dark : appearance.mode,
     home: configured
       ? const _AccountGate()
       : const Scaffold(body: Center(child: Text(
           'QYNX development configuration is required before sign-in.'))),
+    builder: (context, child) => QynxAppearanceScope(
+      appearance: appearance, child: child ?? const SizedBox.shrink()),
+    ),
   );
 }
 
