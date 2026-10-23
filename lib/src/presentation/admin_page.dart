@@ -13,11 +13,13 @@ class AdminPage extends StatefulWidget {
 }
 
 class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
-  final _code = TextEditingController();
-  final _reference = TextEditingController();
+  List<dynamic> _users=[];
+  String _search='';
+  String _filter='all';
+  int _offset=0;
+  int _total=0;
+  bool _trialReady=false;
   late final _api = QynxApi(Supabase.instance.client);
-  Map<String, dynamic>? _account;
-  int _months = 1;
   bool _busy = false;
   String? _message;
   bool _mfaReady = false;
@@ -61,6 +63,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       if (_sessionHasAal2()) {
         if (mounted) {
           setState(() { _mfaReady = true; _mfaChecked = true; });
+          await _loadUsers();
         }
         return;
       }
@@ -124,6 +127,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
             _message = 'MFA session was not established.';
           }
         });
+        if(_mfaReady) await _loadUsers();
       }
     } catch (_) {
       if (mounted) {
@@ -139,169 +143,125 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _code.dispose();
-    _reference.dispose();
     _totp.dispose();
     super.dispose();
   }
 
-  Future<void> _lookup() async {
-    final code = _code.text.trim().toUpperCase();
-    if (code.length != 12) {
-      setState(() => _message = 'Enter the 12-character account code.');
-      return;
-    }
-    setState(() { _busy = true; _message = null; _account = null; });
+  Future<void> _loadUsers() async {
+    setState(() { _busy=true; _message=null; });
     try {
-      final account = await _api.lookupOrder(code);
-      if (mounted) {
-        setState(() => _account = account);
-      }
-    } on QynxApiException catch (error) {
-      if (mounted) {
-        setState(() => _message = error.message);
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() => _message = 'Account lookup failed.');
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _busy = false);
-      }
-    }
+      final result=await _api.users(search:_search,offset:_offset);
+      if(mounted) setState(() { _users=result['users'] as List? ?? []; _total=result['total'] as int? ?? 0; _trialReady=result['trialPolicyReady']==true; });
+    } on QynxApiException catch(e) { if(mounted) setState(()=>_message=e.message); }
+    catch (_) { if(mounted) setState(()=>_message='Could not load users. Refresh to retry.'); }
+    finally { if(mounted) setState(()=>_busy=false); }
   }
 
-  Future<void> _apply(String action) async {
-    if (_account == null || _busy) return;
-    final code = _code.text.trim().toUpperCase();
-    final reference = _reference.text.trim();
-    if (['grant', 'renew'].contains(action) && reference.length < 3) {
-      setState(() => _message = 'Enter a short private reference.');
-      return;
-    }
-    final proceed = await showDialog<bool>(context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Confirm $action'),
-        content: Text(
-          'Account: ${_account!['userId']}\n'
-          '${['grant', 'renew'].contains(action) ? 'Plan: $_months months\n' : ''}'
-          'This change will be recorded in the audit log.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true),
-            child: const Text('Confirm')),
-        ],
-      ),
-    );
-    if (proceed != true || !mounted) return;
-    setState(() { _busy = true; _message = null; });
+  String _date(dynamic value) {
+    final date=DateTime.tryParse('$value');
+    if(date==null) return 'Not available';
+    final d=date.toLocal();
+    return '${d.year}-${d.month.toString().padLeft(2,'0')}-${d.day.toString().padLeft(2,'0')} ${d.hour.toString().padLeft(2,'0')}:${d.minute.toString().padLeft(2,'0')}';
+  }
+
+  Future<void> _change(Map user,String action,int months) async {
+    final granted=['grant','renew'].contains(action);
+    final confirmed=await showDialog<bool>(context:context,builder:(dialog)=>AlertDialog(
+      title:Text('${granted?'${action=='renew'?'Renew':'Grant'} $months month plan':action=='revoke'?'Revoke study access':action=='suspend'?'Suspend study access':'Resume access'}?'),
+      content:Text('${user['email']}\nThis takes effect on all devices and is recorded in the audit log.'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(dialog,false),child:const Text('Cancel')),
+        FilledButton(onPressed:()=>Navigator.pop(dialog,true),child:const Text('Confirm'))]));
+    if(confirmed!=true || !mounted) return;
+    setState(()=>_busy=true);
     try {
-      final result = await _api.changeAccess(
-        code: code, action: action,
-        months: ['grant', 'renew'].contains(action) ? _months : null,
-        reference: reference.isEmpty ? null : reference,
-      );
-      if (mounted) {
-        setState(() => _message =
-          '${result['action']} recorded. Expires: ${result['expiresAt'] ?? '—'}');
-      }
-    } on QynxApiException catch (error) {
-      if (mounted) {
-        setState(() => _message = error.message);
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() => _message =
-          'Could not verify this change. Check the account before retrying.');
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _busy = false);
-      }
+      await _api.changeUserAccess(userId:user['userId'] as String,action:action,
+        months:granted?months:null,reference:granted?'Manual owner authorization':null);
+      if(mounted) await _loadUsers();
+    } on QynxApiException catch(e) { if(mounted) setState(()=>_message=e.message); }
+    catch (_) { if(mounted) setState(()=>_message='Could not confirm the change. Refresh before retrying.'); }
+    finally { if(mounted) setState(()=>_busy=false); }
+  }
+
+  Future<void> _details(Map user) async {
+    final action=await showModalBottomSheet<String>(context:context,isScrollControlled:true,
+      builder:(sheet)=>SafeArea(child:FractionallySizedBox(heightFactor:.85,child:ListView(
+        padding:const EdgeInsets.all(22),children:[
+          Text('${user['email'] ?? 'No email'}',style:Theme.of(sheet).textTheme.titleLarge),
+          const SizedBox(height:14),
+          Text('Access: ${user['access']}'),
+          Text('Plan: ${user['planMonths'] ?? '—'} months'),
+          Text('Access expires: ${_date(user['expiresAt'])}'),
+          const Divider(height:28),
+          Text('Registered: ${_date(user['createdAt'])}'),
+          Text('Email confirmed: ${user['confirmed']==true?'Yes':'No'}'),
+          Text('Last sign-in: ${_date(user['lastSignIn'])}'),
+          Text('Last app activity: ${_date(user['lastSeen'])}'),
+          Text('Sign-in sessions: ${user['sessionCount'] ?? 0}'),
+          const SizedBox(height:12),
+          SelectableText('First app IP: ${user['firstIp'] ?? 'Not recorded'}'),
+          Text('First app country: ${user['firstCountry'] ?? 'Not recorded'}'),
+          SelectableText('Latest IP: ${user['lastIp'] ?? 'Not recorded'}'),
+          Text('Latest app country: ${user['lastCountry'] ?? 'Not recorded'}'),
+          const SizedBox(height:8),
+          const Text('Network location is approximate and may reflect a VPN. First app visit is recorded from this version onward.',style:TextStyle(fontSize:12)),
+          const Divider(height:28),
+          if(user['access']!='owner') ...[
+            const Text('Manual subscription',style:TextStyle(fontWeight:FontWeight.w700)),
+            for(final months in [1,3,6]) Padding(padding:const EdgeInsets.only(top:8),
+              child:FilledButton(onPressed:()=>Navigator.pop(sheet,'${user['access']=='paid'?'renew':'grant'}:$months'),
+                child:Text('${user['access']=='paid'?'Renew for':'Grant'} $months ${months==1?'month':'months'}'))),
+            const SizedBox(height:12),
+            if(user['access']=='suspended') OutlinedButton(onPressed:()=>Navigator.pop(sheet,'resume:0'),child:const Text('Resume access')),
+            if(['paid','trial'].contains(user['access'])) OutlinedButton(onPressed:()=>Navigator.pop(sheet,'suspend:0'),child:const Text('Suspend access')),
+            OutlinedButton(onPressed:()=>Navigator.pop(sheet,'revoke:0'),child:const Text('Revoke study access')),
+          ],
+        ]))));
+    if(action!=null && mounted) {
+      final parts=action.split(':'); await _change(user,parts[0],int.parse(parts[1]));
     }
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('QYNX owner access')),
-    body: SafeArea(child: ListView(padding: const EdgeInsets.all(20),
-      children: [
-        if (!_mfaReady) ...[
-          const Text('Owner controls require an authenticator app. '
-            'The secret stays on this screen only while enrollment is open.'),
-          if (!_mfaChecked) const LinearProgressIndicator(),
-          if (_mfaChecked && _factorId == null)
-            FilledButton(onPressed: _busy ? null : _enrollMfa,
-              child: const Text('Set up authenticator')),
-          if (_enrollmentSecret != null)
-            SelectableText('Add this secret to your authenticator: '
-              '$_enrollmentSecret'),
-          if (_factorId != null) ...[
-            TextField(controller: _totp, keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: '6-digit authenticator code')),
-            FilledButton(onPressed: _busy ? null : _verifyMfa,
-              child: const Text('Verify MFA')),
-          ],
-          if (_message != null) Text(_message!),
+  Widget build(BuildContext context) {
+    final visible=_users.where((u)=>u is Map && (_filter=='all'||u['access']==_filter));
+    return Scaffold(appBar:AppBar(title:const Text('Users · Owner workspace'),actions:[
+      if(_mfaReady) IconButton(tooltip:'Refresh users',onPressed:_busy?null:_loadUsers,icon:const Icon(Icons.refresh))]),
+      body:SafeArea(child:ListView(padding:const EdgeInsets.all(20),children:[
+        if(!_mfaReady) ...[
+          const Text('Verify your authenticator to manage users. Passwords are never displayed.'),
+          if(!_mfaChecked) const LinearProgressIndicator(),
+          if(_mfaChecked && _factorId==null) FilledButton(onPressed:_busy?null:_enrollMfa,child:const Text('Set up authenticator')),
+          if(_enrollmentSecret!=null) SelectableText('Add this secret to your authenticator: $_enrollmentSecret'),
+          if(_factorId!=null) ...[
+            TextField(controller:_totp,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'6-digit authenticator code')),
+            FilledButton(onPressed:_busy?null:_verifyMfa,child:const Text('Verify MFA'))],
         ] else ...[
-        const Text('Enter the code the student sees in their QYNX account. '
-          'Check the account ID before making any change. Owner MFA is required.'),
-        const SizedBox(height: 12),
-        TextField(controller: _code,
-          textCapitalization: TextCapitalization.characters,
-          onChanged: (_) => setState(() => _account = null),
-          decoration: const InputDecoration(labelText: 'Account link code')),
-        FilledButton(onPressed: _busy ? null : _lookup,
-          child: const Text('Find account')),
-        if (_account != null) ...[
-          const Divider(),
-          SelectableText('Account ID: ${_account!['userId']}'),
-          Text('Created: ${_account!['createdAt'] ?? '—'}'),
-          Text('Code expires: ${_account!['codeExpiresAt'] ?? '—'}'),
-          const SizedBox(height: 12),
-          OutlinedButton(onPressed: _busy ? null :
-            () => _apply('approve_trial'),
-            child: const Text('Approve one 24-hour trial')),
-          const Divider(),
-          DropdownButtonFormField<int>(
-            initialValue: _months,
-            decoration: const InputDecoration(labelText: 'Plan'),
-            items: const [
-              DropdownMenuItem(value: 1, child: Text('1 month')),
-              DropdownMenuItem(value: 3, child: Text('3 months')),
-              DropdownMenuItem(value: 6, child: Text('6 months')),
-            ],
-            onChanged: _busy ? null : (value) {
-              if (value != null) {
-                setState(() => _months = value);
-              }
-            },
-          ),
-          TextField(controller: _reference,
-            decoration: const InputDecoration(
-              labelText: 'Private payment/reference note'),
-          ),
-          Wrap(spacing: 8, children: [
-            FilledButton(onPressed: _busy ? null : () => _apply('grant'),
-              child: const Text('Grant plan')),
-            FilledButton.tonal(onPressed: _busy ? null : () => _apply('renew'),
-              child: const Text('Renew plan')),
-            OutlinedButton(onPressed: _busy ? null : () => _apply('suspend'),
-              child: const Text('Suspend')),
-            OutlinedButton(onPressed: _busy ? null : () => _apply('resume'),
-              child: const Text('Resume')),
-            OutlinedButton(onPressed: _busy ? null : () => _apply('revoke'),
-              child: const Text('Revoke')),
-          ]),
+          Text('$_total registered users',style:Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height:8),
+          Text(_trialReady?'New accounts receive one three-day trial after their first confirmed sign-in. Paid access is authorized manually. Your owner account has full access.':'Three-day automatic trials are prepared but await activation of the new trial policy. Manual paid plans and owner study access are available.'),
+          const SizedBox(height:16),
+          TextField(onChanged:(v)=>_search=v,onSubmitted:(_){_offset=0;_loadUsers();},
+            decoration:InputDecoration(labelText:'Search by email',prefixIcon:const Icon(Icons.search),
+              suffixIcon:IconButton(onPressed:_busy?null:(){_offset=0;_loadUsers();},icon:const Icon(Icons.arrow_forward)))),
+          const SizedBox(height:12),
+          Wrap(spacing:6,children:[for(final f in ['all','paid','trial','expired','revoked','suspended','free'])
+            ChoiceChip(label:Text(f=='paid'?'Active subscription':f=='trial'?'Free trial':f),selected:_filter==f,onSelected:(_)=>setState(()=>_filter=f))]),
+          const SizedBox(height:8),
+          if(_filter!='all') const Text('Filter applies to this page; use email search or Next for more users.',style:TextStyle(fontSize:12)),
+          for(final u in visible) Card(child:ListTile(
+            leading:Icon(u['onlineRecently']==true?Icons.circle:Icons.person_outline,
+              size:u['onlineRecently']==true?16:24,color:u['onlineRecently']==true?Colors.green:null),
+            title:Text('${u['email'] ?? 'No email'}'),
+            subtitle:Text('${u['access']} · ${u['onlineRecently']==true?'Active in the last 90 seconds':'Last activity: ${_date(u['lastSeen'])}'}'),
+            trailing:const Icon(Icons.chevron_right),onTap:_busy?null:()=>_details(u as Map))),
+          if(visible.isEmpty && !_busy) const Padding(padding:EdgeInsets.all(20),child:Text('No users match this page/filter.')),
+          Row(children:[TextButton(onPressed:_busy || _offset==0?null:(){_offset=(_offset-50).clamp(0,100000);_loadUsers();},child:const Text('Previous')),
+            const Spacer(),Text('${_offset+1}–${(_offset+_users.length).clamp(0,_total)} / $_total'),const Spacer(),
+            TextButton(onPressed:_busy || _offset+50>=_total?null:(){_offset+=50;_loadUsers();},child:const Text('Next'))]),
+          const Text('Green activity indicators are recent app heartbeats, not a guarantee that a device is currently connected.',style:TextStyle(fontSize:12)),
         ],
-        if (_message != null)
-          Padding(padding: const EdgeInsets.only(top: 16),
-            child: Text(_message!)),
-        ],
-      ],
-    )),
-  );
+        if(_busy) const LinearProgressIndicator(),
+        if(_message!=null) Padding(padding:const EdgeInsets.only(top:12),child:Text(_message!,style:TextStyle(color:Theme.of(context).colorScheme.error))),
+      ])));
+  }
 }

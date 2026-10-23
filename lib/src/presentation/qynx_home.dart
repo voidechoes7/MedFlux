@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -17,7 +18,7 @@ class QynxHome extends StatefulWidget {
   State<QynxHome> createState() => _QynxHomeState();
 }
 
-class _QynxHomeState extends State<QynxHome> {
+class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   late final QynxApi _api = QynxApi(Supabase.instance.client);
   Map<String, dynamic>? _account;
   Map<String, dynamic>? _catalog;
@@ -28,13 +29,16 @@ class _QynxHomeState extends State<QynxHome> {
   Set<int> _subjects = {};
   Set<int> _systems = {};
   int _tab = 0;
-  int _size = 40;
+  int _size = 20;
+  int get _blockSize => _size.clamp(0, _availableQuestions).toInt();
   String _mode = 'tutor';
   String? _linkCode;
   String? _pendingKey;
   String? _pendingFingerprint;
   String? _error;
   bool _busy = false;
+  Timer? _heartbeat;
+  bool _visible=true;
 
   List<dynamic> get _subjectRows =>
     (_catalog?['subjects'] as List?) ?? const [];
@@ -50,8 +54,19 @@ class _QynxHomeState extends State<QynxHome> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _refresh();
+    _heartbeat=Timer.periodic(const Duration(seconds:60),(_) async {
+      if(!_visible) return;
+      try { final account=await _api.me(); if(mounted) setState(()=>_account=account); } catch (_) { /* Next foreground refresh can retry. */ }
+    });
   }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state){ _visible=state==AppLifecycleState.resumed; }
+
+  @override
+  void dispose(){ WidgetsBinding.instance.removeObserver(this); _heartbeat?.cancel(); _api.close(); super.dispose(); }
 
   Future<void> _refresh() async {
     if (_busy) return;
@@ -132,7 +147,8 @@ class _QynxHomeState extends State<QynxHome> {
 
   Future<void> _createBlock() async {
     if (!_canStudy || _busy) return;
-    final count = _access == 'trial' ? 40 : _size;
+    final count = _blockSize;
+    if(count<1) return;
     final selectedSubjects = _subjects.toList()..sort();
     final selectedSystems = _systems.toList()..sort();
     final fingerprint = jsonEncode([_mode, count, selectedSubjects,
@@ -575,18 +591,21 @@ class _QynxHomeState extends State<QynxHome> {
           Text('Questions in this test',
             style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 12),
-          if (_access == 'trial')
-            const Text('Trial · 40 questions in each approved mode.')
-          else
-            Wrap(spacing: 8, children: [
-              for (final count in [10, 20, 40])
-                ChoiceChip(label: Text('$count'), selected: _size == count,
-                  onSelected: (_) => setState(() => _size = count)),
-            ]),
+          Wrap(spacing: 8, children: [
+            for (final count in [10,20,40])
+              ChoiceChip(label:Text('$count'),selected:_size==count,
+                onSelected:(_) => setState(() => _size=count)),
+          ]),
+          if(_blockSize>0 && _blockSize<_size) Padding(
+            padding:const EdgeInsets.only(top:10),
+            child:Text('This selection contains $_blockSize questions. Your block will use all $_blockSize.')),
+          if(_mode=='exam' && _blockSize>0) Padding(
+            padding:const EdgeInsets.only(top:10),
+            child:Text('Exam time: ${(_blockSize*90)~/60} min ${(_blockSize*90)%60} sec · pauses when you leave.')),
           const SizedBox(height: 14),
           FilledButton.icon(
             onPressed: _canStudy && !_busy &&
-              _availableQuestions >= (_access == 'trial' ? 40 : _size)
+              _blockSize>0
                 ? _createBlock : null,
             icon: const Icon(Icons.play_arrow_rounded),
             label: Text(_busy ? 'Please wait…' : 'Start ${_mode == 'exam'
@@ -594,7 +613,7 @@ class _QynxHomeState extends State<QynxHome> {
           ),
           if (!_canStudy) ...[
             const SizedBox(height: 12),
-            const Text('Your owner must approve trial or plan access first.'),
+            Text(_account?['trialPolicyReady']==true?'Your three-day trial has ended or access is inactive. Contact the owner for a plan.':'Study access is inactive. Contact the owner; the new trial policy is awaiting activation.'),
           ],
         ])),
     ],
@@ -780,15 +799,14 @@ class _QynxHomeState extends State<QynxHome> {
         ])),
       if (_access == 'owner') ...[
         const QynxPanel(child: Text(
-          'Students generate a private account code on their own devices. '
-          'Enter their code in Owner access controls to approve a trial or plan. '
-          'Your owner account already has full study access.')),
+          'Manage registered users, three-day trials, manual plans and revocation in Users. '
+          'Your owner account has full study access.')),
         const SizedBox(height: 15),
         FilledButton.icon(
           onPressed: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => const AdminPage())),
           icon: const Icon(Icons.admin_panel_settings_outlined),
-          label: const Text('Owner access controls'),
+          label: const Text('Users · Owner workspace'),
         ),
       ],
       const SizedBox(height: 20),
@@ -878,6 +896,10 @@ class _QynxHomeState extends State<QynxHome> {
           child: Text('ACCOUNT & SETTINGS',
             style: TextStyle(letterSpacing: 1.5))),
         _drawerItem(5, Icons.manage_accounts_outlined, 'Account & access'),
+        if(_access=='owner') ListTile(
+          contentPadding:const EdgeInsets.symmetric(horizontal:28),
+          leading:const Icon(Icons.group_outlined),title:const Text('Users'),
+          onTap:(){ Navigator.pop(context); Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const AdminPage())); }),
         ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 28),
           leading: const Icon(Icons.tune_rounded),
@@ -937,3 +959,4 @@ class _QynxHomeState extends State<QynxHome> {
         },
       ));
 }
+
