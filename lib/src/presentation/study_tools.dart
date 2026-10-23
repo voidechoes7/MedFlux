@@ -139,10 +139,11 @@ class _StudyToolsSheetState extends State<_StudyToolsSheet> {
               ])),
             Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
               child: Row(children: [
-                Text('${matches.length} reference entries'),
-                const Spacer(),
-                Text('Conventional + SI',
-                  style: TextStyle(color: scheme.onSurfaceVariant)),
+                Expanded(child: Text('${matches.length} reference entries',
+                  style: const TextStyle(fontSize: 12))),
+                const SizedBox(width: 10),
+                Flexible(child: Text('Conventional + SI', textAlign: TextAlign.right,
+                  style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))),
               ])),
             Expanded(child: ListView(
               padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
