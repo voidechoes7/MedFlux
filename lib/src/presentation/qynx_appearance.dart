@@ -9,7 +9,7 @@ class QynxAppearance extends ChangeNotifier {
 
   final SharedPreferencesAsync _prefs;
   ThemeMode mode = ThemeMode.system;
-  NeoPalette palette = NeoPalette.prismGlass;
+  NeoPalette palette = NeoPalette.qynxCyber;
   double textScale = 1;
   bool tintedExplanation = true;
 
@@ -19,7 +19,7 @@ class QynxAppearance extends ChangeNotifier {
         .firstOrNull ?? ThemeMode.system;
     final savedPalette = await _prefs.getString('qynx_palette');
     palette = NeoPalette.values.where((value) => value.name == savedPalette)
-        .firstOrNull ?? NeoPalette.prismGlass;
+        .firstOrNull ?? NeoPalette.qynxCyber;
     textScale = ((await _prefs.getDouble('qynx_text_scale')) ?? 1)
         .clamp(.85, 1.4).toDouble();
     tintedExplanation = await _prefs.getBool('qynx_explanation_tint') ?? true;
@@ -64,3 +64,4 @@ class QynxAppearanceScope extends InheritedNotifier<QynxAppearance> {
     return scope.notifier!;
   }
 }
+

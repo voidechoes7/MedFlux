@@ -12,14 +12,15 @@ import 'package:qynx_qbank/src/presentation/study_page.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class QynxHome extends StatefulWidget {
-  const QynxHome({super.key});
+  const QynxHome({this.api,super.key});
+  final QynxApi? api;
 
   @override
   State<QynxHome> createState() => _QynxHomeState();
 }
 
 class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
-  late final QynxApi _api = QynxApi(Supabase.instance.client);
+  late final QynxApi _api = widget.api ?? QynxApi(Supabase.instance.client);
   Map<String, dynamic>? _account;
   Map<String, dynamic>? _catalog;
   Map<String, dynamic>? _progress;
@@ -404,10 +405,10 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(27),
         gradient: const LinearGradient(colors: [
-          Color(0xFF245C83), Color(0xFF6DADD1)])),
+          Color(0xFF065E8A), Color(0xFF303B8B), Color(0xFF6430A0)])),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Icon(Icons.shield_outlined, color: Colors.white, size: 33),
-        const SizedBox(height: 25),
+        const SizedBox(height: 12),
         Text(label, style: const TextStyle(color: Colors.white,
           fontSize: 23, fontWeight: FontWeight.w600)),
         const SizedBox(height: 7),
@@ -437,38 +438,79 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     );
   }
 
+  IconData _subjectIcon(String name) {
+    final n=name.toLowerCase();
+    if(n.contains('anatom') || n.contains('histolog')) return Icons.accessibility_new_rounded;
+    if(n.contains('physiol')) return Icons.monitor_heart_outlined;
+    if(n.contains('patholog')) return Icons.biotech_rounded;
+    if(n.contains('pharmacol')) return Icons.medication_outlined;
+    if(n.contains('microbiol') || n.contains('immunol')) return Icons.coronavirus_outlined;
+    if(n.contains('biochem') || n.contains('genetic')) return Icons.hub_outlined;
+    if(n.contains('statistic')) return Icons.query_stats_rounded;
+    if(n.contains('behavior')) return Icons.psychology_outlined;
+    return Icons.science_outlined;
+  }
+
+  Widget _subjectCard(Map item) {
+    final s=Theme.of(context).colorScheme;
+    final rows=_progress?['subjects'] as List? ?? const [];
+    final performance=rows.whereType<Map>().where((r)=>r['id']==item['id']).firstOrNull;
+    final answered=performance?['answered'] as int? ?? 0;
+    final correct=performance?['correct'] as int? ?? 0;
+    return Padding(padding:const EdgeInsets.only(bottom:10),child:InkWell(
+      borderRadius:BorderRadius.circular(22),onTap:(){
+        setState(() { _subjects={item['id'] as int}; _systems.clear(); _tab=2; });
+      },child:QynxPanel(padding:const EdgeInsets.all(16),child:Row(children:[
+        Container(width:46,height:46,decoration:BoxDecoration(
+          gradient:LinearGradient(colors:[s.primary.withValues(alpha:.2),s.tertiary.withValues(alpha:.12)]),
+          borderRadius:BorderRadius.circular(15),border:Border.all(color:s.primary.withValues(alpha:.2))),
+          child:Icon(_subjectIcon('${item['name']}'),color:s.primary)),
+        const SizedBox(width:14),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text('${item['name']}',style:Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight:FontWeight.w700)),
+          const SizedBox(height:5),Text('${item['questionCount']} questions',style:Theme.of(context).textTheme.labelMedium?.copyWith(color:s.onSurfaceVariant)),
+          if(answered>0) ...[const SizedBox(height:8),ClipRRect(borderRadius:BorderRadius.circular(5),
+            child:LinearProgressIndicator(value:correct/answered,minHeight:4,color:s.primary,backgroundColor:s.primary.withValues(alpha:.1)))],
+        ])),const SizedBox(width:10),
+        if(answered>0) Text('${(100*correct/answered).round()}%',style:TextStyle(color:s.primary,fontWeight:FontWeight.w700)),
+        const SizedBox(width:5),Icon(Icons.chevron_right_rounded,color:s.onSurfaceVariant),
+      ]))));
+  }
+
   Widget _homePage() {
-    final total = _subjectRows.fold<int>(0, (sum, item) =>
-      sum + (item is Map ? (item['questionCount'] as int? ?? 0) : 0));
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _intro('Your study space', 'A focused QBank for USMLE Step 1.'),
-      _statusCard(),
-      if (_linkCode != null) ...[
-        const SizedBox(height: 12),
-        QynxPanel(child: SelectableText(
-          'Your account code: $_linkCode\nShare it privately with the owner.')),
-      ],
-      const SizedBox(height: 18),
-      Row(children: [
-        Expanded(child: QynxMetric(icon: Icons.quiz_outlined,
-          value: '$total', label: 'Questions')),
-        const SizedBox(width: 12),
-        Expanded(child: QynxMetric(icon: Icons.menu_book_rounded,
-          value: '${_subjectRows.length}', label: 'Subjects')),
+    final total=_subjectRows.fold<int>(0,(sum,item)=>sum+(item is Map?(item['questionCount'] as int? ?? 0):0));
+    final answered=_progress?['answered'] as int? ?? 0;
+    final correct=_progress?['correct'] as int? ?? 0;
+    final unique=_progress?['uniqueAnswered'] as int? ?? 0;
+    final s=Theme.of(context).colorScheme;
+    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      Padding(padding:const EdgeInsets.symmetric(vertical:16),child:Row(children:[
+        ShaderMask(shaderCallback:(bounds)=>LinearGradient(colors:[s.primary,s.tertiary]).createShader(bounds),
+          child:const Text('QYNX',style:TextStyle(color:Colors.white,fontSize:32,letterSpacing:4,fontWeight:FontWeight.w900))),
+        const Spacer(),Container(padding:const EdgeInsets.symmetric(horizontal:14,vertical:9),
+          decoration:BoxDecoration(color:s.primary.withValues(alpha:.08),borderRadius:BorderRadius.circular(13),border:Border.all(color:s.primary.withValues(alpha:.2))),
+          child:Text('STEP 1',style:TextStyle(color:s.primary,fontSize:11,letterSpacing:1.4,fontWeight:FontWeight.w700))),
+      ])),
+      Row(children:[
+        Expanded(child:QynxMetric(icon:Icons.quiz_outlined,value:'$total',label:'Questions')),const SizedBox(width:8),
+        Expanded(child:QynxMetric(icon:Icons.track_changes_rounded,value:answered==0?'—':'${(100*correct/answered).round()}%',label:'Correct')),const SizedBox(width:8),
+        Expanded(child:QynxMetric(icon:Icons.donut_large_rounded,value:total==0?'0%':'${(100*unique/total).round()}%',label:'Completed')),
       ]),
-      const SizedBox(height: 22),
-      Text('Pick up where you left off',
-        style: Theme.of(context).textTheme.titleLarge),
-      const SizedBox(height: 10),
-      if (_blocks.isEmpty)
-        const QynxPanel(child: Text(
-          'Your blocks will appear here after you create your first test.'))
-      else
-        _blockTile(_blocks.first),
-      const SizedBox(height: 14),
-      OutlinedButton.icon(onPressed: () => _select(1),
-        icon: const Icon(Icons.menu_book_outlined),
-        label: const Text('Explore the study library')),
+      const SizedBox(height:18),
+      DecoratedBox(decoration:BoxDecoration(borderRadius:BorderRadius.circular(17),
+        gradient:const LinearGradient(colors:[Color(0xFF007BAA),Color(0xFF3254CB),Color(0xFF7535CD)]),
+        boxShadow:[BoxShadow(color:s.primary.withValues(alpha:.17),blurRadius:20,offset:const Offset(0,6))]),
+        child:FilledButton.icon(style:FilledButton.styleFrom(backgroundColor:Colors.transparent,foregroundColor:Colors.white,shadowColor:Colors.transparent),
+          onPressed:()=>_select(2),icon:const Icon(Icons.play_arrow_rounded),label:const Text('Practice questions  →'))),
+      const SizedBox(height:22),
+      Row(children:[Expanded(child:Text('Continue studying',style:Theme.of(context).textTheme.titleLarge)),
+        TextButton(onPressed:()=>_select(4),child:const Text('All sessions'))]),
+      if(_blocks.isEmpty) const QynxPanel(child:Text('Start a block to build your study history.')) else _blockTile(_blocks.first),
+      const SizedBox(height:22),
+      Row(children:[Expanded(child:Text('Subjects',style:Theme.of(context).textTheme.titleLarge)),
+        TextButton(onPressed:()=>_select(1),child:const Text('See all'))]),
+      for(final item in _subjectRows.take(6)) if(item is Map) _subjectCard(item),
+      const SizedBox(height:12),_statusCard(),
+      if(_linkCode!=null) Padding(padding:const EdgeInsets.only(top:12),child:QynxPanel(child:SelectableText('Your account code: $_linkCode'))),
     ]);
   }
 
@@ -494,20 +536,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       const SizedBox(height: 21),
       Text('Subjects', style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 10),
-      for (final item in _subjectRows)
-        if (item is Map)
-          Padding(padding: const EdgeInsets.only(bottom: 9),
-            child: QynxPanel(
-              padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 15),
-              child: Row(children: [
-                const Icon(Icons.layers_outlined, color: qynxBlue),
-                const SizedBox(width: 13),
-                Expanded(child: Text('${item['name']}')),
-                Text('${item['questionCount']}',
-                  style: const TextStyle(color: qynxBlue,
-                    fontWeight: FontWeight.w700)),
-              ]),
-            )),
+      for(final item in _subjectRows) if(item is Map) _subjectCard(item),
     ]);
   }
 
@@ -959,4 +988,5 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         },
       ));
 }
+
 

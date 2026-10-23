@@ -50,3 +50,35 @@ test('clock persistence accepts only bounded metadata and verified account ident
  const sent=[]; const r=await handle(req(`/v1/blocks/${block}/position`,user,'aal1',{position:0,elapsedSeconds:120,paused:true,userId:owner}),{...env,CONTENT:{}},upstream({sent}));
  assert.equal(r.status,200); assert.deepEqual(sent.find(([p])=>p.endsWith('qynx_save_clock'))[1],{p_user_id:user,p_block_id:block,p_position:0,p_elapsed:120,p_paused:true});
 });
+
+
+test('supplementary attachments never enter stems or prefetch, including legacy imports',async()=>{
+ const stem='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+ const option='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+ const gallery='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+ for(const version of [undefined,2]) {
+  const q={id:question,stemHtml:`<img src="qynx-media:${stem}">`,choices:[{id:1,html:`<img src="qynx-media:${option}">`}],
+   mediaRoleVersion:version,attachedMediaIds:version===2?[]:[stem,gallery],explanationMediaIds:[gallery],
+   media:[stem,option,gallery].map(id=>({id,mime:'image/png',key:`private/v1/media/${id}.png`}))};
+  const content={get:async()=>({size:1000,json:async()=>q})};
+  const r=await handle(req(`/v1/blocks/${block}/prefetch`),{...env,CONTENT:content},upstream());
+  const data=await r.json();assert.equal(r.status,200);
+  assert.deepEqual(data.questions[0].media.map(m=>m.id),[stem,option]);
+  assert.equal(JSON.stringify(data).includes(gallery),false);
+  assert.equal(data.expiresAt,'2099-01-01');
+  const denied=await handle(req(`/v1/blocks/${block}/items/0/media/${gallery}`),{...env,CONTENT:content},upstream());
+  assert.equal(denied.status,403);
+ }
+});
+
+test('custom timed access validates duration and uses owner identity after MFA',async()=>{
+ const sent=[];
+ const r=await handle(req('/v1/admin/access',owner,'aal2',{userId:user,action:'set_trial',durationSeconds:300,p_actor:user}),{...env,CONTENT:{}},upstream({id:owner,sent}));
+ assert.equal(r.status,200);
+ assert.deepEqual(sent.find(([p])=>p.endsWith('qynx_set_trial_duration'))[1],{p_actor:owner,p_owner:owner,p_subject:user,p_seconds:300});
+ for(const seconds of [0,59,2592001,'300',null]) {
+  const calls=[];const bad=await handle(req('/v1/admin/access',owner,'aal2',{userId:user,action:'set_trial',durationSeconds:seconds}),{...env,CONTENT:{}},upstream({id:owner,sent:calls}));
+  assert.equal(bad.status,400);assert.equal(calls.some(([p])=>p.endsWith('qynx_set_trial_duration')),false);
+ }
+ const denied=await handle(req('/v1/admin/access',owner,'aal1',{userId:user,action:'set_trial',durationSeconds:300}),{...env,CONTENT:{}},upstream({id:owner}));assert.equal(denied.status,403);
+});

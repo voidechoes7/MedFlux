@@ -1,0 +1,26 @@
+"""Read-only media role audit; prints identifiers/counts, never question content."""
+import boto3, os, json, hashlib, sqlite3, tempfile, re, uuid
+from collections import Counter
+from pathlib import Path
+from audit_qynx_media import ImageSources, canonical_name
+s3=boto3.client('s3',endpoint_url='https://'+os.environ['R2_ACCOUNT_ID']+'.r2.cloudflarestorage.com',aws_access_key_id=os.environ['R2_ACCESS_KEY_ID'],aws_secret_access_key=os.environ['R2_SECRET_ACCESS_KEY'],region_name='auto')
+m=json.loads(Path('tools/manifest.private.json').read_text())
+with tempfile.TemporaryDirectory() as d:
+ p=Path(d)/'source.db';s3.download_file('qynx-content-dev','Incoming/db.db',str(p))
+ assert hashlib.sha256(p.read_bytes()).hexdigest()==m['sourceSha256']
+ c=sqlite3.connect('file:'+str(p)+'?mode=ro',uri=True);c.row_factory=sqlite3.Row
+ def refs(html):
+  p=ImageSources();p.feed(html or '');return {canonical_name(x) for x in p.sources}
+ counts=Counter()
+ for r in c.execute('select id,question,explanation,mediaName,otherMedias from Questions'):
+  stem=refs(r['question']); choice=set()
+  for a in c.execute('select answerText from Answers where qId=?',(r['id'],)):choice|=refs(a[0])
+  explanation=refs(r['explanation']);main=canonical_name(r['mediaName'] or '')
+  others={canonical_name(v.strip()) for v in (r['otherMedias'] or '').split(',') if v.strip()}
+  counts['questions']+=1;counts['with_main']+=bool(main);counts['main_in_stem']+=bool(main and main in stem)
+  counts['main_in_explanation_only']+=bool(main and main in explanation and main not in stem|choice)
+  counts['main_unreferenced']+=bool(main and main not in stem|choice|explanation)
+  counts['others_total']+=len(others);counts['others_in_stem_choice']+=len(others&(stem|choice));counts['others_explanation_only']+=len((others&explanation)-(stem|choice));counts['others_unreferenced']+=len(others-(stem|choice|explanation))
+  if r['id']==13911:
+   print(json.dumps({'item':13911,'stem_images':len(stem),'choice_images':len(choice),'explanation_images':len(explanation),'main_in_stem':main in stem,'main_in_explanation':main in explanation,'others':len(others),'others_in_explanation':len(others&explanation),'others_unreferenced':len(others-(stem|choice|explanation))}))
+ print(json.dumps(dict(counts),sort_keys=True))

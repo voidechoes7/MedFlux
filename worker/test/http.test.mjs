@@ -112,7 +112,7 @@ test('me derives subscription from trusted user ID, never from request body', as
   });
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {
-    userId, access: 'paid', expiresAt: '2099-11-01T00:00:00Z', trialPolicyReady:false,
+    userId, access: 'paid', expiresAt: '2099-11-01T00:00:00Z', trialPolicyReady:true,
   });
   assert.equal(urls.length, 5);
   assert.ok(urls.slice(2).every((url) => url.searchParams.get('user_id') === `eq.${userId}`));
@@ -451,4 +451,5 @@ test('numeric question lookup is restricted to a verified account', async () => 
     env, () => { throw new Error('No anonymous upstream call'); });
   assert.equal(anonymous.status, 401);
 });
+
 

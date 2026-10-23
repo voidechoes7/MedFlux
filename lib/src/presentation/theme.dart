@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 
 enum NeoPalette {
+  qynxCyber('QYNX cyber', Color(0xFF007CC2)),
   teal('Clinical teal', Color(0xFF087E8B)),
   indigo('Deep indigo', Color(0xFF4F46E5)),
   blue('Cobalt blue', Color(0xFF2563EB)),
@@ -53,6 +54,7 @@ enum NeoPalette {
   // Keep all enum values for existing saved preferences and sync payloads.
   // The picker presents the most distinct, readable combinations.
   static const featured = [
+    NeoPalette.qynxCyber,
     NeoPalette.prismGlass,
     NeoPalette.aurora,
     NeoPalette.clinician,
@@ -77,6 +79,7 @@ enum NeoPalette {
   ];
 
   Color get accent => switch (this) {
+        NeoPalette.qynxCyber => const Color(0xFF965CFF),
         NeoPalette.teal => const Color(0xFF22D3EE),
         NeoPalette.indigo => const Color(0xFFA855F7),
         NeoPalette.blue => const Color(0xFF06B6D4),
@@ -116,6 +119,7 @@ enum NeoPalette {
       };
 
   String get pairing => switch (this) {
+        NeoPalette.qynxCyber => 'Cyan + ultraviolet · day & night',
         NeoPalette.teal => 'Teal + cyan',
         NeoPalette.indigo => 'Indigo + violet',
         NeoPalette.blue => 'Blue + cyan',
@@ -162,6 +166,7 @@ ThemeData buildNeoTheme(Brightness brightness, NeoPalette palette) {
   final dark = brightness == Brightness.dark;
   // Give each palette a quiet surface tint while keeping reading areas neutral.
   final surface = switch (palette) {
+    NeoPalette.qynxCyber => dark ? const Color(0xFF050D1C) : const Color(0xFFF1F7FF),
     NeoPalette.biohazard => const Color(0xFF0A100B),
     NeoPalette.obsidian => dark ? const Color(0xFF050608) : const Color(0xFFF6F7F9),
     NeoPalette.parchment => dark ? const Color(0xFF191610) : const Color(0xFFF8F3E9),
@@ -190,9 +195,9 @@ ThemeData buildNeoTheme(Brightness brightness, NeoPalette palette) {
   Color layer(double opacity) => Color.alphaBlend(
     (dark ? Colors.white : palette.seed).withValues(alpha: opacity), surface);
   final scheme = baseScheme.copyWith(
-    primary: palette == NeoPalette.biohazard
+    primary: palette == NeoPalette.qynxCyber ? (dark ? const Color(0xFF45DAF4) : const Color(0xFF006B9C)) : palette == NeoPalette.biohazard
         ? const Color(0xFFB6F447) : baseScheme.primary,
-    onPrimary: palette == NeoPalette.biohazard
+    onPrimary: palette == NeoPalette.qynxCyber ? (dark ? const Color(0xFF002D40) : Colors.white) : palette == NeoPalette.biohazard
         ? const Color(0xFF111C0D) : baseScheme.onPrimary,
     tertiary: accentScheme.primary,
     onTertiary: accentScheme.onPrimary,
@@ -359,3 +364,4 @@ ThemeData buildNeoTheme(Brightness brightness, NeoPalette palette) {
     visualDensity: VisualDensity.standard,
   );
 }
+

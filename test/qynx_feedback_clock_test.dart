@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
@@ -9,6 +11,8 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 class Api implements QynxApi {
+  @override DateTime? get accessExpiresAt=>null;
+
   String mode='exam';
   final clocks=<List<Object>>[];
   @override Future<Map<String,dynamic>> block(String id) async => {'id':id,'mode':mode,'size':20,'status':'active','elapsedSeconds':120,'currentPosition':2,'attempts':[]};
@@ -20,6 +24,27 @@ class Api implements QynxApi {
   @override Future<void> preloadImages(String id,int position) async {}
   @override Future<void> renewStudyLease() async {}
   @override dynamic noSuchMethod(Invocation i)=>super.noSuchMethod(i);
+}
+class MediaApi extends Api {
+  final reads=<String,int>{};
+  static const stem='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  static const choice='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  static const explanation='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  static const gallery='dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  @override Future<Map<String,dynamic>> question(String id,int position) async=>{
+    'position':position,'sourceId':13911,'stemHtml':'<p>Unlabelled clinical image</p><img src="qynx-media:$stem"><p>${List.filled(8,'Clinical information.').join(' ')}</p>',
+    'choices':[{'id':4,'html':'<p>Image choice</p><img src="qynx-media:$choice">'},{'id':8,'html':'<p>Another choice</p>'}],
+    'attachedMediaIds':[],'media':[for(final i in [stem,choice]) {'id':i,'mime':'image/png'}]};
+  @override Future<Map<String,dynamic>> answer(String id,int position,int selected) async=>{
+    'correctAnswerId':8,'explanationHtml':'<p>Clinical explanation</p><img src="qynx-media:$explanation"><p><b>Educational objective:</b> The key learning point.</p>',
+    'attachedMediaIds':[gallery],'media':[{'id':gallery,'mime':'image/png'}]};
+  @override Future<Uint8List> media(String id,int position,String mediaId,{int? start}) async {
+    reads.update(mediaId,(n)=>n+1,ifAbsent:()=>1);
+    return base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGNkyFvAgA0wYRUdtBIA1zwBHsCMcm4AAAAASUVORK5CYII=');
+  }
+}
+class ExpiredApi extends Api {
+  @override DateTime? get accessExpiresAt=>DateTime.now().subtract(const Duration(seconds:1));
 }
 class TestStopwatch implements Stopwatch {
   int ms=0;
@@ -69,4 +94,26 @@ void main(){
     expect(find.text('Educational objective'),findsOneWidget); expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink()); tester.view.resetPhysicalSize(); tester.view.resetDevicePixelRatio();
   });
+  testWidgets('only clinical and choice images load before answering; feedback media stays stable when scrolling',(tester) async {
+    final api=MediaApi()..mode='tutor';await open(tester,api);
+    await tester.scrollUntilVisible(find.text('A'),200,scrollable:find.byType(Scrollable).first);
+    expect(api.reads.containsKey(MediaApi.stem),true);expect(api.reads.containsKey(MediaApi.choice),true);
+    expect(api.reads.containsKey(MediaApi.explanation),false);expect(api.reads.containsKey(MediaApi.gallery),false);
+    await tester.tap(find.text('A'));await tester.pump();
+    await tester.tap(find.text('Submit answer'));await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Educational objective'),200,scrollable:find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    expect(api.reads.containsKey(MediaApi.explanation),true);expect(api.reads.containsKey(MediaApi.gallery),true);
+    await tester.scrollUntilVisible(find.text('Unlabelled clinical image'),-250,scrollable:find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    expect(api.reads[MediaApi.stem],1);expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());tester.view.resetPhysicalSize();tester.view.resetDevicePixelRatio();
+  });
+  testWidgets('an open cached question is hidden at the access deadline',(tester) async {
+    await open(tester,ExpiredApi());await tester.pump(const Duration(seconds:1));await tester.pump();
+    expect(find.textContaining('Your study access has expired.'),findsOneWidget);
+    expect(find.textContaining('A clinical stem'),findsNothing);expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());tester.view.resetPhysicalSize();tester.view.resetDevicePixelRatio();
+  });
+
 }

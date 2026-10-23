@@ -44,6 +44,24 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
   String? _error;
   String? _cursorWarning;
   String? _solutionError;
+  String? _explanationSource;
+  ExplanationParts? _explanationParts;
+  final _imageLoads=<String,Future<Uint8List>>{};
+  int _displayImageBytes=0;
+  void _clearDisplayMedia() { _imageLoads.clear(); _displayImageBytes=0; }
+  Future<Uint8List> _displayImage(String id) {
+    final epoch=_epoch;
+    return _imageLoads.putIfAbsent(id,()=>_api.media(widget.blockId,_position,id).then((bytes) {
+      if(epoch==_epoch) {
+        _displayImageBytes+=bytes.length;
+        if(_displayImageBytes>30000000) _clearDisplayMedia();
+      }
+      return bytes;
+    },onError:(Object error,StackTrace stack) {
+      if(epoch==_epoch) _imageLoads.remove(id);
+      Error.throwWithStackTrace(error,stack);
+    }));
+  }
   Future<void> _cursorQueue = Future<void>.value();
   Timer? _ticker;
   int _elapsedSeconds = 0;
@@ -94,7 +112,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     _leaseBusy=true;
     try { await _api.renewStudyLease(); }
     catch (_) {
-      _api.clearStudyMemory(); _prefetched=false;
+      _clearDisplayMedia(); _api.clearStudyMemory(); _prefetched=false;
       if(mounted) { setState(() { _paused=true; _question=null; _feedback=null;
         _error='Access could not be verified. Reconnect and retry to continue.'; }); }
       _updateClock();
@@ -113,7 +131,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
   Future<void> _leave() async {
     if(_canLeave) return;
     await _pauseAndSave();
-    _api.clearStudyMemory();
+    _clearDisplayMedia(); _api.clearStudyMemory();
     if(!mounted) { return; }
     setState(()=>_canLeave=true);
     WidgetsBinding.instance.addPostFrameCallback((_) { if(mounted) Navigator.of(context).pop(); });
@@ -140,6 +158,12 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
         unawaited(_persistClock());
         _cursorQueue=_cursorQueue.then((_)=>_saveCursor(_position,_epoch));
       }
+      final expiry=_api.accessExpiresAt;
+      if(_foreground && _question!=null && expiry!=null && !DateTime.now().isBefore(expiry)) {
+        _clearDisplayMedia(); _api.clearStudyMemory(); _prefetched=false;
+        setState(() { _paused=true; _question=null; _feedback=null; _error='Your study access has expired. Contact the owner to continue.'; });
+        _updateClock();
+      }
       if(_foreground && _block!=null && ++_ticks%45==0) unawaited(_renewLease());
       if(_exam && _budget>0 && _elapsedSeconds>=_budget && !_timeExpired && _block?['status']=='active') {
         setState(() { _timeExpired=true; _paused=true; }); _updateClock();
@@ -156,7 +180,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
         state == AppLifecycleState.hidden) {
       _foreground = false;
       unawaited(_pauseAndSave());
-      _api.clearStudyMemory(); _prefetched=false;
+      _clearDisplayMedia(); _api.clearStudyMemory(); _prefetched=false;
       _epoch++;
       if (mounted) {
         setState(() { _question = null; _feedback = null; });
@@ -179,7 +203,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _ticker?.cancel();
     _activeWatch.stop();
-    _api.clearStudyMemory();
+    _clearDisplayMedia(); _api.clearStudyMemory();
     if(widget.api==null) _api.close();
     _clock.dispose();
     _scroll.dispose();
@@ -230,6 +254,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
   }
 
   Future<void> _loadQuestion(int position) async {
+    _clearDisplayMedia();
     if (_scroll.hasClients) _scroll.jumpTo(0);
     if (_busy && _block == null) return;
     unawaited(_persistClock());
@@ -238,6 +263,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
       _error = null;
       _question = null;
       _feedback = null;
+     
       _solutionError = null;
       _cursorWarning = null;
       _selected = _attempts[position];
@@ -287,7 +313,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     try {
       await _persistClock();
       await _api.saveClock(widget.blockId,position,_elapsedSeconds,_paused || !_foreground);
-      if (mounted && epoch == _epoch && _position == position) {
+      if (mounted && epoch == _epoch && _position == position && _cursorWarning != null) {
         setState(() => _cursorWarning = null);
       }
     } catch (_) {
@@ -347,7 +373,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
       await _cursorQueue;
       await _api.saveClock(widget.blockId,_position,_elapsedSeconds,true);
       await _api.finish(widget.blockId);
-      _api.clearStudyMemory();
+      _clearDisplayMedia(); _api.clearStudyMemory();
       await _progressStore.remove(_clockKey);
       if (mounted) {
         setState(() => _block = { ...?_block, 'status': 'finished' });
@@ -421,13 +447,12 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     extensions: [
       TagExtension(tagsToExtend: {'img'}, builder: (context) {
         final src = context.attributes['src'] ?? '';
-        if (!src.startsWith('qynx-media:')) {
-          return const SizedBox.shrink();
-        }
+        if (!src.startsWith('qynx-media:')) return const SizedBox.shrink();
         return _QuestionMedia(
           key: ValueKey('${widget.blockId}-$_position-$src'),
           api: _api, blockId: widget.blockId, position: _position,
           mediaId: src.substring('qynx-media:'.length),
+          load:()=>_displayImage(src.substring('qynx-media:'.length)),
         );
       }),
     ],
@@ -480,7 +505,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
   Widget _attachments(Map<String, dynamic> question) {
     final ids = (question['attachedMediaIds'] as List?) ?? const [];
     final entries = (question['media'] as List?) ?? const [];
-    final inline = '${question['stemHtml'] ?? ''} '
+    final inline = '${question['explanationHtml'] ?? ''} ${question['stemHtml'] ?? ''} '
         '${(question['choices'] as List? ?? const []).map((choice) =>
           choice is Map ? choice['html'] ?? '' : '').join(' ')}';
     final visible = entries.where((entry) => entry is Map &&
@@ -498,6 +523,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
             )
           else if (!inline.contains('qynx-media:${entry['id']}'))
             _QuestionMedia(
+              load:()=>_displayImage(entry['id'] as String),
               key: ValueKey('${widget.blockId}-$_position-${entry['id']}'),
               api: _api, blockId: widget.blockId, position: _position,
               mediaId: entry['id'] as String,
@@ -533,7 +559,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     final locked = _attempts.containsKey(_position) || finished || _paused || _timeExpired;
     final letter = String.fromCharCode(65 + index);
     final html = '${choice['html'] ?? ''}';
-    return Padding(padding: const EdgeInsets.only(bottom: 9),
+    return Padding(key:ValueKey('option-$_position-$answerId'),padding: const EdgeInsets.only(bottom: 9),
       child: Material(color: color,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12),
           side: BorderSide(color: border, width: selected || correct || wrong ? 1.5 : 1)),
@@ -588,7 +614,9 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     final correct = _feedback != null && _selected == _feedback!['correctAnswerId'];
     final primaryLabel = canSubmit ? 'Submit answer'
       : last ? (finished ? 'Done' : 'Finish test') : 'Next';
-    final explanation=ExplanationParts.parse('${_feedback?['explanationHtml'] ?? ''}');
+    final source='${_feedback?['explanationHtml'] ?? ''}';
+    if(source!=_explanationSource) { _explanationSource=source; _explanationParts=ExplanationParts.parse(source); }
+    final explanation=_explanationParts!;
     return PopScope(canPop:_canLeave, onPopInvokedWithResult:(didPop,result) { if(!didPop) unawaited(_leave()); },child:Scaffold(
       backgroundColor: scheme.surfaceContainerLowest,
       appBar: AppBar(
@@ -713,7 +741,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
                       ? 'Exam mode' : 'Tutor mode',
                       style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
                   ])),
-                MediaQuery(data: MediaQuery.of(context).copyWith(
+                MediaQuery(key:ValueKey('stem-$_position'),data: MediaQuery.of(context).copyWith(
                   textScaler: TextScaler.linear(appearance.textScale)),
                   child: _html('${_question!['stemHtml'] ?? ''}')),
                 _attachments(_question!),
@@ -765,6 +793,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
                         MediaQuery(data: MediaQuery.of(context).copyWith(
                           textScaler: TextScaler.linear(appearance.textScale)),
                           child: _html(explanation.body)),
+                        _attachments(_feedback!),
                       ])),
                   if(explanation.objective!=null) Container(
                     margin:const EdgeInsets.only(top:16),padding:const EdgeInsets.all(18),
@@ -868,9 +897,10 @@ class _StreamMediaState extends State<_StreamMedia> {
 
 class _QuestionMedia extends StatefulWidget {
   const _QuestionMedia({
-    required this.api, required this.blockId,
+    this.load,required this.api, required this.blockId,
     required this.position, required this.mediaId, super.key,
   });
+  final Future<Uint8List> Function()? load;
   final QynxApi api;
   final String blockId;
   final int position;
@@ -880,22 +910,17 @@ class _QuestionMedia extends StatefulWidget {
   State<_QuestionMedia> createState() => _QuestionMediaState();
 }
 
-class _QuestionMediaState extends State<_QuestionMedia> {
+class _QuestionMediaState extends State<_QuestionMedia> with AutomaticKeepAliveClientMixin {
+  @override bool get wantKeepAlive=>true;
   late Future<Uint8List> _bytes = _load();
-  Uint8List? _held;
 
-  Future<Uint8List> _load() => widget.api.media(
+  Future<Uint8List> _load() => widget.load?.call() ?? widget.api.media(
     widget.blockId, widget.position, widget.mediaId);
 
   @override
-  void dispose() {
-    if (_held != null) MemoryImage(_held!).evict();
-    _held = null;
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<Uint8List>(
+  Widget build(BuildContext context) {
+    super.build(context);
+    return FutureBuilder<Uint8List>(
     future: _bytes,
     builder: (context, snapshot) {
       if (snapshot.hasError) {
@@ -909,12 +934,15 @@ class _QuestionMediaState extends State<_QuestionMedia> {
           padding: EdgeInsets.symmetric(vertical: 12),
           child: LinearProgressIndicator());
       }
-      _held = snapshot.data;
-      return Image.memory(snapshot.data!, fit: BoxFit.contain,
+      return RepaintBoundary(child: Image.memory(snapshot.data!, fit: BoxFit.contain,
+        cacheWidth: (MediaQuery.sizeOf(context).width*MediaQuery.devicePixelRatioOf(context)).round().clamp(320,1800),
+        gaplessPlayback:true,
         errorBuilder: (context, error, stack) =>
           const Text('Unsupported media.'),
-      );
+      ));
     },
   );
+  }
 }
+
 
