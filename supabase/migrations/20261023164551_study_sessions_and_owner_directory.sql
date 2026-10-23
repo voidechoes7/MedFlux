@@ -13,6 +13,9 @@ alter table public.qynx_blocks
  add column if not exists clock_updated_at timestamptz;
 drop index if exists public.qynx_one_trial_block_per_mode;
 alter table public.qynx_blocks drop constraint if exists qynx_trial_block_size;
+alter table public.qynx_trial_grants drop constraint if exists qynx_trial_exact_duration;
+alter table public.qynx_trial_grants add constraint qynx_trial_exact_duration
+ check(expires_at-starts_at in (interval '24 hours',interval '3 days'));
 
 create or replace function public.qynx_register_visit(p_user_id uuid,p_owner uuid,p_ip text,p_country text)
 returns void language plpgsql security invoker set search_path='' as $$

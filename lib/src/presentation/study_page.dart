@@ -94,8 +94,8 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     try { await _api.renewStudyLease(); }
     catch (_) {
       _api.clearStudyMemory(); _prefetched=false;
-      if(mounted) setState(() { _paused=true; _question=null; _feedback=null;
-        _error='Access could not be verified. Reconnect and retry to continue.'; });
+      if(mounted) { setState(() { _paused=true; _question=null; _feedback=null;
+        _error='Access could not be verified. Reconnect and retry to continue.'; }); }
       _updateClock();
     } finally { _leaseBusy=false; }
   }
