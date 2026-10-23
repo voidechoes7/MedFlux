@@ -6,15 +6,16 @@ import 'package:flutter_html/flutter_html.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
 import 'package:qynx_qbank/src/presentation/qynx_appearance.dart';
 import 'package:qynx_qbank/src/presentation/qynx_design.dart';
+import 'package:qynx_qbank/src/presentation/study_tools.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
 
 /// Displays only the current server-authorized question. No persistent
 /// question cache, local SQLite import, or R2 object URL is used.
 class StudyPage extends StatefulWidget {
-  const StudyPage({required this.blockId, this.initialPosition = 0, super.key});
+  const StudyPage({required this.blockId, this.initialPosition, super.key});
   final String blockId;
-  final int initialPosition;
+  final int? initialPosition;
 
   @override
   State<StudyPage> createState() => _StudyPageState();
@@ -28,6 +29,8 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
   final _attempts = <int, int>{};
   int _position = 0;
   int? _selected;
+  final Set<int> _struck = {};
+  bool _strikeMode = false;
   bool _bookmarked = false;
   String _note = '';
   bool _busy = false;
@@ -36,6 +39,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
   String? _error;
   Timer? _ticker;
   int _elapsedSeconds = 0;
+  final ValueNotifier<int> _clock = ValueNotifier(0);
 
   @override
   void initState() {
@@ -43,7 +47,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted && _foreground && _block != null) {
-        setState(() => _elapsedSeconds++);
+        _clock.value = ++_elapsedSeconds;
       }
     });
     _loadBlock();
@@ -74,6 +78,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _ticker?.cancel();
+    _clock.dispose();
     PaintingBinding.instance.imageCache.clear();
     PaintingBinding.instance.imageCache.clearLiveImages();
     super.dispose();
@@ -96,10 +101,11 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
       final started = DateTime.tryParse('${block['createdAt'] ?? ''}');
       setState(() {
         _block = block;
-        _position = widget.initialPosition.clamp(
+        _position = (widget.initialPosition ?? block['currentPosition'] as int? ?? 0).clamp(
           0, ((block['size'] as int? ?? 1) - 1).clamp(0, 39)).toInt();
         _elapsedSeconds = started == null ? 0 :
           DateTime.now().difference(started).inSeconds.clamp(0, 864000).toInt();
+        _clock.value = _elapsedSeconds;
       });
       await _loadQuestion(_position);
     } on QynxApiException catch (error) {
@@ -127,11 +133,16 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
       _selected = _attempts[position];
       _bookmarked = false;
       _note = '';
+      _struck.clear();
       _position = position;
     });
     final requestEpoch = _epoch;
     try {
       final question = await _api.question(widget.blockId, position);
+      if (!mounted || requestEpoch != _epoch || !_foreground) return;
+      if (_block?['status'] != 'finished') {
+        await _api.savePosition(widget.blockId, position);
+      }
       if (!mounted || requestEpoch != _epoch || !_foreground) return;
       setState(() {
         _question = question;
@@ -232,22 +243,22 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
 
   Future<void> _editNote() async {
     if (_question == null || _busy) return;
-    final controller = TextEditingController(text: _note);
+    var draft = _note;
     final note = await showDialog<String>(context: context,
       builder: (dialog) => AlertDialog(
         title: const Text('Question note'),
-        content: TextField(controller: controller, autofocus: true,
+        content: TextFormField(initialValue: _note, autofocus: true,
           minLines: 4, maxLines: 8, maxLength: 4000,
+          onChanged: (value) => draft = value,
           decoration: const InputDecoration(
             hintText: 'Write a private note for this question.')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialog),
             child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dialog, controller.text),
+          FilledButton(onPressed: () => Navigator.pop(dialog, draft),
             child: const Text('Save')),
         ],
       ));
-    controller.dispose();
     if (note == null || !mounted) return;
     setState(() { _busy = true; _error = null; });
     try {
@@ -279,9 +290,9 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     ],
   );
 
-  String get _clockText {
-    final minutes = _elapsedSeconds ~/ 60;
-    final seconds = _elapsedSeconds % 60;
+  String _clockText(int secondsTotal) {
+    final minutes = secondsTotal ~/ 60;
+    final seconds = secondsTotal % 60;
     return '${minutes.toString().padLeft(2, '0')}:'
         '${seconds.toString().padLeft(2, '0')}';
   }
@@ -364,9 +375,24 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
       appBar: AppBar(
         title: Text('Q ${_position + 1}/$size'),
         actions: [
-          Padding(padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Chip(label: Text(_clockText),
-              avatar: const Icon(Icons.timer_outlined, size: 18))),
+          ValueListenableBuilder<int>(valueListenable: _clock,
+            builder: (_, seconds, _) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Chip(label: Text(_clockText(seconds)),
+                avatar: const Icon(Icons.timer_outlined, size: 18)))),
+          IconButton(tooltip: 'Study tools',
+            onPressed: () => showStudyTools(context),
+            icon: const Icon(Icons.calculate_outlined)),
+          IconButton(tooltip: _strikeMode ? 'Disable strikeout' : 'Strikeout choices',
+            onPressed: () => setState(() => _strikeMode = !_strikeMode),
+            icon: Icon(Icons.format_strikethrough_rounded,
+              color: _strikeMode ? scheme.primary : null)),
+          IconButton(tooltip: 'Day or night',
+            onPressed: () => appearance.setMode(
+              Theme.of(context).brightness == Brightness.dark
+                ? ThemeMode.light : ThemeMode.dark),
+            icon: Icon(Theme.of(context).brightness == Brightness.dark
+              ? Icons.light_mode_outlined : Icons.dark_mode_outlined)),
           IconButton(tooltip: 'Question navigator',
             onPressed: size > 0 && !_busy ? () => _showNavigator(size) : null,
             icon: const Icon(Icons.grid_view_rounded)),
@@ -421,8 +447,10 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
                   : 'ID ${id.length >= 8
                     ? id.substring(0, 8).toUpperCase() : id}')),
                 Chip(label: Text(_block?['mode'] == 'exam' ? 'Exam' : 'Tutor')),
-                Chip(avatar: const Icon(Icons.timer_outlined, size: 18),
-                  label: Text(_clockText)),
+                ValueListenableBuilder<int>(valueListenable: _clock,
+                  builder: (_, seconds, _) => Chip(
+                    avatar: const Icon(Icons.timer_outlined, size: 18),
+                    label: Text(_clockText(seconds)))),
               ])),
             const SizedBox(height: 14),
             QynxPanel(child: Column(
@@ -440,23 +468,59 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
               for (var index = 0; index < choices.length; index++)
                 if (choices[index] is Map && choices[index]['id'] is int)
                   Card(
-                    color: _selected == choices[index]['id']
-                      ? scheme.primaryContainer : scheme.surface,
+                    color: _feedback != null &&
+                        choices[index]['id'] == _feedback!['correctAnswerId']
+                      ? (Theme.of(context).brightness == Brightness.dark
+                          ? const Color(0xFF194B39) : const Color(0xFFD9F4E7))
+                      : _feedback != null &&
+                          _selected == choices[index]['id']
+                        ? (Theme.of(context).brightness == Brightness.dark
+                            ? const Color(0xFF613337) : const Color(0xFFFFE1E1))
+                        : _selected == choices[index]['id']
+                          ? scheme.primaryContainer : scheme.surface,
                     child: ListTile(
                       leading: CircleAvatar(
                         backgroundColor: scheme.primaryContainer,
                         child: Text(String.fromCharCode(65 + index),
                           style: TextStyle(color: scheme.onPrimaryContainer,
                             fontWeight: FontWeight.w700))),
-                      trailing: Icon(_selected == choices[index]['id']
-                          ? Icons.radio_button_checked
-                          : Icons.radio_button_unchecked),
+                      trailing: IconButton(
+                        tooltip: 'Strike out option ${String.fromCharCode(65 + index)}',
+                        icon: Icon(_struck.contains(choices[index]['id'])
+                          ? Icons.format_strikethrough_rounded
+                          : Icons.horizontal_rule_rounded),
+                        onPressed: () => setState(() {
+                          final answerId = choices[index]['id'] as int;
+                          _struck.contains(answerId) ? _struck.remove(answerId)
+                            : _struck.add(answerId);
+                          if (_struck.contains(answerId) && _selected == answerId &&
+                              !_attempts.containsKey(_position)) _selected = null;
+                        })),
                       onTap: _attempts.containsKey(_position) || finished
-                          ? null : () => setState(
-                              () => _selected = choices[index]['id'] as int),
-                      title: MediaQuery(data: MediaQuery.of(context).copyWith(
-                        textScaler: TextScaler.linear(appearance.textScale)),
-                        child: _html('${choices[index]['html'] ?? ''}')),
+                          ? null : () => setState(() {
+                            final answerId = choices[index]['id'] as int;
+                            if (_strikeMode) {
+                              _struck.contains(answerId) ? _struck.remove(answerId)
+                                : _struck.add(answerId);
+                            } else {
+                              _struck.remove(answerId);
+                              _selected = answerId;
+                            }
+                          }),
+                      title: Opacity(opacity: _struck.contains(choices[index]['id'])
+                        ? .55 : 1, child: MediaQuery(
+                          data: MediaQuery.of(context).copyWith(
+                            textScaler: TextScaler.linear(appearance.textScale)),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if ('${choices[index]['html'] ?? ''}'.trim().isEmpty)
+                                const Text('Image or text unavailable'),
+                              if (RegExp(r'<img\b', caseSensitive: false)
+                                  .hasMatch('${choices[index]['html'] ?? ''}'))
+                                Text('Image answer', style: TextStyle(
+                                  color: scheme.onSurfaceVariant, fontSize: 12)),
+                              _html('${choices[index]['html'] ?? ''}'),
+                            ]))),
                     ),
                   ),
             ])),
@@ -597,9 +661,11 @@ class _QuestionMedia extends StatefulWidget {
 }
 
 class _QuestionMediaState extends State<_QuestionMedia> {
-  late final Future<Uint8List> _bytes = widget.api.media(
-    widget.blockId, widget.position, widget.mediaId);
+  late Future<Uint8List> _bytes = _load();
   Uint8List? _held;
+
+  Future<Uint8List> _load() => widget.api.media(
+    widget.blockId, widget.position, widget.mediaId);
 
   @override
   void dispose() {
@@ -612,8 +678,13 @@ class _QuestionMediaState extends State<_QuestionMedia> {
   Widget build(BuildContext context) => FutureBuilder<Uint8List>(
     future: _bytes,
     builder: (context, snapshot) {
-      if (snapshot.hasError) return const Text('Media unavailable.');
-      if (!snapshot.hasData) return const LinearProgressIndicator();
+      if (snapshot.hasError) return TextButton.icon(
+        onPressed: () => setState(() => _bytes = _load()),
+        icon: const Icon(Icons.refresh_rounded),
+        label: const Text('Image unavailable · Retry'));
+      if (!snapshot.hasData) return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 12),
+        child: LinearProgressIndicator());
       _held = snapshot.data;
       return Image.memory(snapshot.data!, fit: BoxFit.contain,
         errorBuilder: (context, error, stack) =>
