@@ -44,7 +44,6 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
   String? _error;
   String? _cursorWarning;
   String? _solutionError;
-  final _htmlCache=<String,Widget>{};
   String? _explanationSource;
   ExplanationParts? _explanationParts;
   Future<void> _cursorQueue = Future<void>.value();
@@ -97,7 +96,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     _leaseBusy=true;
     try { await _api.renewStudyLease(); }
     catch (_) {
-      _api.clearStudyMemory(); _htmlCache.clear(); _prefetched=false;
+      _api.clearStudyMemory(); _prefetched=false;
       if(mounted) { setState(() { _paused=true; _question=null; _feedback=null;
         _error='Access could not be verified. Reconnect and retry to continue.'; }); }
       _updateClock();
@@ -145,7 +144,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
       }
       final expiry=_api.accessExpiresAt;
       if(_foreground && _question!=null && expiry!=null && !DateTime.now().isBefore(expiry)) {
-        _api.clearStudyMemory(); _htmlCache.clear(); _prefetched=false;
+        _api.clearStudyMemory(); _prefetched=false;
         setState(() { _paused=true; _question=null; _feedback=null; _error='Your study access has expired. Contact the owner to continue.'; });
         _updateClock();
       }
@@ -165,7 +164,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
         state == AppLifecycleState.hidden) {
       _foreground = false;
       unawaited(_pauseAndSave());
-      _api.clearStudyMemory(); _htmlCache.clear(); _prefetched=false;
+      _api.clearStudyMemory(); _prefetched=false;
       _epoch++;
       if (mounted) {
         setState(() { _question = null; _feedback = null; });
@@ -247,7 +246,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
       _error = null;
       _question = null;
       _feedback = null;
-      _htmlCache.clear();
+     
       _solutionError = null;
       _cursorWarning = null;
       _selected = _attempts[position];
@@ -426,16 +425,12 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     }
   }
 
-  Widget _html(String value) {
-    final key='$_position:${Theme.of(context).brightness}:${QynxAppearanceScope.of(context).textScale}:$value';
-    return _htmlCache.putIfAbsent(key, () => RepaintBoundary(child: Html(
+  Widget _html(String value) => Html(
     data: value,
     extensions: [
       TagExtension(tagsToExtend: {'img'}, builder: (context) {
         final src = context.attributes['src'] ?? '';
-        if (!src.startsWith('qynx-media:')) {
-          return const SizedBox.shrink();
-        }
+        if (!src.startsWith('qynx-media:')) return const SizedBox.shrink();
         return _QuestionMedia(
           key: ValueKey('${widget.blockId}-$_position-$src'),
           api: _api, blockId: widget.blockId, position: _position,
@@ -443,8 +438,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
         );
       }),
     ],
-  )));
-  }
+  );
 
   String _clockText(int secondsTotal) {
     final minutes = secondsTotal ~/ 60;
