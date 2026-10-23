@@ -147,16 +147,10 @@ class _LoginPageState extends State<_LoginPage> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 18),
-              Center(child: Container(
-                width: 120, height: 120, padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(color: Colors.white,
-                  borderRadius: BorderRadius.circular(30),
-                  boxShadow: const [BoxShadow(color: Color(0x2791AFDC),
-                    blurRadius: 30, offset: Offset(0, 12))]),
-                child: ClipRRect(borderRadius: BorderRadius.circular(22),
-                  child: Image.asset('assets/branding/qynx_logo.jpg',
-                    fit: BoxFit.cover)),
-              )),
+              Center(child: ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: Image.asset('assets/branding/qynx_logo.jpg',
+                  width: 230, height: 213, fit: BoxFit.cover))),
               const SizedBox(height: 22),
               Text('QYNX QBank', textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.headlineLarge?.copyWith(

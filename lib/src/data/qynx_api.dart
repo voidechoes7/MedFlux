@@ -47,6 +47,9 @@ class QynxApi {
   Future<Map<String, dynamic>> blocks() => _get('/v1/blocks');
   Future<Map<String, dynamic>> block(String blockId) =>
       _get('/v1/blocks/$blockId');
+  Future<Map<String, dynamic>> savePosition(String blockId, int position) =>
+      _request('POST', '/v1/blocks/$blockId/position',
+        {'position': position});
   Future<Map<String, dynamic>> solution(String blockId, int position) =>
       _get('/v1/blocks/$blockId/items/$position/solution');
   Future<Map<String, dynamic>> finish(String blockId) =>

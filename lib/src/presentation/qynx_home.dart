@@ -39,12 +39,47 @@ class _QynxHomeState extends State<QynxHome> {
     (_catalog?['subjects'] as List?) ?? const [];
   List<dynamic> get _systemRows =>
     (_catalog?['systems'] as List?) ?? const [];
+  Map<int, int> get _subjectSystemCounts {
+    final counts = <int, int>{};
+    if (_subjects.isEmpty) {
+      for (final row in _systemRows) {
+        if (row is Map && row['id'] is int) {
+          counts[row['id'] as int] = row['questionCount'] as int? ?? 0;
+        }
+      }
+      return counts;
+    }
+    for (final row in _catalog?['subjectSystemCounts'] as List? ?? const []) {
+      if (row is Map && row['subjectId'] is int &&
+          row['systemId'] is int && _subjects.contains(row['subjectId'])) {
+        final id = row['systemId'] as int;
+        counts[id] = (counts[id] ?? 0) +
+            (row['questionCount'] as int? ?? 0);
+      }
+    }
+    return counts;
+  }
+
+  int get _availableQuestions {
+    final counts = _subjectSystemCounts;
+    return counts.entries.where((entry) => _systems.isEmpty ||
+      _systems.contains(entry.key)).fold<int>(0, (sum, entry) =>
+        sum + entry.value);
+  }
+
   Map<String, List<Map>> get _systemGroups {
     final groups = <String, List<Map>>{};
+    final counts = _subjectSystemCounts;
     for (final item in _systemRows) {
       if (item is! Map || item['id'] is! int) continue;
+      final count = counts[item['id'] as int] ?? 0;
+      if (count <= 0) continue;
       final major = '${item['name'] ?? ''}'.split(' (').first.trim();
-      if (major.isNotEmpty) groups.putIfAbsent(major, () => []).add(item);
+      if (major.isNotEmpty) {
+        groups.putIfAbsent(major, () => []).add({
+          ...item, 'questionCount': count,
+        });
+      }
     }
     return groups;
   }
@@ -100,7 +135,7 @@ class _QynxHomeState extends State<QynxHome> {
     }
   }
 
-  Future<void> _openBlock(String id, {int position = 0}) async {
+  Future<void> _openBlock(String id, {int? position}) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => StudyPage(blockId: id, initialPosition: position)));
     if (mounted) {
@@ -210,20 +245,28 @@ class _QynxHomeState extends State<QynxHome> {
           )),
         )),
     );
-    if (selected != null && mounted) setState(() => _subjects = selected);
+    if (selected != null && mounted) {
+      setState(() {
+        _subjects = selected;
+        final relevant = _subjectSystemCounts.keys.toSet();
+        _systems.removeWhere((id) => !relevant.contains(id));
+      });
+    }
   }
 
   Future<void> _chooseSystems() async {
     final choice = Set<int>.of(_systems);
-    final search = TextEditingController();
+    var search = '';
     final groups = _systemGroups;
     final selected = await showModalBottomSheet<Set<int>>(
       context: context, isScrollControlled: true,
       builder: (context) => FractionallySizedBox(heightFactor: .86,
         child: StatefulBuilder(builder: (context, update) {
-          final needle = search.text.trim().toLowerCase();
+          final needle = search.trim().toLowerCase();
           final visible = groups.entries.where((entry) =>
-            entry.key.toLowerCase().contains(needle));
+            entry.key.toLowerCase().contains(needle) ||
+            entry.value.any((row) => '${row['name']}'.toLowerCase()
+              .contains(needle)));
           return SafeArea(child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start,
@@ -233,8 +276,7 @@ class _QynxHomeState extends State<QynxHome> {
                 const SizedBox(height: 8),
                 const Text('Select none to include every system.'),
                 const SizedBox(height: 15),
-                TextField(controller: search,
-                  onChanged: (_) => update(() {}),
+                TextField(onChanged: (value) => update(() => search = value),
                   decoration: const InputDecoration(
                     hintText: 'Search systems',
                     prefixIcon: Icon(Icons.search_rounded))),
@@ -267,7 +309,6 @@ class _QynxHomeState extends State<QynxHome> {
           ));
         })),
     );
-    search.dispose();
     if (selected != null && mounted) setState(() => _systems = selected);
   }
 
@@ -281,7 +322,7 @@ class _QynxHomeState extends State<QynxHome> {
   }
 
   Future<void> _findQuestion() async {
-    final field = TextEditingController();
+    var field = '';
     final raw = await showDialog<String>(context: context,
       builder: (dialog) => AlertDialog(
         title: const Text('Find question'),
@@ -290,19 +331,19 @@ class _QynxHomeState extends State<QynxHome> {
             const Text('Enter the numeric ID shown in a question. '
               'Lookup is limited to your existing blocks.'),
             const SizedBox(height: 16),
-            TextField(controller: field, autofocus: true,
+            TextField(autofocus: true,
               keyboardType: TextInputType.number,
+              onChanged: (value) => field = value,
               decoration: const InputDecoration(labelText: 'Question ID'),
               onSubmitted: (value) => Navigator.pop(dialog, value)),
           ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialog),
             child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dialog, field.text),
+          FilledButton(onPressed: () => Navigator.pop(dialog, field),
             child: const Text('Find')),
         ],
       ));
-    field.dispose();
     if (raw == null || !mounted) return;
     final sourceId = int.tryParse(raw.trim());
     if (sourceId == null || sourceId < 1 || sourceId > 999999) {
@@ -524,6 +565,8 @@ class _QynxHomeState extends State<QynxHome> {
             trailing: const Icon(Icons.chevron_right),
             onTap: _chooseSystems,
           ),
+          Text('$_availableQuestions available questions for these filters',
+            style: TextStyle(color: Theme.of(context).colorScheme.primary)),
           const Divider(height: 23),
           Text('Questions in this test',
             style: Theme.of(context).textTheme.titleMedium),
@@ -538,7 +581,9 @@ class _QynxHomeState extends State<QynxHome> {
             ]),
           const SizedBox(height: 14),
           FilledButton.icon(
-            onPressed: _canStudy && !_busy ? _createBlock : null,
+            onPressed: _canStudy && !_busy &&
+              _availableQuestions >= (_access == 'trial' ? 40 : _size)
+                ? _createBlock : null,
             icon: const Icon(Icons.play_arrow_rounded),
             label: Text(_busy ? 'Please wait…' : 'Start ${_mode == 'exam'
               ? 'exam' : 'tutor'} block'),
@@ -653,7 +698,8 @@ class _QynxHomeState extends State<QynxHome> {
           title: Text('${entry['mode'] == 'exam' ? 'Exam' : 'Tutor'} · '
             '${entry['size'] ?? 0} questions'),
           subtitle: Text(entry['status'] == 'finished'
-            ? 'Finished · review available' : 'In progress'),
+            ? 'Finished · review available'
+            : 'In progress · question ${(entry['currentPosition'] as int? ?? 0) + 1}'),
           trailing: const Icon(Icons.chevron_right),
           onTap: entry['id'] is String
             ? () => _openBlock(entry['id'] as String) : null,
