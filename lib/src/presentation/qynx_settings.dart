@@ -158,11 +158,13 @@ class _ResetProgressDialogState extends State<_ResetProgressDialog> {
       messenger.showSnackBar(const SnackBar(
         content: Text('Progress reset. Your QBank is ready for a fresh start.')));
     } catch (error) {
-      if (mounted) setState(() {
+      if (mounted) {
+        setState(() {
         _busy = false;
         _error = error is QynxApiException ? error.message
           : 'Could not reset progress. Nothing was confirmed. Retry.';
-      });
+        });
+      }
     }
   }
   @override

@@ -400,7 +400,9 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     setState(() {
       _struck.contains(answerId) ? _struck.remove(answerId) : _struck.add(answerId);
       if (_struck.contains(answerId) && _selected == answerId &&
-          !_attempts.containsKey(_position)) _selected = null;
+          !_attempts.containsKey(_position)) {
+        _selected = null;
+      }
     });
   }
 
@@ -648,7 +650,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
                       ])),
                 ],
               ],
-            ])))),
+            ]))),
     );
   }
 }

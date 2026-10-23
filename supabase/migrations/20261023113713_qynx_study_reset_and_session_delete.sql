@@ -15,6 +15,8 @@ begin
      (p_action='reset' and p_block_id is not null) then
     return jsonb_build_object('error','INVALID_REQUEST');
   end if;
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(p_user_id::text, 818347));
   perform 1 from public.qynx_accounts where user_id=p_user_id for update;
   if not found then return jsonb_build_object('error','NOT_FOUND'); end if;
   perform 1 from public.qynx_blocks
