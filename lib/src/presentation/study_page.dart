@@ -897,7 +897,7 @@ class _StreamMediaState extends State<_StreamMedia> {
 
 class _QuestionMedia extends StatefulWidget {
   const _QuestionMedia({
-    required this.api, required this.blockId,
+    this.load,required this.api, required this.blockId,
     required this.position, required this.mediaId, super.key,
   });
   final Future<Uint8List> Function()? load;
@@ -916,11 +916,6 @@ class _QuestionMediaState extends State<_QuestionMedia> with AutomaticKeepAliveC
 
   Future<Uint8List> _load() => widget.load?.call() ?? widget.api.media(
     widget.blockId, widget.position, widget.mediaId);
-
-  @override
-  void dispose() {
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
