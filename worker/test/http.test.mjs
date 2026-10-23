@@ -45,18 +45,57 @@ test('catalog has aggregate fields only and is not cached', async () => {
     if (url.pathname.endsWith('qynx_catalog_subjects')) return Response.json([
       { id: 1, name: 'Cardiology', question_count: 9, r2_object_key: 'never-expose' },
     ]);
+    if (url.pathname.endsWith('qynx_catalog_subject_system_counts'))
+      return Response.json([{ subject_id: 1, system_id: 5,
+        question_count: 9 }]);
     return Response.json([{ id: 5, name: 'Heart', question_count: 9 }]);
   });
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {
     subjects: [{ id: 1, name: 'Cardiology', questionCount: 9 }],
     systems: [{ id: 5, name: 'Heart', questionCount: 9 }],
+    subjectSystemCounts: [{ subjectId: 1, systemId: 5,
+      questionCount: 9 }],
   });
   assert.equal(response.headers.get('Cache-Control'), 'no-store, max-age=0');
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 4);
   assert.equal(calls[1].options.headers.apikey, env.SUPABASE_SECRET_KEY);
   assert.equal(calls[1].options.headers.Authorization, undefined);
   assert.ok(calls.slice(1).every(({ url }) => !url.searchParams.get('select').includes('r2_object_key')));
+});
+
+test('resume position is persisted only for the authenticated owner of an active block', async () => {
+  const blockId = '22222222-2222-4222-8222-222222222222';
+  let saved;
+  const fetcher = async (input, options) => {
+    const url = new URL(input);
+    if (url.pathname === '/auth/v1/user') return Response.json({ id: userId });
+    if (url.pathname.endsWith('qynx_paid_access')) return Response.json([{
+      user_id: userId, starts_at: '2026-01-01T00:00:00Z',
+      expires_at: '2099-01-01T00:00:00Z', status: 'active',
+    }]);
+    if (url.pathname.endsWith('qynx_blocks')) {
+      if (options.method === 'PATCH') {
+        saved = { filters: url.searchParams, body: JSON.parse(options.body) };
+        return new Response(null, { status: 204 });
+      }
+      return Response.json([{ id: blockId, user_id: userId, mode: 'tutor',
+        access_source: 'paid', trial_grant_id: null,
+        question_count: 20, status: 'active', current_position: 0 }]);
+    }
+    return Response.json([]);
+  };
+  const make = (position) => new Request(
+    `https://api.example.test/v1/blocks/${blockId}/position`,
+    { method: 'POST', headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ position }) });
+  assert.equal((await handle(make(6), env, fetcher)).status, 200);
+  assert.deepEqual(saved.body, { current_position: 6 });
+  assert.equal(saved.filters.get('user_id'), `eq.${userId}`);
+  assert.equal(saved.filters.get('status'), 'eq.active');
+  saved = null;
+  assert.equal((await handle(make(30), env, fetcher)).status, 404);
+  assert.equal(saved, null);
 });
 
 test('me derives subscription from trusted user ID, never from request body', async () => {
