@@ -15,8 +15,9 @@ import 'package:video_player/video_player.dart';
 /// Displays only the current server-authorized question. No persistent
 /// question cache, local SQLite import, or R2 object URL is used.
 class StudyPage extends StatefulWidget {
-  const StudyPage({required this.blockId, this.initialPosition, this.api, super.key});
+  const StudyPage({required this.blockId, this.initialPosition, this.api, this.stopwatch, super.key});
   final QynxApi? api;
+  final Stopwatch? stopwatch;
   final String blockId;
   final int? initialPosition;
 
@@ -47,7 +48,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
   Timer? _ticker;
   int _elapsedSeconds = 0;
   int _accumulatedMilliseconds=0;
-  final Stopwatch _activeWatch=Stopwatch();
+  late final Stopwatch _activeWatch=widget.stopwatch ?? Stopwatch();
   final SharedPreferencesAsync _progressStore=SharedPreferencesAsync();
   bool _paused=false;
   bool _canLeave=false;

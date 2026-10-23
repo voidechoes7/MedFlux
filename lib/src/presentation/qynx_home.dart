@@ -613,7 +613,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
           ),
           if (!_canStudy) ...[
             const SizedBox(height: 12),
-            const Text('Your three-day trial has ended or access is inactive. Contact the owner for a plan.'),
+            Text(_account?['trialPolicyReady']==true?'Your three-day trial has ended or access is inactive. Contact the owner for a plan.':'Study access is inactive. Contact the owner; the new trial policy is awaiting activation.'),
           ],
         ])),
     ],

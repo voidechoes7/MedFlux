@@ -18,6 +18,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   String _filter='all';
   int _offset=0;
   int _total=0;
+  bool _trialReady=false;
   late final _api = QynxApi(Supabase.instance.client);
   bool _busy = false;
   String? _message;
@@ -150,7 +151,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     setState(() { _busy=true; _message=null; });
     try {
       final result=await _api.users(search:_search,offset:_offset);
-      if(mounted) setState(() { _users=result['users'] as List? ?? []; _total=result['total'] as int? ?? 0; });
+      if(mounted) setState(() { _users=result['users'] as List? ?? []; _total=result['total'] as int? ?? 0; _trialReady=result['trialPolicyReady']==true; });
     } on QynxApiException catch(e) { if(mounted) setState(()=>_message=e.message); }
     catch (_) { if(mounted) setState(()=>_message='Could not load users. Refresh to retry.'); }
     finally { if(mounted) setState(()=>_busy=false); }
@@ -237,7 +238,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
         ] else ...[
           Text('$_total registered users',style:Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height:8),
-          const Text('New accounts receive one three-day trial after their first confirmed sign-in. Paid access is authorized manually. Your owner account has full access.'),
+          Text(_trialReady?'New accounts receive one three-day trial after their first confirmed sign-in. Paid access is authorized manually. Your owner account has full access.':'Three-day automatic trials are prepared but await activation of the new trial policy. Manual paid plans and owner study access are available.'),
           const SizedBox(height:16),
           TextField(onChanged:(v)=>_search=v,onSubmitted:(_){_offset=0;_loadUsers();},
             decoration:InputDecoration(labelText:'Search by email',prefixIcon:const Icon(Icons.search),

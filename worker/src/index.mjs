@@ -1,5 +1,8 @@
 import { effectiveAccess, decideQuestionRead } from './access.mjs';
 
+// Enable only after the approved v2 trial migration is applied.
+const TRIAL_POLICY_READY = false;
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SAFE_HEADERS = {
   'Cache-Control': 'no-store, max-age=0',
@@ -206,7 +209,7 @@ async function me(userId, env, base, fetcher, request) {
       p_ip:request.headers.get('CF-Connecting-IP'),p_country:request.cf?.country ?? null}), cache:'no-store'});
   if (!visit.ok) throw new Error('Registration unavailable');
   const access = await accessFor(userId, env, base, fetcher);
-  return json({ userId, access: access.kind, expiresAt: access.expiresAt ?? null });
+  return json({ userId, access: access.kind, expiresAt: access.expiresAt ?? null, trialPolicyReady:TRIAL_POLICY_READY });
 }
 
 async function progress(userId, env, base, fetcher) {
@@ -771,7 +774,7 @@ async function ownerUsers(url,actor,env,base,fetcher) {
     method:'POST',headers:{apikey:env.SUPABASE_SECRET_KEY,'Content-Type':'application/json'},
     body:JSON.stringify({p_actor:actor,p_owner:env.OWNER_USER_ID,p_search:search,p_offset:offset}),cache:'no-store'});
   if(!response.ok) throw new Error('Directory unavailable');
-  return json(await response.json());
+  return json({...await response.json(),trialPolicyReady:TRIAL_POLICY_READY});
 }
 
 async function prefetchBlock(userId,env,base,fetcher,blockId) {

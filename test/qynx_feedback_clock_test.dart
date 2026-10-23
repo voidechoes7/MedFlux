@@ -21,11 +21,21 @@ class Api implements QynxApi {
   @override Future<void> renewStudyLease() async {}
   @override dynamic noSuchMethod(Invocation i)=>super.noSuchMethod(i);
 }
-Future<void> open(WidgetTester tester,Api api) async {
+class TestStopwatch implements Stopwatch {
+  int ms=0;
+  @override bool isRunning=false;
+  void advance(int value){if(isRunning) ms+=value;}
+  @override int get elapsedMilliseconds=>ms;
+  @override void start(){isRunning=true;}
+  @override void stop(){isRunning=false;}
+  @override void reset(){ms=0;}
+  @override dynamic noSuchMethod(Invocation i)=>super.noSuchMethod(i);
+}
+Future<void> open(WidgetTester tester,Api api,{Stopwatch? stopwatch}) async {
   tester.view.physicalSize=const Size(390,844); tester.view.devicePixelRatio=1;
   SharedPreferencesAsyncPlatform.instance=InMemorySharedPreferencesAsync.empty();
   final appearance=QynxAppearance(SharedPreferencesAsync());
-  await tester.pumpWidget(MaterialApp(builder:(c,child)=>QynxAppearanceScope(appearance:appearance,child:child!),home:StudyPage(blockId:'clock-test',api:api)));
+  await tester.pumpWidget(MaterialApp(builder:(c,child)=>QynxAppearanceScope(appearance:appearance,child:child!),home:StudyPage(blockId:'clock-test',api:api,stopwatch:stopwatch)));
   await tester.pumpAndSettle();
 }
 void main(){
@@ -35,13 +45,15 @@ void main(){
     expect(parts.objective,contains('Learn this'));
   });
   testWidgets('exam restores a 28 minute countdown and pauses without consuming time',(tester) async {
-    final api=Api(); await open(tester,api);
+    final api=Api(); final clock=TestStopwatch(); await open(tester,api,stopwatch:clock);
     expect(find.text('28:00'),findsOneWidget); expect(find.text('Question 3 / 20'),findsOneWidget);
     await tester.tap(find.byTooltip('Pause session')); await tester.pumpAndSettle();
+    clock.advance(12000);
     await tester.pump(const Duration(seconds:12));
     expect(find.text('28:00'),findsOneWidget); expect(find.text('Session paused'),findsOneWidget);
     expect(api.clocks.last[2],true);
     await tester.tap(find.text('Resume session')); await tester.pumpAndSettle();
+    clock.advance(3000);
     await tester.pump(const Duration(seconds:3)); await tester.pump();
     expect(find.text('27:57'),findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
