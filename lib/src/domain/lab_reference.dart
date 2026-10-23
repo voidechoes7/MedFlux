@@ -1,3 +1,5 @@
+// Reference intervals verified against NBME Laboratory Values on 2026-10-23.
+// https://www.nbme.org/laboratory-values/
 class LabReferenceValue {
   const LabReferenceValue({
     required this.category,
@@ -131,4 +133,8 @@ const labReferenceValues = <LabReferenceValue>[
   LabReferenceValue(category: 'Fluids & urine', section: 'Urine', test: 'Oxalate', conventional: '8–40 μg/mL', si: '90–445 μmol/L'),
   LabReferenceValue(category: 'Fluids & urine', section: 'Urine', test: 'Protein, total', conventional: '<150 mg/24 h', si: '<0.15 g/24 h'),
   LabReferenceValue(category: 'Fluids & urine', section: 'Body mass index', test: 'BMI, adult', conventional: '19–25 kg/m²', si: 'Same'),
+  LabReferenceValue(category: 'Endocrine', section: 'Urinary steroids', test: '17-Hydroxycorticosteroids', conventional: 'Male 3.0–10.0; Female 2.0–8.0 mg/24 h', si: 'Male 8.2–27.6; Female 5.5–22.0 μmol/24 h'),
+  LabReferenceValue(category: 'Endocrine', section: 'Urinary steroids', test: '17-Ketosteroids, total', conventional: 'Male 8–20; Female 6–15 mg/24 h', si: 'Male 28–70; Female 21–52 μmol/24 h'),
+  LabReferenceValue(category: 'Hematology', section: 'Blood volumes', test: 'Plasma volume', conventional: 'Male 25–43; Female 28–45 mL/kg', si: 'Male 0.025–0.043; Female 0.028–0.045 L/kg'),
+  LabReferenceValue(category: 'Hematology', section: 'Blood volumes', test: 'Red cell volume', conventional: 'Male 20–36; Female 19–31 mL/kg', si: 'Male 0.020–0.036; Female 0.019–0.031 L/kg'),
 ];

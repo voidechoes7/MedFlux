@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:qynx_qbank/src/domain/qynx_catalog.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
 import 'package:qynx_qbank/src/presentation/admin_page.dart';
 import 'package:qynx_qbank/src/presentation/qynx_design.dart';
@@ -37,52 +38,12 @@ class _QynxHomeState extends State<QynxHome> {
 
   List<dynamic> get _subjectRows =>
     (_catalog?['subjects'] as List?) ?? const [];
-  List<dynamic> get _systemRows =>
-    (_catalog?['systems'] as List?) ?? const [];
-  Map<int, int> get _subjectSystemCounts {
-    final counts = <int, int>{};
-    if (_subjects.isEmpty) {
-      for (final row in _systemRows) {
-        if (row is Map && row['id'] is int) {
-          counts[row['id'] as int] = row['questionCount'] as int? ?? 0;
-        }
-      }
-      return counts;
-    }
-    for (final row in _catalog?['subjectSystemCounts'] as List? ?? const []) {
-      if (row is Map && row['subjectId'] is int &&
-          row['systemId'] is int && _subjects.contains(row['subjectId'])) {
-        final id = row['systemId'] as int;
-        counts[id] = (counts[id] ?? 0) +
-            (row['questionCount'] as int? ?? 0);
-      }
-    }
-    return counts;
-  }
-
-  int get _availableQuestions {
-    final counts = _subjectSystemCounts;
-    return counts.entries.where((entry) => _systems.isEmpty ||
-      _systems.contains(entry.key)).fold<int>(0, (sum, entry) =>
-        sum + entry.value);
-  }
-
-  Map<String, List<Map>> get _systemGroups {
-    final groups = <String, List<Map>>{};
-    final counts = _subjectSystemCounts;
-    for (final item in _systemRows) {
-      if (item is! Map || item['id'] is! int) continue;
-      final count = counts[item['id'] as int] ?? 0;
-      if (count <= 0) continue;
-      final major = '${item['name'] ?? ''}'.split(' (').first.trim();
-      if (major.isNotEmpty) {
-        groups.putIfAbsent(major, () => []).add({
-          ...item, 'questionCount': count,
-        });
-      }
-    }
-    return groups;
-  }
+  QynxCatalog get _scopedCatalog => QynxCatalog(_catalog ?? {});
+  Map<int, int> get _subjectSystemCounts =>
+      _scopedCatalog.systemCounts(_subjects);
+  int get _availableQuestions => _scopedCatalog.available(_subjects, _systems);
+  Map<String, List<Map<String, dynamic>>> get _systemGroups =>
+      _scopedCatalog.groups(_subjects);
   String get _access => _account?['access'] as String? ?? 'unknown';
   bool get _canStudy => ['owner', 'paid', 'trial'].contains(_access);
 
@@ -207,6 +168,10 @@ class _QynxHomeState extends State<QynxHome> {
   }
 
   Future<void> _chooseSubjects() async {
+    if (!_scopedCatalog.hasSubjectMappings) {
+      setState(() => _error = 'The server catalog needs an update before subject filters can be used.');
+      return;
+    }
     final choice = Set<int>.of(_subjects);
     final selected = await showModalBottomSheet<Set<int>>(
       context: context, isScrollControlled: true,
@@ -316,9 +281,48 @@ class _QynxHomeState extends State<QynxHome> {
     setState(() { _tab = tab; _error = null; });
   }
 
-  void _openSettings() {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => const QynxSettings()));
+  Future<void> _openSettings() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => QynxSettings(onResetProgress: () async {
+        await _api.resetProgress();
+        if (!mounted) return;
+        setState(() {
+          _blocks = const [];
+          _reviewItems = const [];
+          _progress = null;
+          _pendingKey = null;
+          _pendingFingerprint = null;
+        });
+      })));
+    if (mounted) await _refresh();
+  }
+
+  Future<void> _deleteSession(Map entry) async {
+    if (_busy || entry['id'] is! String) return;
+    final confirmed = await showDialog<bool>(context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Delete this session?'),
+        content: const Text('This removes this session and its recorded answers '
+          'from your study history on all devices. Notes and markers are kept. '
+          'Your account access is unchanged.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Delete session')),
+        ]));
+    if (confirmed != true || !mounted) return;
+    setState(() { _busy = true; _error = null; });
+    try {
+      await _api.deleteBlock(entry['id'] as String);
+    } on QynxApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not delete this session. Retry.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (mounted && _error == null) await _refresh();
   }
 
   Future<void> _findQuestion() async {
@@ -700,7 +704,9 @@ class _QynxHomeState extends State<QynxHome> {
           subtitle: Text(entry['status'] == 'finished'
             ? 'Finished · review available'
             : 'In progress · question ${(entry['currentPosition'] as int? ?? 0) + 1}'),
-          trailing: const Icon(Icons.chevron_right),
+          trailing: IconButton(tooltip: 'Delete session',
+            onPressed: _busy ? null : () => _deleteSession(entry),
+            icon: const Icon(Icons.delete_outline_rounded)),
           onTap: entry['id'] is String
             ? () => _openBlock(entry['id'] as String) : null,
         ),
