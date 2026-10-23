@@ -1,0 +1,26 @@
+name: Repair private media role metadata
+on:
+  push:
+    branches: [main]
+    paths: ['tools/repair_media_roles.py', 'tools/media_roles.py', '.github/workflows/repair-media-roles.yml']
+permissions:
+  contents: read
+concurrency:
+  group: qynx-media-roles
+  cancel-in-progress: false
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'boto3>=1.35,<2'
+      - name: Back up and repair only private role metadata
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: python tools/repair_media_roles.py

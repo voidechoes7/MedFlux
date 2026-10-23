@@ -65,7 +65,7 @@ jobs:
           android = '{http://schemas.android.com/apk/res/android}'
           root.insert(0, ET.Element('uses-permission',
                                     {android + 'name': 'android.permission.INTERNET'}))
-          root.find('application').set(android + 'label', 'QYNX Review 0.5')
+          root.find('application').set(android + 'label', 'QYNX Review 0.6')
           root.find('application').set(android + 'icon', '@drawable/qynx_logo')
           ET.register_namespace('android', 'http://schemas.android.com/apk/res/android')
           ET.ElementTree(root).write(path, encoding='unicode', xml_declaration=True)
@@ -81,7 +81,7 @@ jobs:
           original = 'applicationId = "com.qynx.qynx_qbank"'
           assert source.count(original) == 1, 'Unexpected Flutter Android application ID'
           gradle.write_text(source.replace(
-              original, 'applicationId = "com.qynx.qynx_qbank.review050"'))
+              original, 'applicationId = "com.qynx.qynx_qbank.review060"'))
           PY
       - name: Resolve dependencies
         run: flutter pub get
@@ -104,12 +104,13 @@ jobs:
           fi
           aapt="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name aapt -type f | sort -V | tail -1)"
           test -x "$aapt"
-          "$aapt" dump badging "$apk" | grep -q "package: name='com.qynx.qynx_qbank.review050'"
+          "$aapt" dump badging "$apk" | grep -q "package: name='com.qynx.qynx_qbank.review060'"
           sha256sum "$apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: qynx-android-review-050
+          name: qynx-android-review-060
           path: build/app/outputs/flutter-apk/app-debug.apk
           retention-days: 3
           if-no-files-found: error
+
 

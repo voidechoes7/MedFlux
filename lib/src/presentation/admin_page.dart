@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:qynx_qbank/src/presentation/qynx_design.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -143,6 +145,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _api.close();
     _totp.dispose();
     super.dispose();
   }
@@ -182,6 +185,33 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     finally { if(mounted) setState(()=>_busy=false); }
   }
 
+  Future<void> _timedAccess(Map user) async {
+    var amount='5'; var unit=60;
+    final seconds=await showDialog<int>(context:context,builder:(dialog)=>StatefulBuilder(builder:(dialog,update)=>AlertDialog(
+      title:const Text('Set timed access'),content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+        const Text('Access starts now and expires automatically. This replaces the current trial or paid access for this user.'),
+        const SizedBox(height:16),Wrap(spacing:6,children:[
+          for(final preset in [(5,60,'5 min'),(1,3600,'1 hour'),(3,86400,'3 days')])
+            ActionChip(label:Text(preset.$3),onPressed:()=>Navigator.pop(dialog,preset.$1*preset.$2)),
+        ]),const SizedBox(height:12),
+        TextFormField(initialValue:amount,keyboardType:TextInputType.number,onChanged:(v)=>amount=v,decoration:const InputDecoration(labelText:'Custom duration')),
+        const SizedBox(height:10),DropdownButtonFormField<int>(initialValue:unit,decoration:const InputDecoration(labelText:'Unit'),items:const[
+          DropdownMenuItem(value:60,child:Text('Minutes')),DropdownMenuItem(value:3600,child:Text('Hours')),DropdownMenuItem(value:86400,child:Text('Days'))],onChanged:(v)=>update(()=>unit=v??60)),
+        const SizedBox(height:10),const Text('1 minute to 30 days. No block quota.',style:TextStyle(fontSize:12)),
+      ]),actions:[TextButton(onPressed:()=>Navigator.pop(dialog),child:const Text('Cancel')),
+        FilledButton(onPressed:(){final n=int.tryParse(amount);if(n!=null && n*unit>=60 && n*unit<=2592000) Navigator.pop(dialog,n*unit);},child:const Text('Continue'))])));
+    if(seconds==null || !mounted) return;
+    final ok=await showDialog<bool>(context:context,builder:(dialog)=>AlertDialog(title:const Text('Confirm timed access'),
+      content:Text('${user['email']}\nExpires ${_date(DateTime.now().add(Duration(seconds:seconds)).toIso8601String())} (local time).\nThis change is recorded in the audit log.'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(dialog,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(dialog,true),child:const Text('Set expiry'))]));
+    if(ok!=true || !mounted) return;
+    setState(()=>_busy=true);
+    try { await _api.changeUserAccess(userId:user['userId'] as String,action:'set_trial',durationSeconds:seconds); if(mounted) await _loadUsers(); }
+    on QynxApiException catch(e){if(mounted) setState(()=>_message=e.message);}
+    catch(_){if(mounted) setState(()=>_message='Could not set the expiry. Refresh before retrying.');}
+    finally{if(mounted) setState(()=>_busy=false);}
+  }
+
   Future<void> _details(Map user) async {
     final action=await showModalBottomSheet<String>(context:context,isScrollControlled:true,
       builder:(sheet)=>SafeArea(child:FractionallySizedBox(heightFactor:.85,child:ListView(
@@ -206,6 +236,8 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
           const Text('Network location is approximate and may reflect a VPN. First app visit is recorded from this version onward.',style:TextStyle(fontSize:12)),
           const Divider(height:28),
           if(user['access']!='owner') ...[
+            FilledButton.icon(onPressed:()=>Navigator.pop(sheet,'timed:0'),icon:const Icon(Icons.timer_outlined),label:const Text('Set timed access · custom expiry')),
+            const SizedBox(height:12),
             const Text('Manual subscription',style:TextStyle(fontWeight:FontWeight.w700)),
             for(final months in [1,3,6]) Padding(padding:const EdgeInsets.only(top:8),
               child:FilledButton(onPressed:()=>Navigator.pop(sheet,'${user['access']=='paid'?'renew':'grant'}:$months'),
@@ -217,7 +249,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
           ],
         ]))));
     if(action!=null && mounted) {
-      final parts=action.split(':'); await _change(user,parts[0],int.parse(parts[1]));
+      if(action=='timed:0') { await _timedAccess(user); } else { final parts=action.split(':'); await _change(user,parts[0],int.parse(parts[1])); }
     }
   }
 
@@ -228,17 +260,24 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       if(_mfaReady) IconButton(tooltip:'Refresh users',onPressed:_busy?null:_loadUsers,icon:const Icon(Icons.refresh))]),
       body:SafeArea(child:ListView(padding:const EdgeInsets.all(20),children:[
         if(!_mfaReady) ...[
-          const Text('Verify your authenticator to manage users. Passwords are never displayed.'),
+          QynxPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Icon(Icons.admin_panel_settings_outlined,size:36,color:Theme.of(context).colorScheme.primary),
+            const SizedBox(height:14),Text('Protect your owner workspace',style:Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height:10),const Text('Only your owner account can open this panel. The authenticator adds a six-digit code before you can view users or change access.'),
+            const SizedBox(height:14),const Text('1  Open your authenticator app and add a TOTP account manually.\n\n2  Name it QYNX Owner and enter the setup key shown below. Save the key privately before leaving this screen.\n\n3  Return here and enter the current six-digit code. Codes change every 30 seconds.'),
+            const SizedBox(height:12),const Text('After setup, use the same authenticator whenever owner verification is requested. Student accounts do not need this owner verification. Passwords are never displayed.',style:TextStyle(fontSize:12)),
+          ])),const SizedBox(height:16),
           if(!_mfaChecked) const LinearProgressIndicator(),
           if(_mfaChecked && _factorId==null) FilledButton(onPressed:_busy?null:_enrollMfa,child:const Text('Set up authenticator')),
-          if(_enrollmentSecret!=null) SelectableText('Add this secret to your authenticator: $_enrollmentSecret'),
+          if(_enrollmentSecret!=null) ...[SelectableText('Setup key: $_enrollmentSecret'),
+            TextButton.icon(onPressed:() async {await Clipboard.setData(ClipboardData(text:_enrollmentSecret!));},icon:const Icon(Icons.copy),label:const Text('Copy setup key')),],
           if(_factorId!=null) ...[
-            TextField(controller:_totp,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'6-digit authenticator code')),
+            TextField(controller:_totp,keyboardType:TextInputType.number,maxLength:6,inputFormatters:[FilteringTextInputFormatter.digitsOnly],decoration:const InputDecoration(labelText:'6-digit authenticator code')),
             FilledButton(onPressed:_busy?null:_verifyMfa,child:const Text('Verify MFA'))],
         ] else ...[
           Text('$_total registered users',style:Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height:8),
-          Text(_trialReady?'New accounts receive one three-day trial after their first confirmed sign-in. Paid access is authorized manually. Your owner account has full access.':'Three-day automatic trials are prepared but await activation of the new trial policy. Manual paid plans and owner study access are available.'),
+          Text(_trialReady?'New accounts receive one automatic three-day trial on their first sign-in, with no block quota. Access expires automatically. Use Set timed access on a user for a five-minute test or a custom duration. Your owner access does not expire.':'Three-day automatic trials are prepared but await activation of the new trial policy. Manual paid plans and owner study access are available.'),
           const SizedBox(height:16),
           TextField(onChanged:(v)=>_search=v,onSubmitted:(_){_offset=0;_loadUsers();},
             decoration:InputDecoration(labelText:'Search by email',prefixIcon:const Icon(Icons.search),
@@ -265,3 +304,4 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       ])));
   }
 }
+

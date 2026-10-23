@@ -9,6 +9,8 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 class Api implements QynxApi {
+  @override DateTime? get accessExpiresAt=>null;
+
   String mode='exam';
   final clocks=<List<Object>>[];
   @override Future<Map<String,dynamic>> block(String id) async => {'id':id,'mode':mode,'size':20,'status':'active','elapsedSeconds':120,'currentPosition':2,'attempts':[]};

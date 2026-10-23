@@ -15,6 +15,7 @@ class QynxApi {
   final _questions = <String, Map<String,dynamic>>{};
   final _images = <String,Uint8List>{};
   DateTime? _leaseUntil;
+  DateTime? accessExpiresAt;
   String? _memoryUser;
   int _generation=0;
   int _imageBytes=0;
@@ -34,6 +35,7 @@ class QynxApi {
   void _setLease(Map<String,dynamic> access) {
     var until=DateTime.now().add(const Duration(seconds:60));
     final expiry=DateTime.tryParse('${access['expiresAt'] ?? ''}');
+    accessExpiresAt=expiry;
     if(expiry!=null && expiry.isBefore(until)) until=expiry;
     _memoryUser=_client.auth.currentUser?.id;
     _leaseUntil=until;
@@ -50,7 +52,7 @@ class QynxApi {
     final data=await _get('/v1/blocks/$blockId/prefetch');
     if(epoch!=_generation) return;
     _memoryUser=_client.auth.currentUser?.id;
-    _leaseUntil=DateTime.now().add(const Duration(seconds:60));
+    _setLease(data);
     for(final q in data['questions'] as List? ?? const []) {
       if(q is Map<String,dynamic> && q['position'] is int) _questions['$blockId/${q['position']}']=q;
     }
@@ -65,9 +67,10 @@ class QynxApi {
   }
   Future<Map<String,dynamic>> users({String search='',int offset=0}) =>
     _get('/v1/admin/users?${Uri(queryParameters:{'search':search,'offset':'$offset'}).query}');
-  Future<Map<String,dynamic>> changeUserAccess({required String userId,required String action,int? months,String? reference}) =>
+  Future<Map<String,dynamic>> changeUserAccess({required String userId,required String action,int? months,String? reference,int? durationSeconds}) =>
     _request('POST','/v1/admin/access',{'userId':userId,'action':action,
-      if(months!=null) 'months':months,if(reference!=null) 'reference':reference});
+      if(months!=null) 'months':months,if(reference!=null) 'reference':reference,
+      if(durationSeconds!=null) 'durationSeconds':durationSeconds});
 
   static const String workerUrl = String.fromEnvironment(
     'QYNX_WORKER_URL',
@@ -275,4 +278,5 @@ class QynxApiException implements Exception {
   const QynxApiException(this.message);
   final String message;
 }
+
 

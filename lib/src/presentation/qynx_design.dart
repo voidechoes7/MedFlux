@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:qynx_qbank/src/presentation/widgets/glass_dock.dart';
+import 'dart:ui';
 
 const qynxInk = Color(0xFF1C3447);
 const qynxBlue = Color(0xFF245C83);
@@ -67,19 +67,16 @@ class QynxBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return DecoratedBox(
-    decoration: BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topLeft, end: Alignment.bottomRight,
-        colors: [
-          scheme.primaryContainer.withValues(alpha: .55),
-          scheme.surface,
-          scheme.tertiaryContainer.withValues(alpha: .35),
-        ],
-      ),
-    ),
-    child: child,
-  );
+    final dark=scheme.brightness==Brightness.dark;
+    return DecoratedBox(decoration:BoxDecoration(color:scheme.surface),child:Stack(children:[
+      Positioned.fill(child:IgnorePointer(child:DecoratedBox(decoration:BoxDecoration(
+        gradient:RadialGradient(center:const Alignment(-1,-.9),radius:1.3,colors:[
+          scheme.primary.withValues(alpha:dark?.12:.07),Colors.transparent]))))),
+      Positioned.fill(child:IgnorePointer(child:DecoratedBox(decoration:BoxDecoration(
+        gradient:RadialGradient(center:const Alignment(1,.8),radius:1.1,colors:[
+          scheme.tertiary.withValues(alpha:dark?.09:.05),Colors.transparent]))))),
+      child,
+    ]));
   }
 }
 
@@ -90,10 +87,15 @@ class QynxPanel extends StatelessWidget {
   final EdgeInsetsGeometry padding;
 
   @override
-  Widget build(BuildContext context) => Card(
-    margin: EdgeInsets.zero,
-    child: Padding(padding: padding, child: child),
-  );
+  Widget build(BuildContext context) {
+    final s=Theme.of(context).colorScheme;
+    return Container(decoration:BoxDecoration(
+      color:s.surfaceContainerLow.withValues(alpha:.9),
+      borderRadius:BorderRadius.circular(22),
+      border:Border.all(color:s.primary.withValues(alpha:.15)),
+      boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:s.brightness==Brightness.dark?.12:.025),blurRadius:22,offset:const Offset(0,8))]),
+      child:Padding(padding:padding,child:child));
+  }
 }
 
 class QynxIntro extends StatelessWidget {
@@ -132,15 +134,15 @@ class QynxMetric extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => QynxPanel(
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(
+    padding:const EdgeInsets.all(14),child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.primaryContainer,
         borderRadius: BorderRadius.circular(14)),
         child: Icon(icon, color: Theme.of(context).colorScheme.primary)),
-      const SizedBox(height: 22),
-      Text(value, style: Theme.of(context).textTheme.headlineMedium),
+      const SizedBox(height: 12),
+      Text(value, maxLines:1,style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.w700)),
       const SizedBox(height: 4),
-      Text(label, style: Theme.of(context).textTheme.bodyMedium),
+      Text(label, style: Theme.of(context).textTheme.labelMedium),
     ]),
   );
 }
@@ -158,12 +160,27 @@ class QynxDock extends StatelessWidget {
       (Icons.add_circle_outline_rounded, 'Test'),
       (Icons.insights_rounded, 'Progress'),
     ];
-    return GlassDock(
-      selectedIndex: selected,
-      onSelected: onSelect,
-      destinations: [
-        for (final tab in tabs) GlassDestination(tab.$2, tab.$1),
-      ],
-    );
+    final s=Theme.of(context).colorScheme;
+    final dark=s.brightness==Brightness.dark;
+    return SafeArea(top:false,child:Padding(padding:const EdgeInsets.fromLTRB(16,8,16,8),
+      child:ClipRRect(borderRadius:BorderRadius.circular(26),child:BackdropFilter(
+        filter:ImageFilter.blur(sigmaX:18,sigmaY:18),child:Container(
+          decoration:BoxDecoration(color:s.surface.withValues(alpha:dark?.86:.82),
+            borderRadius:BorderRadius.circular(26),border:Border.all(color:s.primary.withValues(alpha:.24))),
+          padding:const EdgeInsets.symmetric(horizontal:6,vertical:7),
+          child:Row(children:[for(var i=0;i<tabs.length;i++) Expanded(child:Semantics(
+            selected:selected==i,button:true,label:tabs[i].$2,child:InkWell(
+              borderRadius:BorderRadius.circular(20),onTap:()=>onSelect(i),
+              child:AnimatedContainer(duration:MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:220),
+                padding:const EdgeInsets.symmetric(vertical:9),decoration:BoxDecoration(
+                  borderRadius:BorderRadius.circular(20),
+                  gradient:selected==i?LinearGradient(colors:[s.primary.withValues(alpha:.19),s.tertiary.withValues(alpha:.13)]):null,
+                  border:Border.all(color:selected==i?s.primary.withValues(alpha:.35):Colors.transparent)),
+                child:Column(mainAxisSize:MainAxisSize.min,children:[
+                  Icon(tabs[i].$1,color:selected==i?s.primary:s.onSurfaceVariant,size:23),
+                  const SizedBox(height:5),Text(tabs[i].$2,style:TextStyle(fontSize:11,
+                    color:selected==i?s.primary:s.onSurfaceVariant,fontWeight:selected==i?FontWeight.w700:FontWeight.w400)),
+                ])))))]),
+        )))));
   }
 }
