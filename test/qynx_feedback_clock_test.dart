@@ -40,7 +40,7 @@ class MediaApi extends Api {
     'attachedMediaIds':[gallery],'media':[{'id':gallery,'mime':'image/png'}]};
   @override Future<Uint8List> media(String id,int position,String mediaId,{int? start}) async {
     reads.update(mediaId,(n)=>n+1,ifAbsent:()=>1);
-    return base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aD1sAAAAASUVORK5CYII=');
+    return base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGNkyFvAgA0wYRUdtBIA1zwBHsCMcm4AAAAASUVORK5CYII=');
   }
 }
 class ExpiredApi extends Api {
