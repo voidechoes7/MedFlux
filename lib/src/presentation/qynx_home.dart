@@ -472,7 +472,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         ])),const SizedBox(width:10),
         if(answered>0) Text('${(100*correct/answered).round()}%',style:TextStyle(color:s.primary,fontWeight:FontWeight.w700)),
         const SizedBox(width:5),Icon(Icons.chevron_right_rounded,color:s.onSurfaceVariant),
-      ])))));
+      ]))));
   }
 
   Widget _homePage() {

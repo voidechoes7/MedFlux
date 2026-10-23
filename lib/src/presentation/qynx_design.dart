@@ -71,10 +71,10 @@ class QynxBackdrop extends StatelessWidget {
     return DecoratedBox(decoration:BoxDecoration(color:scheme.surface),child:Stack(children:[
       Positioned.fill(child:IgnorePointer(child:DecoratedBox(decoration:BoxDecoration(
         gradient:RadialGradient(center:const Alignment(-1,-.9),radius:1.3,colors:[
-          scheme.primary.withValues(alpha:dark?.12:.07),Colors.transparent]))))),
+          scheme.primary.withValues(alpha:dark? .12:.07),Colors.transparent]))))),
       Positioned.fill(child:IgnorePointer(child:DecoratedBox(decoration:BoxDecoration(
         gradient:RadialGradient(center:const Alignment(1,.8),radius:1.1,colors:[
-          scheme.tertiary.withValues(alpha:dark?.09:.05),Colors.transparent]))))),
+          scheme.tertiary.withValues(alpha:dark? .09:.05),Colors.transparent]))))),
       child,
     ]));
   }
@@ -93,7 +93,7 @@ class QynxPanel extends StatelessWidget {
       color:s.surfaceContainerLow.withValues(alpha:.9),
       borderRadius:BorderRadius.circular(22),
       border:Border.all(color:s.primary.withValues(alpha:.15)),
-      boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:s.brightness==Brightness.dark?.12:.025),blurRadius:22,offset:const Offset(0,8))]),
+      boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:s.brightness==Brightness.dark? .12:.025),blurRadius:22,offset:const Offset(0,8))]),
       child:Padding(padding:padding,child:child));
   }
 }
@@ -165,7 +165,7 @@ class QynxDock extends StatelessWidget {
     return SafeArea(top:false,child:Padding(padding:const EdgeInsets.fromLTRB(16,8,16,8),
       child:ClipRRect(borderRadius:BorderRadius.circular(26),child:BackdropFilter(
         filter:ImageFilter.blur(sigmaX:18,sigmaY:18),child:Container(
-          decoration:BoxDecoration(color:s.surface.withValues(alpha:dark?.86:.82),
+          decoration:BoxDecoration(color:s.surface.withValues(alpha:dark? .86:.82),
             borderRadius:BorderRadius.circular(26),border:Border.all(color:s.primary.withValues(alpha:.24))),
           padding:const EdgeInsets.symmetric(horizontal:6,vertical:7),
           child:Row(children:[for(var i=0;i<tabs.length;i++) Expanded(child:Semantics(

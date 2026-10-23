@@ -25,6 +25,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   bool _busy = false;
   String? _message;
   bool _mfaReady = false;
+  bool _pendingEnrollment=false;
   bool _mfaChecked = false;
   String? _factorId;
   String? _enrollmentSecret;
@@ -95,6 +96,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
         factorType: FactorType.totp);
       if (mounted) {
         setState(() {
+          _pendingEnrollment=true;
           _factorId = result.id as String;
           _enrollmentSecret = result.totp.secret as String;
         });
@@ -110,6 +112,18 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _restartSetup() async {
+    if(!_pendingEnrollment || _factorId==null) return;
+    setState(()=>_busy=true);
+    try {
+      await Supabase.instance.client.auth.mfa.unenroll(_factorId!);
+      if(!mounted) return;
+      setState(() { _factorId=null; _pendingEnrollment=false; _enrollmentSecret=null; });
+      await _enrollMfa();
+    } catch(_) { if(mounted) setState(()=>_message='Could not restart setup. Sign in again and retry.'); }
+    finally { if(mounted) setState(()=>_busy=false); }
+  }
+
   Future<void> _verifyMfa() async {
     final factor = _factorId;
     if (factor == null || !RegExp(r'^[0-9]{6}$').hasMatch(_totp.text.trim())) {
@@ -123,6 +137,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       if (mounted) {
         setState(() {
           _enrollmentSecret = null;
+          _pendingEnrollment=false;
           _totp.clear();
           _mfaReady = _sessionHasAal2();
           if (!_mfaReady) {
@@ -271,6 +286,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
           if(_mfaChecked && _factorId==null) FilledButton(onPressed:_busy?null:_enrollMfa,child:const Text('Set up authenticator')),
           if(_enrollmentSecret!=null) ...[SelectableText('Setup key: $_enrollmentSecret'),
             TextButton.icon(onPressed:() async {await Clipboard.setData(ClipboardData(text:_enrollmentSecret!));},icon:const Icon(Icons.copy),label:const Text('Copy setup key')),],
+          if(_pendingEnrollment && _enrollmentSecret==null) TextButton(onPressed:_busy?null:_restartSetup,child:const Text('Start setup again · key was not saved')),
           if(_factorId!=null) ...[
             TextField(controller:_totp,keyboardType:TextInputType.number,maxLength:6,inputFormatters:[FilteringTextInputFormatter.digitsOnly],decoration:const InputDecoration(labelText:'6-digit authenticator code')),
             FilledButton(onPressed:_busy?null:_verifyMfa,child:const Text('Verify MFA'))],
