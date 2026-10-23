@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:qynx_qbank/src/data/qynx_api.dart';
 import 'package:qynx_qbank/src/presentation/qynx_appearance.dart';
 import 'package:qynx_qbank/src/presentation/qynx_design.dart';
 import 'package:qynx_qbank/src/presentation/theme.dart';
 
 class QynxSettings extends StatelessWidget {
-  const QynxSettings({super.key});
+  const QynxSettings({this.onResetProgress, super.key});
+  final Future<void> Function()? onResetProgress;
 
   @override
   Widget build(BuildContext context) {
@@ -108,6 +110,25 @@ class QynxSettings extends StatelessWidget {
             ],
           )),
           const SizedBox(height: 16),
+          if (onResetProgress != null) ...[
+            QynxPanel(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('Start fresh', style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                const Text('Reset answers, statistics, sessions, notes and markers '
+                  'for this account on all devices. Your access plan and QBank '
+                  'content stay available.'),
+                const SizedBox(height: 14),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(foregroundColor: scheme.error),
+                  onPressed: () => showDialog<void>(context: context,
+                    barrierDismissible: false,
+                    builder: (_) => _ResetProgressDialog(reset: onResetProgress!)),
+                  icon: const Icon(Icons.restart_alt_rounded),
+                  label: const Text('Reset all study progress')),
+              ])),
+            const SizedBox(height: 16),
+          ],
           const QynxPanel(child: Text(
             'Question content is loaded for the active block only. '
             'Progress and account access are checked with the QYNX server.')),
@@ -115,4 +136,56 @@ class QynxSettings extends StatelessWidget {
       )),
     );
   }
+}
+
+class _ResetProgressDialog extends StatefulWidget {
+  const _ResetProgressDialog({required this.reset});
+  final Future<void> Function() reset;
+  @override
+  State<_ResetProgressDialog> createState() => _ResetProgressDialogState();
+}
+
+class _ResetProgressDialogState extends State<_ResetProgressDialog> {
+  bool _busy = false;
+  String? _error;
+  Future<void> _reset() async {
+    setState(() { _busy = true; _error = null; });
+    try {
+      await widget.reset();
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      Navigator.of(context).pop();
+      messenger.showSnackBar(const SnackBar(
+        content: Text('Progress reset. Your QBank is ready for a fresh start.')));
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+        _busy = false;
+        _error = error is QynxApiException ? error.message
+          : 'Could not reset progress. Nothing was confirmed. Retry.';
+        });
+      }
+    }
+  }
+  @override
+  Widget build(BuildContext context) => PopScope(canPop: !_busy,
+    child: AlertDialog(
+      title: const Text('Reset all progress?'),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text('All recorded answers, sessions, notes and markers will be '
+          'removed from your account. This cannot be undone. '
+          'Trial limits and paid access will not be reset.'),
+        if (_error != null) Padding(padding: const EdgeInsets.only(top: 12),
+          child: Text(_error!, style: TextStyle(
+            color: Theme.of(context).colorScheme.error))),
+        if (_busy) const Padding(padding: EdgeInsets.only(top: 16),
+          child: LinearProgressIndicator()),
+      ]),
+      actions: [
+        TextButton(onPressed: _busy ? null : () => Navigator.pop(context),
+          child: const Text('Cancel')),
+        FilledButton(onPressed: _busy ? null : _reset,
+          child: const Text('Reset everything')),
+      ],
+    ));
 }

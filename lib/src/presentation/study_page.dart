@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
 import 'package:qynx_qbank/src/presentation/qynx_appearance.dart';
-import 'package:qynx_qbank/src/presentation/qynx_design.dart';
 import 'package:qynx_qbank/src/presentation/study_tools.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
@@ -13,7 +12,8 @@ import 'package:video_player/video_player.dart';
 /// Displays only the current server-authorized question. No persistent
 /// question cache, local SQLite import, or R2 object URL is used.
 class StudyPage extends StatefulWidget {
-  const StudyPage({required this.blockId, this.initialPosition, super.key});
+  const StudyPage({required this.blockId, this.initialPosition, this.api, super.key});
+  final QynxApi? api;
   final String blockId;
   final int? initialPosition;
 
@@ -22,7 +22,8 @@ class StudyPage extends StatefulWidget {
 }
 
 class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
-  late final QynxApi _api = QynxApi(Supabase.instance.client);
+  late final QynxApi _api = widget.api ?? QynxApi(Supabase.instance.client);
+  final ScrollController _scroll = ScrollController();
   Map<String, dynamic>? _block;
   Map<String, dynamic>? _question;
   Map<String, dynamic>? _feedback;
@@ -37,6 +38,9 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
   bool _foreground = true;
   int _epoch = 0;
   String? _error;
+  String? _cursorWarning;
+  String? _solutionError;
+  Future<void> _cursorQueue = Future<void>.value();
   Timer? _ticker;
   int _elapsedSeconds = 0;
   final ValueNotifier<int> _clock = ValueNotifier(0);
@@ -79,6 +83,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _ticker?.cancel();
     _clock.dispose();
+    _scroll.dispose();
     PaintingBinding.instance.imageCache.clear();
     PaintingBinding.instance.imageCache.clearLiveImages();
     super.dispose();
@@ -124,12 +129,15 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
   }
 
   Future<void> _loadQuestion(int position) async {
+    if (_scroll.hasClients) _scroll.jumpTo(0);
     if (_busy && _block == null) return;
     setState(() {
       _busy = true;
       _error = null;
       _question = null;
       _feedback = null;
+      _solutionError = null;
+      _cursorWarning = null;
       _selected = _attempts[position];
       _bookmarked = false;
       _note = '';
@@ -140,21 +148,17 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     try {
       final question = await _api.question(widget.blockId, position);
       if (!mounted || requestEpoch != _epoch || !_foreground) return;
-      if (_block?['status'] != 'finished') {
-        await _api.savePosition(widget.blockId, position);
-      }
-      if (!mounted || requestEpoch != _epoch || !_foreground) return;
       setState(() {
         _question = question;
         _bookmarked = question['bookmarked'] == true;
         _note = question['note'] as String? ?? '';
       });
+      if (_block?['status'] != 'finished') {
+        _cursorQueue = _cursorQueue.then((_) => _saveCursor(position, requestEpoch));
+      }
       if ((_block?['mode'] == 'tutor' && _attempts.containsKey(position)) ||
           _block?['status'] == 'finished') {
-        final solution = await _api.solution(widget.blockId, position);
-        if (mounted && requestEpoch == _epoch && _foreground) {
-          setState(() => _feedback = solution);
-        }
+        await _loadSolution(position, requestEpoch);
       }
     } on QynxApiException catch (error) {
       if (mounted && _foreground) {
@@ -170,6 +174,34 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
         if (_foreground && requestEpoch != _epoch && _question == null) {
           _loadQuestion(_position);
         }
+      }
+    }
+  }
+
+  Future<void> _saveCursor(int position, int epoch) async {
+    try {
+      await _api.savePosition(widget.blockId, position);
+      if (mounted && epoch == _epoch && _position == position) {
+        setState(() => _cursorWarning = null);
+      }
+    } catch (_) {
+      if (mounted && epoch == _epoch && _position == position) {
+        setState(() => _cursorWarning = 'Your position has not synced. '
+          'The question remains available. Tap Retry sync.');
+      }
+    }
+  }
+
+  Future<void> _loadSolution(int position, int epoch) async {
+    try {
+      final solution = await _api.solution(widget.blockId, position);
+      if (mounted && epoch == _epoch && _position == position && _foreground) {
+        setState(() { _feedback = solution; _solutionError = null; });
+      }
+    } catch (_) {
+      if (mounted && epoch == _epoch && _position == position && _foreground) {
+        setState(() => _solutionError = 'Your answer is saved. '
+          'Tap Retry explanation to load the feedback.');
       }
     }
   }
@@ -363,6 +395,75 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     ]);
   }
 
+
+  void _strike(int answerId) {
+    setState(() {
+      _struck.contains(answerId) ? _struck.remove(answerId) : _struck.add(answerId);
+      if (_struck.contains(answerId) && _selected == answerId &&
+          !_attempts.containsKey(_position)) {
+        _selected = null;
+      }
+    });
+  }
+
+  Widget _option(Map choice, int index, bool finished) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final answerId = choice['id'] as int;
+    final correct = _feedback != null && answerId == _feedback!['correctAnswerId'];
+    final wrong = _feedback != null && _selected == answerId && !correct;
+    final selected = _selected == answerId;
+    final color = correct ? (dark ? const Color(0xFF163F31) : const Color(0xFFE5F4EA))
+      : wrong ? (dark ? const Color(0xFF542A2E) : const Color(0xFFFCE8E6))
+      : selected ? scheme.primaryContainer : scheme.surface;
+    final border = correct ? const Color(0xFF2D8A57)
+      : wrong ? const Color(0xFFC74440)
+      : selected ? scheme.primary : scheme.outlineVariant;
+    final locked = _attempts.containsKey(_position) || finished;
+    final letter = String.fromCharCode(65 + index);
+    final html = '${choice['html'] ?? ''}';
+    return Padding(padding: const EdgeInsets.only(bottom: 9),
+      child: Material(color: color,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: border, width: selected || correct || wrong ? 1.5 : 1)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onLongPress: () => _strike(answerId),
+          onTap: locked || _busy ? null : () {
+            if (_strikeMode) { _strike(answerId); return; }
+            setState(() { _struck.remove(answerId); _selected = answerId; });
+          },
+          child: Padding(padding: const EdgeInsets.fromLTRB(13, 10, 6, 10),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(width: 32, height: 32,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(shape: BoxShape.circle,
+                  border: Border.all(color: border),
+                  color: selected || correct || wrong
+                    ? border.withValues(alpha: .12) : null),
+                child: Text(letter, style: TextStyle(
+                  fontWeight: FontWeight.w700, color: scheme.onSurface))),
+              const SizedBox(width: 12),
+              Expanded(child: Opacity(
+                opacity: _struck.contains(answerId) ? .48 : 1,
+                child: MediaQuery(data: MediaQuery.of(context).copyWith(
+                  textScaler: TextScaler.linear(
+                    QynxAppearanceScope.of(context).textScale)),
+                  child: html.trim().isEmpty
+                    ? const Text('Answer content unavailable. Retry this item.')
+                    : _html(_struck.contains(answerId) ? '<s>$html</s>' : html)))),
+              if (correct || wrong) Padding(padding: const EdgeInsets.only(top: 5),
+                child: Icon(correct ? Icons.check_circle : Icons.cancel,
+                  size: 22, color: border)),
+              IconButton(tooltip: 'Strike out option $letter',
+                visualDensity: VisualDensity.compact,
+                onPressed: () => _strike(answerId),
+                icon: Icon(Icons.format_strikethrough_rounded,
+                  size: 19, color: _struck.contains(answerId)
+                    ? scheme.primary : scheme.onSurfaceVariant)),
+            ])))));
+  }
+
   @override
   Widget build(BuildContext context) {
     final size = _block?['size'] as int? ?? 0;
@@ -370,196 +471,186 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     final finished = _block?['status'] == 'finished';
     final scheme = Theme.of(context).colorScheme;
     final appearance = QynxAppearanceScope.of(context);
-    final id = '${_question?['id'] ?? ''}';
+    final recorded = _attempts.containsKey(_position);
+    final canSubmit = !finished && !recorded && _selected != null;
+    final last = _position + 1 >= size;
+    final correct = _feedback != null && _selected == _feedback!['correctAnswerId'];
+    final primaryLabel = canSubmit ? 'Submit answer'
+      : last ? (finished ? 'Done' : 'Finish test') : 'Next';
     return Scaffold(
+      backgroundColor: scheme.surfaceContainerLowest,
       appBar: AppBar(
-        title: Text('Q ${_position + 1}/$size'),
+        titleSpacing: 0,
+        title: Text('Question ${_position + 1} / $size',
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
         actions: [
           ValueListenableBuilder<int>(valueListenable: _clock,
             builder: (context, seconds, child) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Chip(label: Text(_clockText(seconds)),
-                avatar: const Icon(Icons.timer_outlined, size: 18)))),
-          IconButton(tooltip: 'Study tools',
-            onPressed: () => showStudyTools(context),
-            icon: const Icon(Icons.calculate_outlined)),
-          IconButton(tooltip: _strikeMode ? 'Disable strikeout' : 'Strikeout choices',
-            onPressed: () => setState(() => _strikeMode = !_strikeMode),
-            icon: Icon(Icons.format_strikethrough_rounded,
-              color: _strikeMode ? scheme.primary : null)),
-          IconButton(tooltip: 'Day or night',
-            onPressed: () => appearance.setMode(
-              Theme.of(context).brightness == Brightness.dark
-                ? ThemeMode.light : ThemeMode.dark),
-            icon: Icon(Theme.of(context).brightness == Brightness.dark
-              ? Icons.light_mode_outlined : Icons.dark_mode_outlined)),
+              padding: const EdgeInsets.only(right: 6),
+              child: Row(children: [
+                const Icon(Icons.timer_outlined, size: 17),
+                const SizedBox(width: 4),
+                Text(_clockText(seconds), style: const TextStyle(fontSize: 13)),
+              ]))),
           IconButton(tooltip: 'Question navigator',
             onPressed: size > 0 && !_busy ? () => _showNavigator(size) : null,
             icon: const Icon(Icons.grid_view_rounded)),
+          PopupMenuButton<String>(tooltip: 'Reading settings',
+            onSelected: (value) {
+              if (value == 'theme') {
+                appearance.setMode(Theme.of(context).brightness == Brightness.dark
+                  ? ThemeMode.light : ThemeMode.dark);
+              } else {
+                final delta = value == 'larger' ? .05 : -.05;
+                appearance.setTextScale((appearance.textScale + delta).clamp(.85, 1.4).toDouble());
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'theme', child: Text('Switch day / night')),
+              PopupMenuItem(value: 'larger', child: Text('Larger text')),
+              PopupMenuItem(value: 'smaller', child: Text('Smaller text')),
+            ]),
         ],
-        bottom: PreferredSize(preferredSize: const Size.fromHeight(3),
-          child: LinearProgressIndicator(value: size == 0 ? 0 :
-            (_position + 1) / size, minHeight: 3))),
-      bottomNavigationBar: SafeArea(top: false,
-        child: Padding(padding: const EdgeInsets.fromLTRB(14, 7, 14, 9),
-          child: Row(children: [
-            IconButton.filledTonal(
-              tooltip: 'Previous question',
-              onPressed: _busy || _position == 0 ? null :
-                () => _loadQuestion(_position - 1),
-              icon: const Icon(Icons.arrow_back_rounded)),
-            const SizedBox(width: 8),
-            IconButton.filledTonal(
-              tooltip: 'Question note',
-              onPressed: _question == null ? null : _editNote,
-              icon: Icon(_note.isEmpty ? Icons.note_add_outlined
-                : Icons.sticky_note_2_rounded)),
-            const SizedBox(width: 8),
-            IconButton.filledTonal(
-              tooltip: _bookmarked ? 'Remove marker' : 'Mark question',
-              onPressed: _question == null ? null : _toggleBookmark,
-              icon: Icon(_bookmarked ? Icons.bookmark_rounded
-                : Icons.bookmark_border_rounded)),
-            const Spacer(),
-            if (!finished && _position + 1 == size)
-              TextButton(onPressed: _busy ? null : _finish,
-                child: const Text('Finish test')),
-            FilledButton.icon(
-              onPressed: _busy || _position + 1 >= size ? null :
-                () => _loadQuestion(_position + 1),
-              icon: const Icon(Icons.arrow_forward_rounded),
-              label: const Text('Continue')),
+        bottom: PreferredSize(preferredSize: const Size.fromHeight(52),
+          child: Column(children: [
+            Container(height: 49, width: double.infinity,
+              decoration: BoxDecoration(
+                color: scheme.primary.withValues(alpha: .06),
+                border: Border(top: BorderSide(color: scheme.outlineVariant))),
+              child: SingleChildScrollView(scrollDirection: Axis.horizontal,
+                child: Row(children: [
+                  TextButton.icon(onPressed: () => showStudyTools(context),
+                    icon: const Icon(Icons.biotech_outlined, size: 19),
+                    label: const Text('Lab values')),
+                  TextButton.icon(onPressed: () => showStudyTools(context, calculator: true),
+                    icon: const Icon(Icons.calculate_outlined, size: 19),
+                    label: const Text('Calculator')),
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      backgroundColor: _strikeMode ? scheme.primaryContainer : null),
+                    onPressed: () => setState(() => _strikeMode = !_strikeMode),
+                    icon: const Icon(Icons.format_strikethrough_rounded, size: 19),
+                    label: const Text('Strikeout')),
+                ]))),
+            LinearProgressIndicator(value: size == 0 ? 0 :
+              (_position + 1) / size, minHeight: 3),
           ]))),
-      body: QynxBackdrop(child: SafeArea(child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-        children: [
-          if (_busy) const LinearProgressIndicator(),
-          if (_error != null) ...[
-            Text(_error!, style: TextStyle(color: scheme.error)),
-            TextButton(onPressed: () => _loadQuestion(_position),
-              child: const Text('Retry question')),
-          ],
-          if (_question != null) ...[
-            QynxPanel(child: Wrap(spacing: 9, runSpacing: 7,
-              children: [
-                Chip(label: Text(_question?['sourceId'] is int
-                  ? 'ID ${_question!['sourceId']}'
-                  : 'ID ${id.length >= 8
-                    ? id.substring(0, 8).toUpperCase() : id}')),
-                Chip(label: Text(_block?['mode'] == 'exam' ? 'Exam' : 'Tutor')),
-                ValueListenableBuilder<int>(valueListenable: _clock,
-                  builder: (context, seconds, child) => Chip(
-                    avatar: const Icon(Icons.timer_outlined, size: 18),
-                    label: Text(_clockText(seconds)))),
-              ])),
-            const SizedBox(height: 14),
-            QynxPanel(child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('QUESTION STEM', style: TextStyle(
-                  color: scheme.primary, letterSpacing: 1.2)),
-                const SizedBox(height: 14),
+      bottomNavigationBar: Material(
+        color: scheme.surface,
+        child: SafeArea(top: false,
+          child: Padding(padding: const EdgeInsets.fromLTRB(8, 7, 12, 8),
+            child: Row(children: [
+              IconButton(tooltip: 'Previous question',
+                onPressed: _busy || _position == 0 ? null :
+                  () => _loadQuestion(_position - 1),
+                icon: const Icon(Icons.chevron_left_rounded)),
+              IconButton(tooltip: 'Write note',
+                onPressed: _question == null || _busy ? null : _editNote,
+                icon: Icon(_note.isEmpty ? Icons.note_add_outlined
+                  : Icons.sticky_note_2_rounded)),
+              IconButton(tooltip: _bookmarked ? 'Remove marker' : 'Mark question',
+                onPressed: _question == null || _busy ? null : _toggleBookmark,
+                icon: Icon(_bookmarked ? Icons.bookmark_rounded
+                  : Icons.bookmark_border_rounded)),
+              const SizedBox(width: 6),
+              Expanded(child: FilledButton(
+                onPressed: _busy || _question == null ? null : canSubmit ? _submit
+                  : last ? (finished ? () => Navigator.pop(context) : _finish)
+                  : () => _loadQuestion(_position + 1),
+                child: Text(primaryLabel))),
+            ])))),
+      body: Align(alignment: Alignment.topCenter,
+        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 980),
+          child: ListView(controller: _scroll,
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 30),
+            children: [
+              if (_busy) const LinearProgressIndicator(),
+              if (_error != null) Card(child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(_error!, style: TextStyle(color: scheme.error)),
+                    TextButton(onPressed: _busy ? null : _block == null
+                      ? _loadBlock : () => _loadQuestion(_position),
+                      child: const Text('Retry question')),
+                  ]))),
+              if (_cursorWarning != null) Card(child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(_cursorWarning!, style: const TextStyle(fontSize: 13)),
+                    TextButton(onPressed: () {
+                      _cursorQueue = _cursorQueue.then((_) => _saveCursor(_position, _epoch));
+                    }, child: const Text('Retry sync')),
+                  ]))),
+              if (_question != null) ...[
+                Padding(padding: const EdgeInsets.only(bottom: 18),
+                  child: Row(children: [
+                    Text('ITEM ID ${_question!['sourceId'] ?? '—'}',
+                      style: TextStyle(fontSize: 12, letterSpacing: .7,
+                        color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
+                    const Spacer(),
+                    Text(finished ? 'Review' : _block?['mode'] == 'exam'
+                      ? 'Exam mode' : 'Tutor mode',
+                      style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                  ])),
                 MediaQuery(data: MediaQuery.of(context).copyWith(
                   textScaler: TextScaler.linear(appearance.textScale)),
                   child: _html('${_question!['stemHtml'] ?? ''}')),
                 _attachments(_question!),
-              ])),
-            const SizedBox(height: 14),
-            QynxPanel(child: Column(children: [
-              for (var index = 0; index < choices.length; index++)
-                if (choices[index] is Map && choices[index]['id'] is int)
-                  Card(
-                    color: _feedback != null &&
-                        choices[index]['id'] == _feedback!['correctAnswerId']
-                      ? (Theme.of(context).brightness == Brightness.dark
-                          ? const Color(0xFF194B39) : const Color(0xFFD9F4E7))
-                      : _feedback != null &&
-                          _selected == choices[index]['id']
-                        ? (Theme.of(context).brightness == Brightness.dark
-                            ? const Color(0xFF613337) : const Color(0xFFFFE1E1))
-                        : _selected == choices[index]['id']
-                          ? scheme.primaryContainer : scheme.surface,
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: scheme.primaryContainer,
-                        child: Text(String.fromCharCode(65 + index),
-                          style: TextStyle(color: scheme.onPrimaryContainer,
-                            fontWeight: FontWeight.w700))),
-                      trailing: IconButton(
-                        tooltip: 'Strike out option ${String.fromCharCode(65 + index)}',
-                        icon: Icon(_struck.contains(choices[index]['id'])
-                          ? Icons.format_strikethrough_rounded
-                          : Icons.horizontal_rule_rounded),
-                        onPressed: () => setState(() {
-                          final answerId = choices[index]['id'] as int;
-                          _struck.contains(answerId) ? _struck.remove(answerId)
-                            : _struck.add(answerId);
-                          if (_struck.contains(answerId) && _selected == answerId &&
-                              !_attempts.containsKey(_position)) {
-                            _selected = null;
-                          }
-                        })),
-                      onTap: _attempts.containsKey(_position) || finished
-                          ? null : () => setState(() {
-                            final answerId = choices[index]['id'] as int;
-                            if (_strikeMode) {
-                              _struck.contains(answerId) ? _struck.remove(answerId)
-                                : _struck.add(answerId);
-                            } else {
-                              _struck.remove(answerId);
-                              _selected = answerId;
-                            }
-                          }),
-                      title: Opacity(opacity: _struck.contains(choices[index]['id'])
-                        ? .55 : 1, child: MediaQuery(
-                          data: MediaQuery.of(context).copyWith(
-                            textScaler: TextScaler.linear(appearance.textScale)),
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if ('${choices[index]['html'] ?? ''}'.trim().isEmpty)
-                                const Text('Image or text unavailable'),
-                              if (RegExp(r'<img\b', caseSensitive: false)
-                                  .hasMatch('${choices[index]['html'] ?? ''}'))
-                                Text('Image answer', style: TextStyle(
-                                  color: scheme.onSurfaceVariant, fontSize: 12)),
-                              _html('${choices[index]['html'] ?? ''}'),
-                            ]))),
-                    ),
-                  ),
-            ])),
-            if (!_attempts.containsKey(_position) && !finished)
-              Padding(padding: const EdgeInsets.only(top: 14),
-                child: FilledButton(onPressed: _selected == null || _busy
-                    ? null : _submit, child: const Text('Submit answer'))),
-            if (_feedback != null) ...[
-              const SizedBox(height: 15),
-              Card(color: appearance.tintedExplanation
-                ? scheme.tertiaryContainer.withValues(alpha: .45)
-                : scheme.surface,
-                child: Padding(padding: const EdgeInsets.all(20),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(children: [
-                        const Icon(Icons.lightbulb_outline_rounded),
-                        const SizedBox(width: 10),
-                        Expanded(child: Text('Explanation',
-                          style: Theme.of(context).textTheme.headlineSmall)),
-                        TextButton(onPressed: () => appearance.setTint(
-                          !appearance.tintedExplanation),
-                          child: Text(appearance.tintedExplanation
-                            ? 'Tinted' : 'Clear')),
-                      ]),
-                      const SizedBox(height: 12),
-                      Text('Correct answer: ${_answerLetter(choices,
-                        _feedback!['correctAnswerId'] as int?)}',
-                        style: Theme.of(context).textTheme.titleMedium),
-                      MediaQuery(data: MediaQuery.of(context).copyWith(
-                        textScaler: TextScaler.linear(appearance.textScale)),
-                        child: _html('${_feedback!['explanationHtml'] ?? ''}')),
-                    ]))),
-            ],
-          ],
-        ],
-      ))),
+                const SizedBox(height: 22),
+                Text('Select the best answer',
+                  style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
+                const SizedBox(height: 10),
+                for (var index = 0; index < choices.length; index++)
+                  if (choices[index] is Map && choices[index]['id'] is int)
+                    _option(choices[index] as Map, index, finished),
+                if (choices.isEmpty) const Text(
+                  'Answer choices could not load. Please retry this question.'),
+                if (recorded && _block?['mode'] == 'exam' && !finished)
+                  const Padding(padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Text('Answer saved. Feedback is shown after you finish.')),
+                if (_solutionError != null) Card(child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(children: [
+                    Text(_solutionError!),
+                    TextButton(onPressed: () => _loadSolution(_position, _epoch),
+                      child: const Text('Retry explanation')),
+                  ]))),
+                if (_feedback != null) ...[
+                  const Divider(height: 36),
+                  Row(children: [
+                    Icon(_selected == null ? Icons.help_outline
+                      : correct ? Icons.check_circle : Icons.cancel,
+                      color: _selected == null ? scheme.onSurfaceVariant
+                        : correct ? const Color(0xFF2D8A57) : const Color(0xFFC74440)),
+                    const SizedBox(width: 9),
+                    Expanded(child: Text(
+                      '${correct ? 'Correct' : 'Incorrect'} · Answer ${_answerLetter(choices, _feedback!['correctAnswerId'] as int?)}',
+                      style: Theme.of(context).textTheme.titleMedium)),
+                    TextButton(onPressed: () => appearance.setTint(
+                      !appearance.tintedExplanation),
+                      child: Text(appearance.tintedExplanation ? 'Tinted' : 'Clear')),
+                  ]),
+                  const SizedBox(height: 9),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: appearance.tintedExplanation
+                        ? scheme.primary.withValues(alpha: .05) : scheme.surface,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: scheme.outlineVariant)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Explanation', style: Theme.of(context).textTheme.titleLarge),
+                        const SizedBox(height: 12),
+                        MediaQuery(data: MediaQuery.of(context).copyWith(
+                          textScaler: TextScaler.linear(appearance.textScale)),
+                          child: _html('${_feedback!['explanationHtml'] ?? ''}')),
+                      ])),
+                ],
+              ],
+            ]))),
     );
   }
 }

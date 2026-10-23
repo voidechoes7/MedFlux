@@ -18,6 +18,10 @@ class QynxApi {
   Future<Map<String, dynamic>> me() => _get('/v1/me');
   Future<Map<String, dynamic>> catalog() => _get('/v1/catalog');
   Future<Map<String, dynamic>> progress() => _get('/v1/progress');
+  Future<Map<String, dynamic>> resetProgress() =>
+      _request('POST', '/v1/progress/reset', {'confirmation': 'RESET'});
+  Future<Map<String, dynamic>> deleteBlock(String blockId) =>
+      _request('POST', '/v1/blocks/$blockId/delete', {'confirmation': 'DELETE'});
   Future<Map<String, dynamic>> review(String kind) {
     if (!['marked', 'incorrect', 'unused', 'notes'].contains(kind)) {
       throw const QynxApiException('Invalid review type.');
