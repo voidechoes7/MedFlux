@@ -75,9 +75,11 @@ class _QynxHomeState extends State<QynxHome> {
       final count = counts[item['id'] as int] ?? 0;
       if (count <= 0) continue;
       final major = '${item['name'] ?? ''}'.split(' (').first.trim();
-      if (major.isNotEmpty) groups.putIfAbsent(major, () => []).add({
-        ...item, 'questionCount': count,
-      });
+      if (major.isNotEmpty) {
+        groups.putIfAbsent(major, () => []).add({
+          ...item, 'questionCount': count,
+        });
+      }
     }
     return groups;
   }
@@ -243,11 +245,13 @@ class _QynxHomeState extends State<QynxHome> {
           )),
         )),
     );
-    if (selected != null && mounted) setState(() {
-      _subjects = selected;
-      final relevant = _subjectSystemCounts.keys.toSet();
-      _systems.removeWhere((id) => !relevant.contains(id));
-    });
+    if (selected != null && mounted) {
+      setState(() {
+        _subjects = selected;
+        final relevant = _subjectSystemCounts.keys.toSet();
+        _systems.removeWhere((id) => !relevant.contains(id));
+      });
+    }
   }
 
   Future<void> _chooseSystems() async {

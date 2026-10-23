@@ -376,7 +376,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
         title: Text('Q ${_position + 1}/$size'),
         actions: [
           ValueListenableBuilder<int>(valueListenable: _clock,
-            builder: (_, seconds, _) => Padding(
+            builder: (context, seconds, child) => Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Chip(label: Text(_clockText(seconds)),
                 avatar: const Icon(Icons.timer_outlined, size: 18)))),
@@ -448,7 +448,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
                     ? id.substring(0, 8).toUpperCase() : id}')),
                 Chip(label: Text(_block?['mode'] == 'exam' ? 'Exam' : 'Tutor')),
                 ValueListenableBuilder<int>(valueListenable: _clock,
-                  builder: (_, seconds, _) => Chip(
+                  builder: (context, seconds, child) => Chip(
                     avatar: const Icon(Icons.timer_outlined, size: 18),
                     label: Text(_clockText(seconds)))),
               ])),
@@ -494,7 +494,9 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
                           _struck.contains(answerId) ? _struck.remove(answerId)
                             : _struck.add(answerId);
                           if (_struck.contains(answerId) && _selected == answerId &&
-                              !_attempts.containsKey(_position)) _selected = null;
+                              !_attempts.containsKey(_position)) {
+                            _selected = null;
+                          }
                         })),
                       onTap: _attempts.containsKey(_position) || finished
                           ? null : () => setState(() {
@@ -678,13 +680,17 @@ class _QuestionMediaState extends State<_QuestionMedia> {
   Widget build(BuildContext context) => FutureBuilder<Uint8List>(
     future: _bytes,
     builder: (context, snapshot) {
-      if (snapshot.hasError) return TextButton.icon(
-        onPressed: () => setState(() => _bytes = _load()),
-        icon: const Icon(Icons.refresh_rounded),
-        label: const Text('Image unavailable · Retry'));
-      if (!snapshot.hasData) return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 12),
-        child: LinearProgressIndicator());
+      if (snapshot.hasError) {
+        return TextButton.icon(
+          onPressed: () => setState(() => _bytes = _load()),
+          icon: const Icon(Icons.refresh_rounded),
+          label: const Text('Image unavailable · Retry'));
+      }
+      if (!snapshot.hasData) {
+        return const Padding(
+          padding: EdgeInsets.symmetric(vertical: 12),
+          child: LinearProgressIndicator());
+      }
       _held = snapshot.data;
       return Image.memory(snapshot.data!, fit: BoxFit.contain,
         errorBuilder: (context, error, stack) =>

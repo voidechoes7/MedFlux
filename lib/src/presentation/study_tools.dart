@@ -50,8 +50,10 @@ class _StudyToolsSheetState extends State<_StudyToolsSheet> {
       if (key == 'C') {
         _display = '0'; _left = null; _operation = null; _fresh = false;
       } else if (key == '±') {
-        if (_display != '0') _display = _display.startsWith('-')
-            ? _display.substring(1) : '-$_display';
+        if (_display != '0') {
+          _display = _display.startsWith('-')
+              ? _display.substring(1) : '-$_display';
+        }
       } else if (key == '%') {
         _display = _format((double.tryParse(_display) ?? 0) / 100);
       } else if ('+-×÷'.contains(key) && key.length == 1) {
@@ -147,10 +149,10 @@ class _StudyToolsSheetState extends State<_StudyToolsSheet> {
                     Expanded(child: Padding(
                       padding: const EdgeInsets.all(4),
                       child: FilledButton.tonal(onPressed: () => _press(key),
-                        child: Text(key, style: const TextStyle(fontSize: 23)))),
+                        child: Text(key, style: const TextStyle(fontSize: 23))))),
                 ])),
             ]))),
         ]))),
-    ));
+    );
   }
 }
