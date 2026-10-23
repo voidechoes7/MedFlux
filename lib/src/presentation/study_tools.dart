@@ -112,8 +112,10 @@ class _StudyToolsSheetState extends State<_StudyToolsSheet> {
             ButtonSegment(value: true, label: Text('Calculator'),
               icon: Icon(Icons.calculate_outlined)),
           ], selected: {_calculator},
-            onSelectionChanged: (values) => setState(() =>
-              _calculator = values.single)),
+            onSelectionChanged: (values) {
+              FocusScope.of(context).unfocus();
+              setState(() => _calculator = values.single);
+            }),
           const SizedBox(height: 14),
           if (!_calculator) ...[
             Padding(padding: const EdgeInsets.symmetric(horizontal: 18),

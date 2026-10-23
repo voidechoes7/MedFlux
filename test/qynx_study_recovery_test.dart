@@ -37,6 +37,10 @@ class _Api implements QynxApi {
 void main() {
   testWidgets('resume uses server cursor and a sync 404 never hides the question',
     (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.empty();
       final appearance = QynxAppearance(SharedPreferencesAsync());
       final api = _Api();

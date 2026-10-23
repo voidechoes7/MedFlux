@@ -15,6 +15,10 @@ void main() {
   });
   testWidgets('lab tools expose six sections and calculator without overflow',
     (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) =>
         Scaffold(body: TextButton(onPressed: () => showStudyTools(context),
           child: const Text('Open tools'))))));
@@ -24,7 +28,8 @@ void main() {
       expect(find.text('Serum'), findsOneWidget);
       await tester.enterText(find.byType(TextField), '17-Hydroxycorticosteroids');
       await tester.pumpAndSettle();
-      expect(find.text('17-Hydroxycorticosteroids'), findsOneWidget);
+      expect(find.byWidgetPredicate((widget) => widget is Text &&
+        widget.data == '17-Hydroxycorticosteroids'), findsOneWidget);
       await tester.tap(find.text('Calculator'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('7'));
