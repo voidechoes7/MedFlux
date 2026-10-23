@@ -70,10 +70,6 @@ export function decideCreateBlock({
   if (access?.kind !== 'trial') {
     return { allowed: false, code: 'ACCESS_REQUIRED' };
   }
-  if (size !== 40) return { allowed: false, code: 'TRIAL_BLOCK_SIZE' };
-  if (trialModesUsed.includes(mode)) {
-    return { allowed: false, code: 'TRIAL_MODE_USED' };
-  }
   return { allowed: true, replay: false, source: 'trial', grantId: access.grantId };
 }
 
@@ -87,6 +83,7 @@ export function decideQuestionRead({ userId, block, position, access }) {
     return { allowed: false, code: 'BLOCK_UNAVAILABLE' };
   }
   if (access?.kind === 'owner') return { allowed: true };
+  if (access?.kind === 'paid') return {allowed:true};
   if (block.source === 'trial') {
     return access?.kind === 'trial' && access.grantId === block.grantId
       ? { allowed: true } : { allowed: false, code: 'ACCESS_REQUIRED' };
@@ -100,3 +97,4 @@ export function canAdminister({ userId, ownerUserId, ownerActive, aal,
   return Boolean(userId && userId === ownerUserId && ownerActive === true &&
     aal === 'aal2' && sessionVerified === true);
 }
+
