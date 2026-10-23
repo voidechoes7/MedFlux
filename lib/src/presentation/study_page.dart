@@ -113,7 +113,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     if(_canLeave) return;
     await _pauseAndSave();
     _api.clearStudyMemory();
-    if(!mounted) return;
+    if(!mounted) { return; }
     setState(()=>_canLeave=true);
     WidgetsBinding.instance.addPostFrameCallback((_) { if(mounted) Navigator.of(context).pop(); });
   }

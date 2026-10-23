@@ -17,6 +17,6 @@ class ExplanationParts {
       content=next.outerHtml; next.remove();
     }
     element.remove();
-    return ExplanationParts(doc.nodes.map((n)=>n.outerHtml).join(),content);
+    return ExplanationParts(doc.outerHtml,content);
   }
 }

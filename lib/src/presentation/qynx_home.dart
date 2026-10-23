@@ -18,7 +18,7 @@ class QynxHome extends StatefulWidget {
   State<QynxHome> createState() => _QynxHomeState();
 }
 
-class _QynxHomeState extends State<QynxHome> {
+class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   late final QynxApi _api = QynxApi(Supabase.instance.client);
   Map<String, dynamic>? _account;
   Map<String, dynamic>? _catalog;
@@ -38,6 +38,7 @@ class _QynxHomeState extends State<QynxHome> {
   String? _error;
   bool _busy = false;
   Timer? _heartbeat;
+  bool _visible=true;
 
   List<dynamic> get _subjectRows =>
     (_catalog?['subjects'] as List?) ?? const [];
@@ -53,14 +54,19 @@ class _QynxHomeState extends State<QynxHome> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _refresh();
     _heartbeat=Timer.periodic(const Duration(seconds:60),(_) async {
+      if(!_visible) return;
       try { final account=await _api.me(); if(mounted) setState(()=>_account=account); } catch (_) { /* Next foreground refresh can retry. */ }
     });
   }
 
   @override
-  void dispose(){ _heartbeat?.cancel(); _api.close(); super.dispose(); }
+  void didChangeAppLifecycleState(AppLifecycleState state){ _visible=state==AppLifecycleState.resumed; }
+
+  @override
+  void dispose(){ WidgetsBinding.instance.removeObserver(this); _heartbeat?.cancel(); _api.close(); super.dispose(); }
 
   Future<void> _refresh() async {
     if (_busy) return;
