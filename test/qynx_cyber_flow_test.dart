@@ -36,8 +36,13 @@ void main(){
     await tester.pumpAndSettle();
     expect(find.text('75%'),findsWidgets);expect(tester.takeException(),isNull);
     final boundary=key.currentContext!.findRenderObject() as RenderRepaintBoundary;
-    final image=await boundary.toImage(pixelRatio:1);final data=await image.toByteData(format:ui.ImageByteFormat.png);
-    await tester.runAsync(() async {final path=File('build/review/cyber-${brightness.name}.png');await path.parent.create(recursive:true);await path.writeAsBytes(data!.buffer.asUint8List());});image.dispose();
+    await tester.runAsync(() async {
+      final image=await boundary.toImage(pixelRatio:1);
+      final data=await image.toByteData(format:ui.ImageByteFormat.png);
+      final path=File('build/review/cyber-${brightness.name}.png');
+      await path.parent.create(recursive:true);
+      await path.writeAsBytes(data!.buffer.asUint8List());image.dispose();
+    });
     // Selecting a dashboard subject starts a focused source, not every system.
     await tester.scrollUntilVisible(find.text('Microbiology'),150,scrollable:find.byType(Scrollable).first);
     await tester.tap(find.text('Microbiology'));await tester.pumpAndSettle();
