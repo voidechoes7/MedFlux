@@ -12,14 +12,15 @@ import 'package:qynx_qbank/src/presentation/study_page.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class QynxHome extends StatefulWidget {
-  const QynxHome({super.key});
+  const QynxHome({this.api,super.key});
+  final QynxApi? api;
 
   @override
   State<QynxHome> createState() => _QynxHomeState();
 }
 
 class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
-  late final QynxApi _api = QynxApi(Supabase.instance.client);
+  late final QynxApi _api = widget.api ?? QynxApi(Supabase.instance.client);
   Map<String, dynamic>? _account;
   Map<String, dynamic>? _catalog;
   Map<String, dynamic>? _progress;
