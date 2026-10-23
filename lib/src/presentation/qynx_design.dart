@@ -94,7 +94,7 @@ class QynxPanel extends StatelessWidget {
       borderRadius:BorderRadius.circular(22),
       border:Border.all(color:s.primary.withValues(alpha:.15)),
       boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:s.brightness==Brightness.dark? .12:.025),blurRadius:22,offset:const Offset(0,8))]),
-      child:Padding(padding:padding,child:child));
+      child:Material(type:MaterialType.transparency,child:Padding(padding:padding,child:child)));
   }
 }
 

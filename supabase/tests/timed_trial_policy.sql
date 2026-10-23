@@ -29,6 +29,12 @@ begin
   assert (select expires_at=expiry from public.qynx_trial_grants where user_id=u),'Expired trial restarted';
   result:=public.qynx_create_filtered_block(u,'exam',1,'expired-policy-'||u::text,o,null,null);
   assert result->>'error'='ACCESS_REQUIRED','Expired trial read allowed';
+  result:=public.qynx_change_access(o,o,u,'grant',1::smallint,'Rolled-back test');
+  assert not result ? 'error',result::text;
+  result:=public.qynx_set_trial_duration(o,o,u,300);
+  assert not result ? 'error',result::text;
+  assert (select status='active' and expires_at-starts_at=interval '5 minutes' from public.qynx_paid_access where user_id=u),'Timed paid account lost access early';
+  assert (select status='revoked' from public.qynx_trial_grants where user_id=u),'Old trial can revive after paid expiry';
   assert not has_function_privilege('authenticated','public.qynx_set_trial_duration(uuid,uuid,uuid,integer)','execute'),'Timed admin RPC exposed';
   assert not has_function_privilege('anon','public.qynx_register_visit(uuid,uuid,text,text)','execute'),'Automatic trial RPC exposed';
   raise exception using errcode='ZX001',message='Fixture rollback';
