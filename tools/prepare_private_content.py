@@ -19,6 +19,7 @@ import uuid
 import zipfile
 
 from audit_qynx_media import ImageSources, canonical_name, referenced_names
+from media_roles import roles
 
 MIME = {
     "jpeg": ("image/jpeg", ".jpg"),
@@ -242,7 +243,8 @@ def prepare(db_path, media_path, target, version, previous_manifest=None):
                 "explanationHtml": rewrite_html(row["explanation"], media_ids),
                 "references": citations[source_id],
                 "media": [media_meta[name] for name in sorted(used_media)],
-                "attachedMediaIds": attached_ids,
+                **roles(row["mediaName"], row["otherMedias"], row["question"],
+                        [answer["answerText"] for answer in answers[source_id]], media_ids),
                 "parentQuestionId": question_ids.get(parent),
                 "questionType": row["questionType"],
                 "questionFormatType": row["questionFormatType"],
@@ -320,3 +322,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
