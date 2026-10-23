@@ -1,0 +1,60 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:qynx_qbank/src/data/qynx_api.dart';
+import 'package:qynx_qbank/src/domain/explanation_parts.dart';
+import 'package:qynx_qbank/src/presentation/qynx_appearance.dart';
+import 'package:qynx_qbank/src/presentation/study_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+class Api implements QynxApi {
+  String mode='exam';
+  final clocks=<List<Object>>[];
+  @override Future<Map<String,dynamic>> block(String id) async => {'id':id,'mode':mode,'size':20,'status':'active','elapsedSeconds':120,'currentPosition':2,'attempts':[]};
+  @override Future<Map<String,dynamic>> question(String id,int position) async => {'position':position,'sourceId':55,'stemHtml':'<p>A clinical stem</p>','choices':[{'id':4,'html':'<p>Option one</p>'},{'id':8,'html':'<p>Option two</p>'}]};
+  @override Future<Map<String,dynamic>> saveClock(String id,int position,int elapsed,bool paused) async {clocks.add([position,elapsed,paused]); return {};}
+  @override Future<Map<String,dynamic>> answer(String id,int position,int selected) async => {'correctAnswerId':8,'explanationHtml':'<p>Clinical explanation</p><p><b>Educational objective:</b> The key learning point.</p>'};
+  @override void clearStudyMemory() {}
+  @override Future<void> warmBlock(String id) async {}
+  @override Future<void> preloadImages(String id,int position) async {}
+  @override Future<void> renewStudyLease() async {}
+  @override dynamic noSuchMethod(Invocation i)=>super.noSuchMethod(i);
+}
+Future<void> open(WidgetTester tester,Api api) async {
+  tester.view.physicalSize=const Size(390,844); tester.view.devicePixelRatio=1;
+  SharedPreferencesAsyncPlatform.instance=InMemorySharedPreferencesAsync.empty();
+  final appearance=QynxAppearance(SharedPreferencesAsync());
+  await tester.pumpWidget(MaterialApp(builder:(c,child)=>QynxAppearanceScope(appearance:appearance,child:child!),home:StudyPage(blockId:'clock-test',api:api)));
+  await tester.pumpAndSettle();
+}
+void main(){
+  test('objective is highlighted separately without losing explanation',(){
+    final parts=ExplanationParts.parse('<p>Main explanation</p><p><b>Educational objective:</b> Learn this.</p>');
+    expect(parts.body,contains('Main explanation')); expect(parts.body, isNot(contains('Learn this')));
+    expect(parts.objective,contains('Learn this'));
+  });
+  testWidgets('exam restores a 28 minute countdown and pauses without consuming time',(tester) async {
+    final api=Api(); await open(tester,api);
+    expect(find.text('28:00'),findsOneWidget); expect(find.text('Question 3 / 20'),findsOneWidget);
+    await tester.tap(find.byTooltip('Pause session')); await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds:12));
+    expect(find.text('28:00'),findsOneWidget); expect(find.text('Session paused'),findsOneWidget);
+    expect(api.clocks.last[2],true);
+    await tester.tap(find.text('Resume session')); await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds:3)); await tester.pump();
+    expect(find.text('27:57'),findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    tester.view.resetPhysicalSize(); tester.view.resetDevicePixelRatio();
+  });
+  testWidgets('wrong choice names the student answer and the distinct correct answer',(tester) async {
+    final api=Api()..mode='tutor'; await open(tester,api);
+    await tester.tap(find.text('A')); await tester.pump();
+    await tester.tap(find.text('Submit answer')); await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Incorrect answer'),200,scrollable:find.byType(Scrollable).first);
+    expect(find.text('Your answer: A'),findsOneWidget); expect(find.text('Correct answer: B'),findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Educational objective'),200,scrollable:find.byType(Scrollable).first);
+    expect(find.text('Educational objective'),findsOneWidget); expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink()); tester.view.resetPhysicalSize(); tester.view.resetDevicePixelRatio();
+  });
+}

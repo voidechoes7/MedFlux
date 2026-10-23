@@ -46,16 +46,15 @@ test('expired/revoked grants deny at exact boundary; another user cannot borrow 
   }, now }).kind, 'none');
 });
 
-test('trial has two 40-question mode slots with idempotent replay', () => {
+test('three-day trial supports focused variable-size blocks and idempotent replay', () => {
   const access = effectiveAccess({ userId: 'student', trial, now });
   const base = { userId: 'student', size: 40, idempotencyKey: 'key-1', access };
   assert.equal(decideCreateBlock({ ...base, mode: 'tutor' }).allowed, true);
   assert.equal(decideCreateBlock({ ...base, mode: 'exam',
     trialModesUsed: ['tutor'] }).allowed, true);
   assert.equal(decideCreateBlock({ ...base, mode: 'tutor',
-    trialModesUsed: ['tutor'] }).code, 'TRIAL_MODE_USED');
-  assert.equal(decideCreateBlock({ ...base, mode: 'tutor', size: 39 }).code,
-    'TRIAL_BLOCK_SIZE');
+    trialModesUsed: ['tutor'] }).allowed, true);
+  assert.equal(decideCreateBlock({ ...base, mode: 'tutor', size: 7 }).allowed, true);
   assert.deepEqual(decideCreateBlock({ ...base, mode: 'tutor',
     trialModesUsed: ['tutor'], existingRequest: {
       userId: 'student', mode: 'tutor', size: 40, blockId: 'b1',
@@ -81,3 +80,4 @@ test('question reads are scoped to the user, block and current grant', () => {
     position: 0, access: { kind: 'trial', grantId: 't2' } }).code,
   'ACCESS_REQUIRED');
 });
+

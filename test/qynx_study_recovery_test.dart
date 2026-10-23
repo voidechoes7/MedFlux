@@ -31,6 +31,16 @@ class _Api implements QynxApi {
     return {'note': value};
   }
   @override
+  Future<Map<String,dynamic>> saveClock(String id,int position,int elapsed,bool paused) => savePosition(id,position);
+  @override
+  void clearStudyMemory() {}
+  @override
+  Future<void> warmBlock(String id) async {}
+  @override
+  Future<void> preloadImages(String id,int position) async {}
+  @override
+  Future<void> renewStudyLease() async {}
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -66,3 +76,4 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 }
+

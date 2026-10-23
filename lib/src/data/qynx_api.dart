@@ -9,6 +9,65 @@ class QynxApi {
   QynxApi(this._client);
 
   final SupabaseClient _client;
+  final HttpClient _http = HttpClient()
+    ..connectionTimeout = const Duration(seconds: 15)
+    ..idleTimeout = const Duration(seconds: 30);
+  final _questions = <String, Map<String,dynamic>>{};
+  final _images = <String,Uint8List>{};
+  DateTime? _leaseUntil;
+  String? _memoryUser;
+  int _generation=0;
+  int _imageBytes=0;
+
+  void clearStudyMemory() {
+    _generation++;
+    _questions.clear(); _images.clear(); _imageBytes=0; _leaseUntil=null;
+  }
+  void close() { clearStudyMemory(); _http.close(force:true); }
+  bool get _memoryLive {
+    final user=_client.auth.currentUser?.id;
+    if(user==null || user!=_memoryUser || _leaseUntil==null || !DateTime.now().isBefore(_leaseUntil!)) {
+      clearStudyMemory(); _memoryUser=user; return false;
+    }
+    return true;
+  }
+  void _setLease(Map<String,dynamic> access) {
+    var until=DateTime.now().add(const Duration(seconds:60));
+    final expiry=DateTime.tryParse('${access['expiresAt'] ?? ''}');
+    if(expiry!=null && expiry.isBefore(until)) until=expiry;
+    _memoryUser=_client.auth.currentUser?.id;
+    _leaseUntil=until;
+  }
+  Future<void> renewStudyLease() async {
+    final access=await me();
+    if(!['owner','paid','trial'].contains(access['access'])) {
+      clearStudyMemory(); throw const QynxApiException('Your study access is no longer active.');
+    }
+    _setLease(access);
+  }
+  Future<void> warmBlock(String blockId) async {
+    final epoch=_generation;
+    final data=await _get('/v1/blocks/$blockId/prefetch');
+    if(epoch!=_generation) return;
+    _memoryUser=_client.auth.currentUser?.id;
+    _leaseUntil=DateTime.now().add(const Duration(seconds:60));
+    for(final q in data['questions'] as List? ?? const []) {
+      if(q is Map<String,dynamic> && q['position'] is int) _questions['$blockId/${q['position']}']=q;
+    }
+  }
+  Future<void> preloadImages(String blockId,int position) async {
+    final q=_questions['$blockId/$position'];
+    for(final m in q?['media'] as List? ?? const []) {
+      if(m is Map && '${m['mime']}'.startsWith('image/')) {
+        try { await media(blockId,position,m['id'] as String); } catch (_) { /* Visible image has retry. */ }
+      }
+    }
+  }
+  Future<Map<String,dynamic>> users({String search='',int offset=0}) =>
+    _get('/v1/admin/users?${Uri(queryParameters:{'search':search,'offset':'$offset'}).query}');
+  Future<Map<String,dynamic>> changeUserAccess({required String userId,required String action,int? months,String? reference}) =>
+    _request('POST','/v1/admin/access',{'userId':userId,'action':action,
+      if(months!=null) 'months':months,if(reference!=null) 'reference':reference});
 
   static const String workerUrl = String.fromEnvironment(
     'QYNX_WORKER_URL',
@@ -46,14 +105,18 @@ class QynxApi {
     if (subjectIds != null) 'subjectIds': subjectIds,
     if (systemIds != null) 'systemIds': systemIds,
   });
-  Future<Map<String, dynamic>> question(String blockId, int position) =>
-      _get('/v1/blocks/$blockId/items/$position');
+  Future<Map<String, dynamic>> question(String blockId, int position) async {
+    if(_memoryLive && _questions.containsKey('$blockId/$position')) return _questions['$blockId/$position']!;
+    return _get('/v1/blocks/$blockId/items/$position');
+  }
   Future<Map<String, dynamic>> blocks() => _get('/v1/blocks');
   Future<Map<String, dynamic>> block(String blockId) =>
       _get('/v1/blocks/$blockId');
   Future<Map<String, dynamic>> savePosition(String blockId, int position) =>
       _request('POST', '/v1/blocks/$blockId/position',
         {'position': position});
+  Future<Map<String,dynamic>> saveClock(String blockId,int position,int elapsed,bool paused) =>
+    _request('POST','/v1/blocks/$blockId/position',{'position':position,'elapsedSeconds':elapsed,'paused':paused});
   Future<Map<String, dynamic>> solution(String blockId, int position) =>
       _get('/v1/blocks/$blockId/items/$position/solution');
   Future<Map<String, dynamic>> finish(String blockId) =>
@@ -72,11 +135,13 @@ class QynxApi {
   Future<Uint8List> media(
     String blockId, int position, String mediaId, {int? start}
   ) async {
+    final cacheKey='$blockId/$position/$mediaId';
+    if(start==null && _memoryLive && _images.containsKey(cacheKey)) return _images[cacheKey]!;
+    final epoch=_generation;
     final session = _client.auth.currentSession;
     if (session == null) throw const QynxApiException('Sign in to continue.');
     final uri = mediaUri(blockId, position, mediaId);
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 15);
+    final client = _http;
     try {
       final request = await client.getUrl(uri);
       request.headers.set(HttpHeaders.authorizationHeader,
@@ -96,9 +161,13 @@ class QynxApi {
           throw const QynxApiException('The media response is too large.');
         }
       }
-      return bytes.takeBytes();
+      final result=bytes.takeBytes();
+      if(start==null && epoch==_generation && _memoryLive && _imageBytes+result.length<=30000000) {
+        _images[cacheKey]=result; _imageBytes+=result.length;
+      }
+      return result;
     } finally {
-      client.close(force: true);
+      // Reuse authenticated HTTPS connections; no HTTP disk cache is used.
     }
   }
 
@@ -123,14 +192,14 @@ class QynxApi {
   ) => _request('POST', '/v1/blocks/$blockId/items/$position/answer', {
     'selectedAnswer': selectedAnswer,
   });
-  Future<Map<String, dynamic>> setBookmark(
-      String blockId, int position, bool bookmarked) =>
-    _request('POST', '/v1/blocks/$blockId/items/$position/bookmark',
-      {'bookmarked': bookmarked});
-  Future<Map<String, dynamic>> saveNote(
-      String blockId, int position, String note) =>
-    _request('POST', '/v1/blocks/$blockId/items/$position/note',
-      {'note': note});
+  Future<Map<String, dynamic>> setBookmark(String blockId,int position,bool bookmarked) async {
+    final result=await _request('POST','/v1/blocks/$blockId/items/$position/bookmark',{'bookmarked':bookmarked});
+    _questions['$blockId/$position']?['bookmarked']=bookmarked; return result;
+  }
+  Future<Map<String, dynamic>> saveNote(String blockId,int position,String note) async {
+    final result=await _request('POST','/v1/blocks/$blockId/items/$position/note',{'note':note});
+    _questions['$blockId/$position']?['note']=result['note'] ?? ''; return result;
+  }
 
   Future<Map<String, dynamic>> _get(String path) =>
       _request('GET', path);
@@ -144,8 +213,7 @@ class QynxApi {
     if (uri.scheme != 'https') {
       throw const QynxApiException('The QYNX server address is invalid.');
     }
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 15);
+    final client = _http;
     int status;
     String body;
     try {
@@ -162,7 +230,7 @@ class QynxApi {
       body = await utf8.decoder.bind(response).join().timeout(
           const Duration(seconds: 15));
     } finally {
-      client.close(force: true);
+      // Reuse authenticated HTTPS connections; no HTTP disk cache is used.
     }
     if (status == 401) {
       throw const QynxApiException('Your session expired. Sign in again.');
@@ -207,3 +275,4 @@ class QynxApiException implements Exception {
   const QynxApiException(this.message);
   final String message;
 }
+
