@@ -42,12 +42,17 @@ jobs:
           package com.qynx.qynx_qbank
 
           import android.os.Bundle
+          import android.content.pm.ApplicationInfo
           import android.view.WindowManager
           import io.flutter.embedding.android.FlutterActivity
 
           class MainActivity : FlutterActivity() {
               override fun onCreate(savedInstanceState: Bundle?) {
-                  window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                  // Release builds protect QBank content. Debug review builds
+                  // permit screenshots so the owner can report visual issues.
+                  if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) == 0) {
+                      window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                  }
                   super.onCreate(savedInstanceState)
               }
           }
@@ -60,15 +65,15 @@ jobs:
           android = '{http://schemas.android.com/apk/res/android}'
           root.insert(0, ET.Element('uses-permission',
                                     {android + 'name': 'android.permission.INTERNET'}))
-          root.find('application').set(android + 'label', 'QYNX Preview')
+          root.find('application').set(android + 'label', 'QYNX Review')
           root.find('application').set(android + 'icon', '@drawable/qynx_logo')
           ET.register_namespace('android', 'http://schemas.android.com/apk/res/android')
           ET.ElementTree(root).write(path, encoding='unicode', xml_declaration=True)
           PY
           mkdir -p android/app/src/main/res/drawable
           cp assets/branding/qynx_logo.jpg android/app/src/main/res/drawable/qynx_logo.jpg
-          # The earlier debug key is unavailable. Use a distinct application ID so
-          # this build installs alongside the existing QYNX installation.
+          # Debug signing keys from prior builds are unavailable. Keep this
+          # screenshot-enabled review build alongside existing installations.
           python3 - <<'PY'
           from pathlib import Path
           gradle = Path('android/app/build.gradle.kts')
@@ -76,7 +81,7 @@ jobs:
           original = 'applicationId = "com.qynx.qynx_qbank"'
           assert source.count(original) == 1, 'Unexpected Flutter Android application ID'
           gradle.write_text(source.replace(
-              original, 'applicationId = "com.qynx.qynx_qbank.preview"'))
+              original, 'applicationId = "com.qynx.qynx_qbank.review"'))
           PY
       - name: Resolve dependencies
         run: flutter pub get
@@ -99,11 +104,11 @@ jobs:
           fi
           aapt="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name aapt -type f | sort -V | tail -1)"
           test -x "$aapt"
-          "$aapt" dump badging "$apk" | grep -q "package: name='com.qynx.qynx_qbank.preview'"
+          "$aapt" dump badging "$apk" | grep -q "package: name='com.qynx.qynx_qbank.review'"
           sha256sum "$apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: qynx-android-preview-debug
+          name: qynx-android-screenshots-debug
           path: build/app/outputs/flutter-apk/app-debug.apk
           retention-days: 3
           if-no-files-found: error
