@@ -1,7 +1,7 @@
 import { effectiveAccess, decideQuestionRead } from './access.mjs';
 
 // Enable only after the approved v2 trial migration is applied.
-const TRIAL_POLICY_READY = false;
+const TRIAL_POLICY_READY = true;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SAFE_HEADERS = {
@@ -123,7 +123,7 @@ async function changeAccess(request, actorId, env, base, fetcher) {
     return json({ error: 'INVALID_REQUEST' }, 400);
   }
   if (!body || !(UUID.test(body.userId ?? '') !== /^[A-HJ-NP-Z2-9]{12}$/.test(body.code ?? '')) ||
-      !['approve_trial','grant','renew','suspend','resume','revoke']
+      !['set_trial','approve_trial','grant','renew','suspend','resume','revoke']
         .includes(body.action) ||
       (['grant','renew'].includes(body.action) &&
         (![1,3,6].includes(body.months) ||
@@ -131,9 +131,11 @@ async function changeAccess(request, actorId, env, base, fetcher) {
           body.reference.length < 3 || body.reference.length > 100))) {
     return json({ error: 'INVALID_REQUEST' }, 400);
   }
+  if(body.action==='set_trial' && (!Number.isInteger(body.durationSeconds) || body.durationSeconds<60 || body.durationSeconds>2592000)) return json({error:'INVALID_REQUEST'},400);
   const account = body.userId ? {user_id: body.userId} : await lookupCode(body.code, env, base, fetcher);
   if (!account) return json({ error: 'ACCOUNT_NOT_FOUND' }, 404);
-  const rpc = new URL('/rest/v1/rpc/qynx_change_access', base);
+  const timed=body.action==='set_trial';
+  const rpc = new URL('/rest/v1/rpc/'+(timed?'qynx_set_trial_duration':'qynx_change_access'), base);
   const response = await fetcher(rpc, {
     method: 'POST',
     headers: {
@@ -142,11 +144,11 @@ async function changeAccess(request, actorId, env, base, fetcher) {
     },
     body: JSON.stringify({
       p_actor: actorId, p_owner: env.OWNER_USER_ID,
-      p_subject: account.user_id, p_action: body.action,
+      p_subject: account.user_id, ...(timed ? {p_seconds:body.durationSeconds} : {p_action: body.action,
       p_months: ['grant','renew'].includes(body.action) ?
         body.months : null,
       p_reference: typeof body.reference === 'string' ?
-        body.reference.slice(0, 100) : null,
+        body.reference.slice(0, 100) : null}),
     }),
     cache: 'no-store',
   });
@@ -479,12 +481,13 @@ function mediaIdsIn(markup) {
 function questionVisibleMediaIds(content) {
   const markup = [content.stemHtml,
     ...(content.choices ?? []).map((choice) => choice.html)].join(' ');
-  return new Set([...(content.attachedMediaIds ?? []),
+  return new Set([...(content.mediaRoleVersion === 2 ? content.attachedMediaIds ?? [] : []),
     ...mediaIdsIn(markup)]);
 }
 
 function questionMediaIds(content) {
   return new Set([...questionVisibleMediaIds(content),
+    ...(content.explanationMediaIds ?? []),
     ...mediaIdsIn(content.explanationHtml ?? '')]);
 }
 
@@ -510,7 +513,7 @@ async function question(userId, env, base, fetcher, blockId, index) {
     title: content.title, stemHtml: content.stemHtml,
     choices: cleanChoices, questionType: content.questionType,
     questionFormatType: content.questionFormatType,
-    attachedMediaIds: content.attachedMediaIds,
+    attachedMediaIds: content.mediaRoleVersion === 2 ? content.attachedMediaIds ?? [] : [],
     media: (content.media ?? []).filter(({ id }) =>
       questionVisibleMediaIds(content).has(id)).map(({ id, mime }) => ({ id, mime })),
   });
@@ -663,6 +666,8 @@ async function answer(request, userId, env, base, fetcher, blockId, index) {
     correctAnswerId: resolved.content.correctAnswerId,
     explanationHtml: resolved.content.explanationHtml,
     references: resolved.content.references,
+    attachedMediaIds: resolved.content.explanationMediaIds ?? [],
+    media: (resolved.content.media ?? []).map(({id,mime})=>({id,mime})),
   } : {};
   return json({
     selectedAnswer, answeredAt: result.answeredAt,
@@ -688,6 +693,8 @@ async function solution(userId, env, base, fetcher, blockId, index) {
     correctAnswerId: resolved.content.correctAnswerId,
     explanationHtml: resolved.content.explanationHtml,
     references: resolved.content.references,
+    attachedMediaIds: resolved.content.explanationMediaIds ?? [],
+    media: (resolved.content.media ?? []).map(({id,mime})=>({id,mime})),
   });
 }
 
@@ -808,19 +815,19 @@ async function prefetchBlock(userId,env,base,fetcher,blockId) {
       questions.push({id:q.id,sourceId:record.source_id,position:item.position,mode:block.mode,
         bookmarked:marks.some(m=>m.question_id===q.id),note:notes.find(n=>n.question_id===q.id)?.body ?? '',
         stemHtml:q.stemHtml,choices:q.choices.map(({id,html})=>({id,html})),
-        questionType:q.questionType,questionFormatType:q.questionFormatType,attachedMediaIds:q.attachedMediaIds,
+        questionType:q.questionType,questionFormatType:q.questionFormatType,attachedMediaIds:q.mediaRoleVersion===2?q.attachedMediaIds??[]:[],
         media:(q.media??[]).filter(({id})=>questionVisibleMediaIds(q).has(id)).map(({id,mime})=>({id,mime}))});
     }
   }
   await Promise.all(Array.from({length:4},()=>load()));
-  return json({questions:questions.sort((a,b)=>a.position-b.position),leaseSeconds:60});
+  return json({questions:questions.sort((a,b)=>a.position-b.position),leaseSeconds:60,expiresAt:access.expiresAt??null});
 }
 
 export async function handle(request, env, fetcher = fetch) {
   try {
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/health') {
-      return json({ status: 'ok', apiVersion: 5 });
+      return json({ status: 'ok', apiVersion: 6 });
     }
     if (request.method === 'GET' && url.pathname === '/auth/confirmed') {
       return new Response('<!doctype html><html lang="en"><meta charset="utf-8">' +
@@ -963,4 +970,5 @@ export async function handle(request, env, fetcher = fetch) {
 }
 
 export default { fetch: (request, env) => handle(request, env) };
+
 
