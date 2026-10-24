@@ -1,0 +1,19 @@
+{
+  "applicationId": "com.qynx.qbank",
+  "versionCode": 10,
+  "versionName": "0.7.0",
+  "certificateSha256": "cb097aff2cafbcbb8c4f1d91346c088fb52e2a9fff6473cea2bf69eda8be2462",
+  "apkSha256": "32cee9c003494291dc0600060a754884b4b7165331aac552f1fc45a728fc6354",
+  "sizeBytes": 22089632,
+  "previousVersionCode": null,
+  "buildSourceCommit": "532e9776f03dd7e4ccad8c8c22edb75281a4b668",
+  "pullRequestHead": "49ab588a5fccd7cfeca61b728ccf1245a724c9b9",
+  "workflowRun": 40100553466,
+  "workerTests": 34,
+  "flutterTests": 12,
+  "apiVersion": 7,
+  "signatureVerified": true,
+  "zipAlignment16kVerified": true,
+  "screenshotsAllowed": true,
+  "deviceAcceptance": "Owner phone installation remains to be confirmed"
+}

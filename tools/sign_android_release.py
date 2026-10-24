@@ -2,7 +2,6 @@
 import argparse
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
 import subprocess
@@ -24,10 +23,11 @@ def package_info(aapt, apk):
 
 def certificate(jar, apk):
     result = run('java', '-jar', jar, 'verify', '--verbose', '--print-certs', apk)
-    digests = re.findall(r'Signer #\d+ certificate SHA-256 digest: ([0-9a-fA-F]+)', result)
-    if len(digests) != 1:
+    digests = {value.lower() for value in re.findall(
+        r'(?m)^(?:Signer #\d+|V[\d.]+ Signer):? certificate SHA-256 digest: ([0-9a-fA-F]+)', result)}
+    if not re.search(r'(?m)^Number of signers: 1$', result) or len(digests) != 1:
         raise ValueError('Expected exactly one verified release signer')
-    return digests[0].lower()
+    return next(iter(digests))
 
 
 def main():
@@ -68,7 +68,6 @@ def main():
         signed = Path(temporary) / 'signed.apk'
         run('java', '-jar', jar, 'sign', '--ks', args.keystore,
             '--ks-key-alias', identity['keyAlias'], '--ks-pass', 'file:' + str(args.password_file.resolve()),
-            '--key-pass', 'file:' + str(args.password_file.resolve()),
             '--v4-signing-enabled', 'false', '--out', signed, args.apk)
         if certificate(jar, signed) != identity['certificateSha256']:
             raise ValueError('Signing certificate is not the retained QYNX identity')
