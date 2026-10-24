@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory() as d:
     markup=a[1] or ''
     shape=re.sub(r'>[^<]+', '>TEXT',markup)
     print(json.dumps({'answerId':a[0],'length':len(markup),'shape':shape[:1200]}))
-  if r['id'] in (7215,15425):
+  if r['id'] in (7214,7215,15425):
    from html.parser import HTMLParser
    class Links(HTMLParser):
     def handle_starttag(self,tag,attrs):
@@ -43,7 +43,8 @@ with tempfile.TemporaryDirectory() as d:
  if r['id']==13911:
    print(json.dumps({'item':13911,'stem_images':len(stem),'choice_images':len(choice),'explanation_images':len(explanation),'main_in_stem':main in stem,'main_in_explanation':main in explanation,'others':len(others),'others_in_explanation':len(others&explanation),'others_unreferenced':len(others-(stem|choice|explanation))}))
  print(json.dumps(dict(counts),sort_keys=True))
- for item,qid in [(7215,'bbb717f5-2685-5c3a-a0c1-36a8d09fdce1'),(15425,'900e4092-061a-57a4-a563-23752485a053')]:
+ print(json.dumps({'selfParents':[r[0] for r in c.execute('select id from Questions where parentQId=id')]}))
+ for item,qid in [(7214,'f710bf2c-893d-52b4-bbd2-8ec468345e66'),(7215,'bbb717f5-2685-5c3a-a0c1-36a8d09fdce1'),(15425,'900e4092-061a-57a4-a563-23752485a053')]:
   obj=s3.get_object(Bucket='qynx-content-dev',Key=f'private/v1/questions/{qid}.json')
   content=json.loads(obj['Body'].read())
   print(json.dumps({'item':item,'objectBytes':obj['ContentLength'],'parentQuestionId':content.get('parentQuestionId'),
