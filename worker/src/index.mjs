@@ -1,4 +1,4 @@
-import { withCaseContext } from './case-context.mjs';
+import { withCaseContext, CaseContextError } from './case-context.mjs';
 import { effectiveAccess, decideQuestionRead } from './access.mjs';
 
 // Enable only after the approved v2 trial migration is applied.
@@ -813,7 +813,7 @@ async function prefetchBlock(userId,env,base,fetcher,blockId) {
     rows(base,env,'qynx_catalog_questions','id,source_id,r2_object_key,published',{id:filter,limit:'40'},fetcher),
     rows(base,env,'qynx_notes','question_id,body',{user_id:`eq.${userId}`,question_id:filter,limit:'40'},fetcher),
     rows(base,env,'qynx_bookmarks','question_id',{user_id:`eq.${userId}`,question_id:filter,limit:'40'},fetcher)]);
-  const questions=[]; let next=0;
+  const questions=[]; const unavailablePositions=[]; let next=0;
   async function load() {
     while(next<items.length) {
       const item=items[next++]; const record=records.find(q=>q.id===item.question_id);
@@ -822,7 +822,8 @@ async function prefetchBlock(userId,env,base,fetcher,blockId) {
       if(!object || object.size>200000) continue;
       let q=await object.json();
       if(q.id!==item.question_id || !Array.isArray(q.choices)) continue;
-      q=await enrichCase(q,env,base,fetcher);
+      try { q=await enrichCase(q,env,base,fetcher); }
+      catch { unavailablePositions.push(item.position); continue; }
       questions.push({id:q.id,sourceId:record.source_id,position:item.position,mode:block.mode,
         bookmarked:marks.some(m=>m.question_id===q.id),note:notes.find(n=>n.question_id===q.id)?.body ?? '',
         stemHtml:q.stemHtml,choices:q.choices.map(({id,html})=>({id,html})),
@@ -831,14 +832,14 @@ async function prefetchBlock(userId,env,base,fetcher,blockId) {
     }
   }
   await Promise.all(Array.from({length:4},()=>load()));
-  return json({questions:questions.sort((a,b)=>a.position-b.position),leaseSeconds:60,expiresAt:access.expiresAt??null});
+  return json({questions:questions.sort((a,b)=>a.position-b.position),unavailablePositions:unavailablePositions.sort((a,b)=>a-b),leaseSeconds:60,expiresAt:access.expiresAt??null});
 }
 
 export async function handle(request, env, fetcher = fetch) {
   try {
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/health') {
-      return json({ status: 'ok', apiVersion: 7 });
+      return json({ status: 'ok', apiVersion: 8 });
     }
     if (request.method === 'GET' && url.pathname === '/auth/confirmed') {
       return new Response('<!doctype html><html lang="en"><meta charset="utf-8">' +
@@ -908,13 +909,13 @@ export async function handle(request, env, fetcher = fetch) {
     const limit = await env.QYNX_RATE.limit({ key: userId });
     if (!limit.success) return json({ error: 'RATE_LIMITED' }, 429);
     if (deleteRoute || url.pathname === '/v1/progress/reset') {
-      return manageStudy(request, userId, env, base, fetcher, deleteRoute?.[1]);
+      return await manageStudy(request, userId, env, base, fetcher, deleteRoute?.[1]);
     }
     if (adminLookup || url.pathname === '/v1/admin/access' || url.pathname === '/v1/admin/users') {
       if (!await ownerAuthorized(request, userId, env, base, fetcher)) {
         return json({ error: 'FORBIDDEN' }, 403);
       }
-      if (url.pathname === '/v1/admin/users') return ownerUsers(url,userId,env,base,fetcher);
+      if (url.pathname === '/v1/admin/users') return await ownerUsers(url,userId,env,base,fetcher);
       if (adminLookup) {
         const account = await lookupCode(adminLookup[1], env, base, fetcher);
         return account
@@ -922,59 +923,60 @@ export async function handle(request, env, fetcher = fetch) {
             codeExpiresAt: account.order_code_expires_at })
           : json({ error: 'ACCOUNT_NOT_FOUND' }, 404);
       }
-      return changeAccess(request, userId, env, base, fetcher);
+      return await changeAccess(request, userId, env, base, fetcher);
     }
     if (request.method === 'POST' && url.pathname === '/v1/link-code') {
-      return linkCode(userId, env, base, fetcher);
+      return await linkCode(userId, env, base, fetcher);
     }
     if (answerItem) {
-      return answer(request, userId, env, base, fetcher,
+      return await answer(request, userId, env, base, fetcher,
         answerItem[1], answerItem[2]);
     }
     if (flagItem) {
-      return updateStudyFlag(request, userId, env, base, fetcher,
+      return await updateStudyFlag(request, userId, env, base, fetcher,
         flagItem[1], flagItem[2], flagItem[3]);
     }
     if (reviewRoute) {
-      return review(userId, reviewRoute[1], env, base, fetcher);
+      return await review(userId, reviewRoute[1], env, base, fetcher);
     }
     if (findRoute) {
-      return findQuestion(userId, findRoute[1], env, base, fetcher);
+      return await findQuestion(userId, findRoute[1], env, base, fetcher);
     }
     if (finishRoute) {
-      return finishBlock(userId, env, base, fetcher, finishRoute[1]);
+      return await finishBlock(userId, env, base, fetcher, finishRoute[1]);
     }
     if (positionRoute) {
-      return savePosition(request, userId, env, base, fetcher,
+      return await savePosition(request, userId, env, base, fetcher,
         positionRoute[1]);
     }
-    if (prefetchRoute) return prefetchBlock(userId,env,base,fetcher,prefetchRoute[1]);
+    if (prefetchRoute) return await prefetchBlock(userId,env,base,fetcher,prefetchRoute[1]);
     if (request.method === 'POST') {
-      return createBlock(request, userId, env, base, fetcher);
+      return await createBlock(request, userId, env, base, fetcher);
     }
     if (url.pathname === '/v1/blocks') {
-      return blockSummary(userId, env, base, fetcher);
+      return await blockSummary(userId, env, base, fetcher);
     }
     if (blockRoute) {
-      return blockSummary(userId, env, base, fetcher, blockRoute[1]);
+      return await blockSummary(userId, env, base, fetcher, blockRoute[1]);
     }
     if (solutionItem) {
-      return solution(userId, env, base, fetcher,
+      return await solution(userId, env, base, fetcher,
         solutionItem[1], solutionItem[2]);
     }
     if (mediaItem) {
       // A media range is request metadata; it is never accepted from JSON.
-      return media(userId, env, base, fetcher,
+      return await media(userId, env, base, fetcher,
         mediaItem[1], mediaItem[2], mediaItem[3],
         request.headers.get('Range'));
     }
-    if (item) return question(userId, env, base, fetcher,
+    if (item) return await question(userId, env, base, fetcher,
       item[1], item[2]);
-    if (url.pathname === '/v1/me') return me(userId, env, base, fetcher, request);
-    if (url.pathname === '/v1/catalog') return catalog(env, base, fetcher);
-    if (url.pathname === '/v1/progress') return progress(userId, env, base, fetcher);
+    if (url.pathname === '/v1/me') return await me(userId, env, base, fetcher, request);
+    if (url.pathname === '/v1/catalog') return await catalog(env, base, fetcher);
+    if (url.pathname === '/v1/progress') return await progress(userId, env, base, fetcher);
     return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
-  } catch {
+  } catch (error) {
+    if(error instanceof CaseContextError) return json({error:'CASE_CONTEXT_UNAVAILABLE'},422);
     // Never reflect an upstream response, token, object key, or secret.
     return json({ error: 'SERVICE_UNAVAILABLE' }, 503);
   }

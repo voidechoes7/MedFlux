@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - 'android-release.json'
+      - 'pubspec.yaml'
       - 'tools/prepare_android_release.py'
       - 'tools/sign_android_release.py'
       - '.github/workflows/qynx-android-dev.yml'
@@ -40,10 +41,12 @@ jobs:
         run: flutter pub get
       - name: Verify private question API
         run: node --test worker/test/*.test.mjs
+      - name: Verify exhibit conversion and media roles
+        run: python3 tools/test_media_links.py
       - name: Analyze active QYNX client
         run: flutter analyze --no-pub lib/main.dart lib/src/data/qynx_api.dart lib/src/presentation/qynx_design.dart lib/src/presentation/qynx_appearance.dart lib/src/presentation/qynx_settings.dart lib/src/presentation/theme.dart lib/src/presentation/widgets/glass_dock.dart lib/src/presentation/qynx_home.dart lib/src/presentation/study_page.dart lib/src/presentation/study_tools.dart lib/src/presentation/admin_page.dart lib/src/domain/qynx_catalog.dart lib/src/domain/lab_reference.dart lib/src/domain/explanation_parts.dart
       - name: Verify study, table answers, access, filters and theme updates
-        run: flutter test --no-pub test/qynx_appearance_scope_test.dart test/qynx_catalog_test.dart test/qynx_study_recovery_test.dart test/qynx_study_tools_test.dart test/qynx_feedback_clock_test.dart test/qynx_cyber_flow_test.dart
+        run: flutter test --no-pub test/qynx_appearance_scope_test.dart test/qynx_catalog_test.dart test/qynx_study_recovery_test.dart test/qynx_study_tools_test.dart test/qynx_feedback_clock_test.dart test/qynx_cyber_flow_test.dart test/qynx_exhibit_glass_test.dart
       - name: Build optimized unsigned APK
         run: flutter build apk --release --target-platform android-arm64 --no-pub
       - name: Verify identity, contents, release mode and alignment

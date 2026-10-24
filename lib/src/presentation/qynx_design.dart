@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'dart:ui';
+import 'package:qynx_qbank/src/presentation/widgets/glass_dock.dart';
 
 const qynxInk = Color(0xFF1C3447);
 const qynxBlue = Color(0xFF245C83);
@@ -148,39 +148,15 @@ class QynxMetric extends StatelessWidget {
 }
 
 class QynxDock extends StatelessWidget {
-  const QynxDock({required this.selected, required this.onSelect, super.key});
+  const QynxDock({required this.selected,required this.onSelect,super.key});
   final int selected;
   final ValueChanged<int> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    const tabs = [
-      (Icons.home_rounded, 'Home'),
-      (Icons.menu_book_rounded, 'QBank'),
-      (Icons.add_circle_outline_rounded, 'Test'),
-      (Icons.insights_rounded, 'Progress'),
-    ];
-    final s=Theme.of(context).colorScheme;
-    final dark=s.brightness==Brightness.dark;
-    return SafeArea(top:false,child:Padding(padding:const EdgeInsets.fromLTRB(16,8,16,8),
-      child:ClipRRect(borderRadius:BorderRadius.circular(26),child:BackdropFilter(
-        filter:ImageFilter.blur(sigmaX:26,sigmaY:26),child:Container(
-          decoration:BoxDecoration(color:s.surface.withValues(alpha:dark? .66:.70),
-            borderRadius:BorderRadius.circular(26),border:Border.all(color:s.primary.withValues(alpha:.24))),
-          padding:const EdgeInsets.symmetric(horizontal:6,vertical:7),
-          child:Row(children:[for(var i=0;i<tabs.length;i++) Expanded(child:Semantics(
-            selected:selected==i,button:true,label:tabs[i].$2,child:InkWell(
-              borderRadius:BorderRadius.circular(20),onTap:()=>onSelect(i),
-              child:AnimatedContainer(duration:MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:220),
-                padding:const EdgeInsets.symmetric(vertical:9),decoration:BoxDecoration(
-                  borderRadius:BorderRadius.circular(20),
-                  gradient:selected==i?LinearGradient(colors:[s.primary.withValues(alpha:.19),s.tertiary.withValues(alpha:.13)]):null,
-                  border:Border.all(color:selected==i?s.primary.withValues(alpha:.35):Colors.transparent)),
-                child:Column(mainAxisSize:MainAxisSize.min,children:[
-                  Icon(tabs[i].$1,color:selected==i?s.primary:s.onSurfaceVariant,size:23),
-                  const SizedBox(height:5),Text(tabs[i].$2,style:TextStyle(fontSize:11,
-                    color:selected==i?s.primary:s.onSurfaceVariant,fontWeight:selected==i?FontWeight.w700:FontWeight.w400)),
-                ])))))]),
-        )))));
-  }
+  @override Widget build(BuildContext context)=>SafeArea(top:false,child:GlassDock(
+    selectedIndex:selected,onSelected:onSelect,destinations:const [
+      GlassDestination('Home',Icons.home_rounded),
+      GlassDestination('QBank',Icons.menu_book_rounded),
+      GlassDestination('Test',Icons.add_circle_outline_rounded),
+      GlassDestination('Progress',Icons.insights_rounded),
+    ],
+  ));
 }

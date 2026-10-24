@@ -20,6 +20,7 @@ import zipfile
 
 from audit_qynx_media import ImageSources, canonical_name, referenced_names
 from media_roles import roles
+from media_links import rewrite_media_links
 
 MIME = {
     "jpeg": ("image/jpeg", ".jpg"),
@@ -101,7 +102,7 @@ def rewrite_html(markup, media_ids):
             raise ValueError("A question references unavailable or external media.")
         return (match.group(1) + match.group("quote") +
                 "qynx-media:" + media_ids[name] + match.group("quote"))
-    return MEDIA_TAG.sub(replace, markup or "")
+    return rewrite_media_links(MEDIA_TAG.sub(replace, markup or ""), media_ids)
 
 
 def write_json(path, data):

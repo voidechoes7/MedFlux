@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:qynx_qbank/src/presentation/widgets/study_glass_bar.dart';
 import 'dart:typed_data';
 import 'dart:math' as math;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -47,6 +48,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
   String? _solutionError;
   String? _explanationSource;
   ExplanationParts? _explanationParts;
+  DialogRoute<void>? _exhibitRoute;
   final _imageLoads=<String,Future<Uint8List>>{};
   int _displayImageBytes=0;
   void _clearDisplayMedia() { _imageLoads.clear(); _displayImageBytes=0; }
@@ -161,7 +163,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
       }
       final expiry=_api.accessExpiresAt;
       if(_foreground && _question!=null && expiry!=null && !DateTime.now().isBefore(expiry)) {
-        _clearDisplayMedia(); _api.clearStudyMemory(); _prefetched=false;
+        _closeExhibit(); _clearDisplayMedia(); _api.clearStudyMemory(); _prefetched=false;
         setState(() { _paused=true; _question=null; _feedback=null; _error='Your study access has expired. Contact the owner to continue.'; });
         _updateClock();
       }
@@ -179,6 +181,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
+      _closeExhibit();
       _foreground = false;
       unawaited(_pauseAndSave());
       _clearDisplayMedia(); _api.clearStudyMemory(); _prefetched=false;
@@ -256,6 +259,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
 
   Future<void> _loadQuestion(int position) async {
     _clearDisplayMedia();
+    _closeExhibit();
     if (_scroll.hasClients) _scroll.jumpTo(0);
     if (_busy && _block == null) return;
     unawaited(_persistClock());
@@ -443,8 +447,41 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     }
   }
 
+  void _closeExhibit() {
+    final route=_exhibitRoute; _exhibitRoute=null;
+    if(route!=null && route.isActive) route.navigator?.removeRoute(route);
+  }
+  Future<void> _showExhibit(String? link) async {
+    if(link==null || !link.startsWith('qynx-media:') || !_foreground || _paused) return;
+    final id=link.substring('qynx-media:'.length);
+    final metadata=[...(_question?['media'] as List? ?? const []),...(_feedback?['media'] as List? ?? const [])];
+    final entry=metadata.whereType<Map>().where((m)=>m['id']==id).firstOrNull;
+    if(entry==null) return;
+    _closeExhibit();
+    final position=_position;
+    final route=DialogRoute<void>(context:context,builder:(dialog)=>Scaffold(
+      backgroundColor:Theme.of(dialog).colorScheme.surfaceContainerLowest,
+      appBar:AppBar(automaticallyImplyLeading:false,title:const Text('Exhibit'),actions:[
+        IconButton(tooltip:'Close exhibit',onPressed:()=>Navigator.of(dialog).pop(),icon:const Icon(Icons.close_rounded)),
+      ]),
+      body:SafeArea(child:Column(children:[
+        const Padding(padding:EdgeInsets.all(10),child:Text('Pinch to zoom · Drag to inspect')),
+        Expanded(child:'${entry['mime']}'.startsWith('image/')
+          ? InteractiveViewer(minScale:1,maxScale:6,boundaryMargin:const EdgeInsets.all(40),
+              child:Center(child:_QuestionMedia(api:_api,blockId:widget.blockId,position:position,mediaId:id,load:()=>_displayImage(id))))
+          : _StreamMedia(api:_api,blockId:widget.blockId,position:position,mediaId:id,audioOnly:entry['mime']=='audio/mpeg')),
+      ])),
+    ));
+    _exhibitRoute=route;
+    await Navigator.of(context).push(route);
+    if(identical(_exhibitRoute,route)) _exhibitRoute=null;
+  }
+
   Widget _html(String value) => Html(
     data: value,
+    onLinkTap:(url,attributes,element)=>_showExhibit(url),
+    style:{'body':Style(fontSize:FontSize(16),lineHeight:LineHeight(1.48),color:Theme.of(context).colorScheme.onSurface),
+      'a':Style(color:Theme.of(context).colorScheme.primary,textDecoration:TextDecoration.underline)},
     extensions: [
       TagWrapExtension(tagsToWrap:{'table'},builder:(child)=>SingleChildScrollView(scrollDirection:Axis.horizontal,child:child)),
       TableHtmlExtension(),
@@ -456,6 +493,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
           api: _api, blockId: widget.blockId, position: _position,
           mediaId: src.substring('qynx-media:'.length),
           load:()=>_displayImage(src.substring('qynx-media:'.length)),
+          onOpen:()=>_showExhibit(src),
         );
       }),
     ],
@@ -527,6 +565,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
           else if (!inline.contains('qynx-media:${entry['id']}'))
             _QuestionMedia(
               load:()=>_displayImage(entry['id'] as String),
+              onOpen:()=>_showExhibit('qynx-media:${entry['id']}'),
               key: ValueKey('${widget.blockId}-$_position-${entry['id']}'),
               api: _api, blockId: widget.blockId, position: _position,
               mediaId: entry['id'] as String,
@@ -555,7 +594,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     final selected = _selected == answerId;
     final color = correct ? (dark ? const Color(0xFF163F31) : const Color(0xFFE5F4EA))
       : wrong ? (dark ? const Color(0xFF542A2E) : const Color(0xFFFCE8E6))
-      : selected ? scheme.primaryContainer : scheme.surface;
+      : selected ? Color.alphaBlend(scheme.primary.withValues(alpha:.14),scheme.surfaceContainerLowest) : scheme.surfaceContainerLow;
     final border = correct ? const Color(0xFF2D8A57)
       : wrong ? const Color(0xFFC74440)
       : selected ? scheme.primary : scheme.outlineVariant;
@@ -564,7 +603,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     final html = '${choice['html'] ?? ''}';
     return Padding(key:ValueKey('option-$_position-$answerId'),padding: const EdgeInsets.only(bottom: 9),
       child: Material(color: color,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18),
           side: BorderSide(color: border, width: selected || correct || wrong ? 1.5 : 1)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -573,7 +612,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
             if (_strikeMode) { _strike(answerId); return; }
             setState(() { _struck.remove(answerId); _selected = answerId; });
           },
-          child: Padding(padding: const EdgeInsets.fromLTRB(13, 10, 6, 10),
+          child: Padding(padding: const EdgeInsets.fromLTRB(14, 13, 6, 13),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Container(width: 32, height: 32,
                 alignment: Alignment.center,
@@ -625,8 +664,8 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
       appBar: AppBar(
         leading:IconButton(tooltip:'Save and leave',onPressed:_leave,icon:const Icon(Icons.arrow_back)),
         titleSpacing: 0,
-        title: Text('Question ${_position + 1} / $size',
-          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+        title: FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,child:Text('Question ${_position + 1} / $size',
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
         actions: [
           IconButton(tooltip:_paused?'Resume session':'Pause session',onPressed:finished?null:_togglePause,icon:Icon(_paused?Icons.play_arrow_rounded:Icons.pause_rounded)),
           ValueListenableBuilder<int>(valueListenable: _clock,
@@ -680,11 +719,11 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
             LinearProgressIndicator(value: size == 0 ? 0 :
               (_position + 1) / size, minHeight: 3),
           ]))),
-      bottomNavigationBar: Material(
-        color: scheme.surface,
-        child: SafeArea(top: false,
-          child: Padding(padding: const EdgeInsets.fromLTRB(8, 7, 12, 8),
-            child: Row(children: [
+      extendBody:true,
+      bottomNavigationBar: StudyGlassBar(
+        onPrevious:_busy || _paused || _position==0?null:()=>_loadQuestion(_position-1),
+        onNext:_busy || _paused || _position+1>=size?null:()=>_loadQuestion(_position+1),
+        child: Row(children: [
               IconButton(tooltip: 'Previous question',
                 onPressed: _busy || _position == 0 ? null :
                   () => _loadQuestion(_position - 1),
@@ -703,11 +742,11 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
                   : last ? (finished ? _leave : _finish)
                   : () => _loadQuestion(_position + 1),
                 child: Text(primaryLabel))),
-            ])))),
+            ])),
       body: Align(alignment: Alignment.topCenter,
         child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 980),
           child: ListView(controller: _scroll,
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 30),
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 140),
             children: [
               if(_paused && !finished) Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(children:[
                 Text(_timeExpired?'Time is up':'Session paused',style:Theme.of(context).textTheme.titleLarge),
@@ -900,10 +939,11 @@ class _StreamMediaState extends State<_StreamMedia> {
 
 class _QuestionMedia extends StatefulWidget {
   const _QuestionMedia({
-    this.load,required this.api, required this.blockId,
+    this.load,this.onOpen,required this.api, required this.blockId,
     required this.position, required this.mediaId, super.key,
   });
   final Future<Uint8List> Function()? load;
+  final VoidCallback? onOpen;
   final QynxApi api;
   final String blockId;
   final int position;
@@ -937,12 +977,12 @@ class _QuestionMediaState extends State<_QuestionMedia> with AutomaticKeepAliveC
           padding: EdgeInsets.symmetric(vertical: 12),
           child: LinearProgressIndicator());
       }
-      return RepaintBoundary(child: Image.memory(snapshot.data!, fit: BoxFit.contain,
+      return GestureDetector(onTap:widget.onOpen,child:RepaintBoundary(child: Image.memory(snapshot.data!, fit: BoxFit.contain,
         cacheWidth: (MediaQuery.sizeOf(context).width*MediaQuery.devicePixelRatioOf(context)).round().clamp(320,1800),
         gaplessPlayback:true,
         errorBuilder: (context, error, stack) =>
           const Text('Unsupported media.'),
-      ));
+      )));
     },
   );
   }

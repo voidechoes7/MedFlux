@@ -17,5 +17,6 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: node --test worker/test/*.test.mjs
+      - run: python3 tools/test_media_links.py
       - run: flutter analyze --no-pub lib/main.dart lib/src/presentation/study_page.dart lib/src/presentation/qynx_home.dart lib/src/presentation/qynx_design.dart lib/src/presentation/qynx_appearance.dart lib/src/presentation/theme.dart
-      - run: flutter test --no-pub test/qynx_appearance_scope_test.dart test/qynx_catalog_test.dart test/qynx_study_recovery_test.dart test/qynx_study_tools_test.dart test/qynx_feedback_clock_test.dart test/qynx_cyber_flow_test.dart
+      - run: flutter test --no-pub test/qynx_appearance_scope_test.dart test/qynx_catalog_test.dart test/qynx_study_recovery_test.dart test/qynx_study_tools_test.dart test/qynx_feedback_clock_test.dart test/qynx_cyber_flow_test.dart test/qynx_exhibit_glass_test.dart

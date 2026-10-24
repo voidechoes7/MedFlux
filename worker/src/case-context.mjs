@@ -1,11 +1,15 @@
 // Load clinical ancestors only; never include preceding answers or solutions.
+export class CaseContextError extends Error {}
 export async function withCaseContext(content,load){
  const seen=new Set([content.id]); const ancestors=[]; let child=content;
  while(child.parentQuestionId){
+  // The source uses a self-parent as the first-item marker in 26 cases.
+  // It terminates the chain; a cycle involving different items is invalid.
+  if(child.parentQuestionId===child.id) break;
   const id=child.parentQuestionId;
-  if(!/^[0-9a-f-]{36}$/i.test(id)||seen.has(id)||ancestors.length>=8) throw new Error('Invalid case chain');
+  if(!/^[0-9a-f-]{36}$/i.test(id)||seen.has(id)||ancestors.length>=8) throw new CaseContextError('Invalid case chain');
   seen.add(id); const parent=await load(id);
-  if(!parent||parent.id!==id) throw new Error('Clinical context unavailable');
+  if(!parent||parent.id!==id) throw new CaseContextError('Clinical context unavailable');
   ancestors.unshift(parent); child=parent;
  }
  if(!ancestors.length)return content;

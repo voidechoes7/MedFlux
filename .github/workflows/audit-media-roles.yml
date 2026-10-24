@@ -1,7 +1,7 @@
 name: Audit private media roles
 on:
   pull_request:
-    paths: ['tools/audit_media_roles.py', '.github/workflows/audit-media-roles.yml']
+    paths: ['tools/audit_media_roles.py', 'tools/media_links.py', 'tools/audit_qynx_media.py', 'tools/repair_linked_exhibits.py', '.github/workflows/audit-media-roles.yml']
 permissions:
   contents: read
 jobs:
@@ -20,4 +20,6 @@ jobs:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-        run: python tools/audit_media_roles.py
+        run: |
+          python tools/audit_media_roles.py
+          if [ -f tools/repair_linked_exhibits.py ]; then python tools/repair_linked_exhibits.py --check; fi

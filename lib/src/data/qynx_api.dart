@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -204,8 +205,17 @@ class QynxApi {
     _questions['$blockId/$position']?['note']=result['note'] ?? ''; return result;
   }
 
-  Future<Map<String, dynamic>> _get(String path) =>
-      _request('GET', path);
+  Future<Map<String, dynamic>> _get(String path) async {
+    // Retry only reads. Answers and administrative mutations are never replayed.
+    for(var attempt=0;;attempt++) {
+      try { return await _request('GET',path); }
+      on QynxApiException catch(error) {
+        if(!error.retryable || attempt>=1) rethrow;
+      } on SocketException { if(attempt>=1) rethrow; }
+      on TimeoutException { if(attempt>=1) rethrow; }
+      await Future<void>.delayed(const Duration(milliseconds:350));
+    }
+  }
 
   Future<Map<String, dynamic>> _request(
     String method, String path, [Map<String, dynamic>? payload]
@@ -238,8 +248,11 @@ class QynxApi {
     if (status == 401) {
       throw const QynxApiException('Your session expired. Sign in again.');
     }
-    if (status == 503) {
-      throw const QynxApiException('The question service is being configured.');
+    if (status >= 500) {
+      throw const QynxApiException('The question service could not respond. Your progress is saved. Please retry.',retryable:true);
+    }
+    if(status == 422) {
+      throw const QynxApiException('The clinical context for this item is unavailable. Your progress is saved; you can return using the question navigator.');
     }
     if (status == 403) {
       throw const QynxApiException(
@@ -259,7 +272,7 @@ class QynxApi {
     }
     if (status == 429) {
       throw const QynxApiException(
-        'You reached the block limit for the past 24 hours.');
+        'Too many requests at once. Wait a moment, then retry.');
     }
     if (status != 200 && status != 201) {
       throw const QynxApiException('The QYNX service is unavailable.');
@@ -275,8 +288,9 @@ class QynxApi {
 }
 
 class QynxApiException implements Exception {
-  const QynxApiException(this.message);
+  const QynxApiException(this.message,{this.retryable=false});
   final String message;
+  final bool retryable;
 }
 
 
