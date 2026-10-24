@@ -86,6 +86,8 @@ void main(){
   });
   testWidgets('wrong choice names the student answer and the distinct correct answer',(tester) async {
     final api=Api()..mode='tutor'; await open(tester,api);
+    expect(find.textContaining('Respiratory rate increased',findRichText:true),findsOneWidget);
+    expect(find.textContaining('Tidal volume decreased',findRichText:true),findsOneWidget);
     await tester.tap(find.text('A')); await tester.pump();
     await tester.tap(find.text('Submit answer')); await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Incorrect answer'),200,scrollable:find.byType(Scrollable).first);
