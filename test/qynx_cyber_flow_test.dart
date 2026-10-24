@@ -12,8 +12,9 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 class DashboardApi implements QynxApi {
+  String access='owner';
   Map<String,dynamic>? requested;
-  @override Future<Map<String,dynamic>> me() async=>{'access':'owner'};
+  @override Future<Map<String,dynamic>> me() async=>{'access':access};
   @override Future<Map<String,dynamic>> blocks() async=>{'blocks':[]};
   @override Future<Map<String,dynamic>> progress() async=>{'answered':12,'correct':9,'uniqueAnswered':12,'subjects':[{'id':1,'answered':12,'correct':9}]};
   @override Future<Map<String,dynamic>> catalog() async=>{
@@ -55,6 +56,9 @@ void main(){
     await tester.scrollUntilVisible(find.textContaining('Start tutor block'),150,scrollable:find.byType(Scrollable).first);
     final button=tester.widget<FilledButton>(find.widgetWithText(FilledButton,'Start tutor block'));
     expect(button.onPressed,isNotNull);expect(tester.takeException(),isNull);
+    api.access='none';await tester.tap(find.byTooltip('Refresh'));await tester.pumpAndSettle();
+    expect(find.text('Subscription required'),findsOneWidget);
+    expect(find.text('Start tutor block'),findsNothing);expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
  }

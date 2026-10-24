@@ -446,6 +446,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
   Widget _html(String value) => Html(
     data: value,
     extensions: [
+      TagWrapExtension(tagsToWrap:{'table'},builder:(child)=>SingleChildScrollView(scrollDirection:Axis.horizontal,child:child)),
       TableHtmlExtension(),
       TagExtension(tagsToExtend: {'img'}, builder: (context) {
         final src = context.attributes['src'] ?? '';
