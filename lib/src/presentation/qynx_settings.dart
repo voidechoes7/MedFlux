@@ -8,6 +8,30 @@ class QynxSettings extends StatelessWidget {
   const QynxSettings({this.onResetProgress, super.key});
   final Future<void> Function()? onResetProgress;
 
+  Widget _paletteCard(BuildContext context,QynxAppearance appearance,NeoPalette palette) {
+    final preview=buildNeoTheme(appearance.mode==ThemeMode.light?Brightness.light:Brightness.dark,palette).colorScheme;
+    final active=appearance.palette==palette;
+    return Semantics(selected:active,button:true,label:palette.label,child:InkWell(
+      borderRadius:BorderRadius.circular(20),onTap:()=>appearance.setPalette(palette),
+      child:Container(width:(MediaQuery.sizeOf(context).width-76)/2,
+        constraints:const BoxConstraints(minHeight:124),padding:const EdgeInsets.all(13),
+        decoration:BoxDecoration(borderRadius:BorderRadius.circular(20),
+          gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[
+            Color.alphaBlend(preview.primary.withValues(alpha:.16),preview.surface),preview.surface]),
+          border:Border.all(color:active?preview.primary:preview.outlineVariant,width:active?2:1)),
+        child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Row(children:[CircleAvatar(backgroundColor:preview.primary,radius:10),const SizedBox(width:5),
+            CircleAvatar(backgroundColor:preview.tertiary,radius:7),const Spacer(),
+            if(active) Icon(Icons.check_circle_rounded,color:preview.primary,size:18)]),
+          const SizedBox(height:12),
+          Text(palette.label,style:TextStyle(color:preview.onSurface,fontSize:13,fontWeight:FontWeight.w800)),
+          const SizedBox(height:5),
+          Text(palette.darkOnly?'Dark signature':'Day + night',style:TextStyle(color:preview.onSurfaceVariant,fontSize:11)),
+        ]),
+      ),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final appearance = QynxAppearanceScope.of(context);
@@ -52,42 +76,7 @@ class QynxSettings extends StatelessWidget {
               const SizedBox(height: 17),
               Wrap(spacing: 10, runSpacing: 10, children: [
                 for (final palette in NeoPalette.featured)
-                  InkWell(
-                    borderRadius: BorderRadius.circular(20),
-                    onTap: () => appearance.setPalette(palette),
-                    child: Container(
-                      width: (MediaQuery.sizeOf(context).width - 76) / 2,
-                      constraints: const BoxConstraints(minHeight: 94),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(20),
-                        color: Color.alphaBlend(
-                          palette.seed.withValues(alpha: .13),
-                          scheme.surfaceContainerLow),
-                        border: Border.all(
-                          color: appearance.palette == palette
-                            ? scheme.primary : scheme.outlineVariant,
-                          width: appearance.palette == palette ? 2 : 1),
-                      ),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(children: [
-                            CircleAvatar(backgroundColor: palette.seed,
-                              radius: 11),
-                            const SizedBox(width: 5),
-                            CircleAvatar(backgroundColor: palette.accent,
-                              radius: 8),
-                            const Spacer(),
-                            if (appearance.palette == palette)
-                              Icon(Icons.check_circle, color: scheme.primary,
-                                size: 19),
-                          ]),
-                          const SizedBox(height: 10),
-                          Text(palette.label, maxLines: 1,
-                            overflow: TextOverflow.ellipsis),
-                        ]),
-                    ),
-                  ),
+                  _paletteCard(context,appearance,palette),
               ]),
             ],
           )),

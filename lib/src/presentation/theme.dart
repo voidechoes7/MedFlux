@@ -54,8 +54,10 @@ enum NeoPalette {
   // Keep all enum values for existing saved preferences and sync payloads.
   // The picker presents the most distinct, readable combinations.
   static const featured = [
-    NeoPalette.qynxCyber, NeoPalette.obsidian, NeoPalette.clinician,
-    NeoPalette.noirGold, NeoPalette.synthwave,
+    NeoPalette.qynxCyber, NeoPalette.toxicRain, NeoPalette.biohazard,
+    NeoPalette.neonCircuit, NeoPalette.ultraviolet, NeoPalette.emberGrid,
+    NeoPalette.obsidian, NeoPalette.clinician, NeoPalette.noirGold,
+    NeoPalette.synthwave, NeoPalette.arctic, NeoPalette.copperNight,
   ];
 
   Color get accent => switch (this) {

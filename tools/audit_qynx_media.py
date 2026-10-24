@@ -18,6 +18,12 @@ class ImageSources(HTMLParser):
         self.sources = []
 
     def handle_starttag(self, tag, attrs):
+        if tag.lower() == 'a':
+            raw = dict(attrs).get('href', '')
+            name = canonical_name(raw)
+            if name is not None and Path(name).suffix in SUPPORTED:
+                self.sources.append(raw)
+            return
         if tag.lower() not in {"img", "source", "audio", "video"}:
             return
         attributes = dict(attrs)
@@ -131,3 +137,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

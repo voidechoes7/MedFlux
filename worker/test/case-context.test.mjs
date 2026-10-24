@@ -8,3 +8,11 @@ test('cyclic or unavailable case context fails closed',async()=>{
  await assert.rejects(()=>withCaseContext({id:child,parentQuestionId:parent},async()=>({id:parent,parentQuestionId:child})),/Invalid case/);
  await assert.rejects(()=>withCaseContext({id:child,parentQuestionId:parent},async()=>null),/unavailable/);
 });
+test('self-parent first-item markers terminate cases 7214/7215 without losing context',async()=>{
+ const first={id:parent,parentQuestionId:parent,stemHtml:'CLINICAL HISTORY',choices:[{html:'SECRET'}],explanationHtml:'SECRET'};
+ assert.equal(await withCaseContext(first,()=>assert.fail('root must not load itself')),first);
+ let calls=0;
+ const second=await withCaseContext({id:child,parentQuestionId:parent,stemHtml:'FOLLOW UP'},async()=>{calls++;return first;});
+ assert.equal(calls,1);assert.match(second.stemHtml,/CLINICAL HISTORY.*FOLLOW UP/s);
+ assert(!JSON.stringify(second).includes('SECRET'));
+});
