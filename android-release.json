@@ -1,0 +1,8 @@
+{
+  "applicationId": "com.qynx.qbank",
+  "label": "QYNX QBank",
+  "certificateSha256": "cb097aff2cafbcbb8c4f1d91346c088fb52e2a9fff6473cea2bf69eda8be2462",
+  "keyAlias": "qynx-release-2026",
+  "firstVersionCode": 10,
+  "allowScreenshots": true
+}

@@ -1,0 +1,46 @@
+"""Configure Flutter's generated Android project; never create a signing key."""
+import json
+import re
+import shutil
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+root = Path(__file__).resolve().parents[1]
+identity = json.loads((root / 'android-release.json').read_text())
+package = identity['applicationId']
+assert re.fullmatch(r'[a-z][a-z0-9]*(\.[a-z][a-z0-9]*){2,}', package)
+app = root / 'android/app'
+gradle = app / 'build.gradle.kts'
+source = gradle.read_text()
+for field in ('namespace', 'applicationId'):
+    source, count = re.subn(rf'{field}\s*=\s*"[^"]+"', f'{field} = "{package}"', source)
+    assert count == 1, f'Unexpected {field} in Flutter template'
+source, count = re.subn(r'signingConfig\s*=\s*signingConfigs\.getByName\("debug"\)',
+                        'signingConfig = null // Sign only outside CI with the permanent key.', source)
+assert count == 1, 'Refusing an unknown or pre-signed release configuration'
+gradle.write_text(source)
+shutil.rmtree(app / 'src/main/kotlin', ignore_errors=True)
+activity = app / 'src/main/kotlin' / package.replace('.', '/') / 'MainActivity.kt'
+activity.parent.mkdir(parents=True)
+secure = '' if identity['allowScreenshots'] else '''
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        super.onCreate(savedInstanceState)
+    }
+'''
+activity.write_text(f'package {package}\n\nimport io.flutter.embedding.android.FlutterActivity\n\nclass MainActivity : FlutterActivity() {{{secure}}}\n')
+android = '{http://schemas.android.com/apk/res/android}'
+manifest = app / 'src/main/AndroidManifest.xml'
+tree = ET.parse(manifest)
+node = tree.getroot()
+if not any(p.get(android + 'name') == 'android.permission.INTERNET' for p in node.findall('uses-permission')):
+    node.insert(0, ET.Element('uses-permission', {android + 'name': 'android.permission.INTERNET'}))
+application = node.find('application')
+application.set(android + 'label', identity['label'])
+application.set(android + 'icon', '@drawable/qynx_logo')
+ET.register_namespace('android', 'http://schemas.android.com/apk/res/android')
+tree.write(manifest, encoding='unicode', xml_declaration=True)
+drawable = app / 'src/main/res/drawable'
+drawable.mkdir(parents=True, exist_ok=True)
+shutil.copyfile(root / 'assets/branding/qynx_logo.jpg', drawable / 'qynx_logo.jpg')
+print(f'Prepared unsigned release for {package}; screenshots={identity["allowScreenshots"]}')

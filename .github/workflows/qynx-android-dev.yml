@@ -1,10 +1,16 @@
-name: QYNX Android development APK
+name: QYNX permanent Android unsigned release
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'android-release.json'
+      - 'tools/prepare_android_release.py'
+      - 'tools/sign_android_release.py'
+      - '.github/workflows/qynx-android-dev.yml'
 
 concurrency:
-  group: qynx-android-${{ github.head_ref || github.ref }}
+  group: qynx-permanent-android-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -15,11 +21,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - name: Require the original installed-app signing identity
-        run: |
-          echo '::error::Build blocked: the prior review signing key was not retained. Configure an approved permanent signing identity and migration before distributing another APK.'
-          exit 1
-
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
@@ -30,86 +31,65 @@ jobs:
           flutter-version: '3.47.2'
           channel: stable
           cache: true
-      - name: Generate independent QYNX Android project
-        shell: bash
+      - name: Generate the permanent Android identity without a signing key
         run: |
           set -euo pipefail
           flutter create --platforms=android --org=com.qynx --project-name=qynx_qbank .
-          cat > android/app/src/main/kotlin/com/qynx/qynx_qbank/MainActivity.kt <<'KOTLIN'
-          package com.qynx.qynx_qbank
-
-          import android.os.Bundle
-          import android.content.pm.ApplicationInfo
-          import android.view.WindowManager
-          import io.flutter.embedding.android.FlutterActivity
-
-          class MainActivity : FlutterActivity() {
-              override fun onCreate(savedInstanceState: Bundle?) {
-                  // Release builds protect QBank content. Debug review builds
-                  // permit screenshots so the owner can report visual issues.
-                  if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) == 0) {
-                      window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                  }
-                  super.onCreate(savedInstanceState)
-              }
-          }
-          KOTLIN
-          python3 - <<'PY'
-          from pathlib import Path
-          import xml.etree.ElementTree as ET
-          path = Path('android/app/src/main/AndroidManifest.xml')
-          root = ET.parse(path).getroot()
-          android = '{http://schemas.android.com/apk/res/android}'
-          root.insert(0, ET.Element('uses-permission',
-                                    {android + 'name': 'android.permission.INTERNET'}))
-          root.find('application').set(android + 'label', 'QYNX Review 0.6')
-          root.find('application').set(android + 'icon', '@drawable/qynx_logo')
-          ET.register_namespace('android', 'http://schemas.android.com/apk/res/android')
-          ET.ElementTree(root).write(path, encoding='unicode', xml_declaration=True)
-          PY
-          mkdir -p android/app/src/main/res/drawable
-          cp assets/branding/qynx_logo.jpg android/app/src/main/res/drawable/qynx_logo.jpg
-          # Debug signing keys from prior builds are unavailable. Keep this
-          # screenshot-enabled review build alongside existing installations.
-          python3 - <<'PY'
-          from pathlib import Path
-          gradle = Path('android/app/build.gradle.kts')
-          source = gradle.read_text()
-          original = 'applicationId = "com.qynx.qynx_qbank"'
-          assert source.count(original) == 1, 'Unexpected Flutter Android application ID'
-          gradle.write_text(source.replace(
-              original, 'applicationId = "com.qynx.qynx_qbank.review060"'))
-          PY
+          python3 tools/prepare_android_release.py
       - name: Resolve dependencies
         run: flutter pub get
       - name: Verify private question API
         run: node --test worker/test/*.test.mjs
       - name: Analyze active QYNX client
         run: flutter analyze --no-pub lib/main.dart lib/src/data/qynx_api.dart lib/src/presentation/qynx_design.dart lib/src/presentation/qynx_appearance.dart lib/src/presentation/qynx_settings.dart lib/src/presentation/theme.dart lib/src/presentation/widgets/glass_dock.dart lib/src/presentation/qynx_home.dart lib/src/presentation/study_page.dart lib/src/presentation/study_tools.dart lib/src/presentation/admin_page.dart lib/src/domain/qynx_catalog.dart lib/src/domain/lab_reference.dart lib/src/domain/explanation_parts.dart
-      - name: Verify theme updates across routes
+      - name: Verify study, table answers, access, filters and theme updates
         run: flutter test --no-pub test/qynx_appearance_scope_test.dart test/qynx_catalog_test.dart test/qynx_study_recovery_test.dart test/qynx_study_tools_test.dart test/qynx_feedback_clock_test.dart test/qynx_cyber_flow_test.dart
-      - name: Build debug APK without content or signing secrets
-        run: flutter build apk --debug --target-platform android-arm64 --no-pub
-      - name: Check APK contents and hash
+      - name: Build optimized unsigned APK
+        run: flutter build apk --release --target-platform android-arm64 --no-pub
+      - name: Verify identity, contents, release mode and alignment
         shell: bash
         run: |
           set -euo pipefail
-          apk=build/app/outputs/flutter-apk/app-debug.apk
-          if unzip -Z1 "$apk" | grep -Eiq '(^|/)(db\.db|media/.*|database/local/.*|content\.db|.*\.sqlite)$'; then
-            echo '::error::A content database or media folder entered the APK.'
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          sdk_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          mkdir -p build/permanent-release/tools
+          "$sdk_tools/zipalign" -P 16 -f 4 "$apk" build/permanent-release/qynx-unsigned.apk
+          "$sdk_tools/zipalign" -c -P 16 4 build/permanent-release/qynx-unsigned.apk
+          "$sdk_tools/aapt" dump badging "$apk" > build/permanent-release/badging.txt
+          python3 - <<'PY'
+          import hashlib, json, re, zipfile
+          from pathlib import Path
+          identity = json.loads(Path('android-release.json').read_text())
+          out = Path('build/permanent-release')
+          badging = (out/'badging.txt').read_text()
+          version = re.search(r'^version:\s*(\S+)\+(\d+)\s*$', Path('pubspec.yaml').read_text(), re.M)
+          expected = f"package: name='{identity['applicationId']}' versionCode='{version[2]}' versionName='{version[1]}'"
+          assert expected in badging, 'Incorrect Android identity'
+          assert 'application-debuggable' not in badging, 'Refusing debug distribution'
+          apk = out/'qynx-unsigned.apk'
+          with zipfile.ZipFile(apk) as archive:
+              for name in archive.namelist():
+                  assert not re.search(r'(^|/)(db\.db|media/.*|database/local/.*|content\.db|.*\.sqlite|.*\.p12|.*\.jks)$', name, re.I), 'Private content in APK'
+          (out/'unsigned-build.json').write_text(json.dumps({
+              'applicationId': identity['applicationId'], 'versionName': version[1],
+              'versionCode': int(version[2]), 'unsignedSha256': hashlib.sha256(apk.read_bytes()).hexdigest()
+          }, indent=2))
+          PY
+          # Verification of this APK must fail until it is signed outside CI.
+          if "$sdk_tools/apksigner" verify "$apk" >/dev/null 2>&1; then
+            echo '::error::Unexpected pre-signed APK; no debug signing fallback is allowed.'
             exit 1
           fi
-          aapt="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name aapt -type f | sort -V | tail -1)"
-          test -x "$aapt"
-          "$aapt" dump badging "$apk" | grep -q "package: name='com.qynx.qynx_qbank.review060'"
-          sha256sum "$apk"
+          cp "$sdk_tools/lib/apksigner.jar" build/permanent-release/tools/
+          cp "$sdk_tools/aapt" "$sdk_tools/zipalign" build/permanent-release/tools/
+          if [ -d "$sdk_tools/lib64" ]; then cp -a "$sdk_tools/lib64" build/permanent-release/tools/; fi
+          cp pubspec.lock android-release.json build/permanent-release/
+          git rev-parse HEAD > build/permanent-release/source-commit.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: qynx-android-review-060
-          path: |
-            build/app/outputs/flutter-apk/app-debug.apk
-            build/review/*.png
-          retention-days: 3
+          name: qynx-permanent-android-unsigned
+          path: build/permanent-release/
+          retention-days: 7
           if-no-files-found: error
 
 
