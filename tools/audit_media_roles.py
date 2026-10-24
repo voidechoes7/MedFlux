@@ -28,6 +28,28 @@ with tempfile.TemporaryDirectory() as d:
     markup=a[1] or ''
     shape=re.sub(r'>[^<]+', '>TEXT',markup)
     print(json.dumps({'answerId':a[0],'length':len(markup),'shape':shape[:1200]}))
+  if r['id'] in (7215,15425):
+   from html.parser import HTMLParser
+   class Links(HTMLParser):
+    def handle_starttag(self,tag,attrs):
+     if tag=='a': print(json.dumps({'item':r['id'],'anchorAttrs':dict(attrs)}))
+   Links().feed(r['question'] or '')
+   row=c.execute('select parentQId,questionType,questionFormatType from Questions where id=?',(r['id'],)).fetchone()
+   qid=str(uuid.uuid5(uuid.UUID(m['idNamespace']),f'question:{r["id"]}'))
+   # Use the same deterministic UUID rule as the import, then inspect its source.
+   print(json.dumps({'item':r['id'],'parent':row[0],'type':row[1],'format':row[2],
+     'main':r['mediaName'],'othersCount':len(others),'stemLength':len(r['question'] or ''),
+     'explanationLength':len(r['explanation'] or ''),'choices':c.execute('select count(*) from Answers where qId=?',(r['id'],)).fetchone()[0]}))
  if r['id']==13911:
    print(json.dumps({'item':13911,'stem_images':len(stem),'choice_images':len(choice),'explanation_images':len(explanation),'main_in_stem':main in stem,'main_in_explanation':main in explanation,'others':len(others),'others_in_explanation':len(others&explanation),'others_unreferenced':len(others-(stem|choice|explanation))}))
  print(json.dumps(dict(counts),sort_keys=True))
+ for item,qid in [(7215,'bbb717f5-2685-5c3a-a0c1-36a8d09fdce1'),(15425,'900e4092-061a-57a4-a563-23752485a053')]:
+  obj=s3.get_object(Bucket='qynx-content-dev',Key=f'private/v1/questions/{qid}.json')
+  content=json.loads(obj['Body'].read())
+  print(json.dumps({'item':item,'objectBytes':obj['ContentLength'],'parentQuestionId':content.get('parentQuestionId'),
+    'mediaRoleVersion':content.get('mediaRoleVersion'),'attached':content.get('attachedMediaIds'),
+    'explanationMediaCount':len(content.get('explanationMediaIds',[])),'mediaCount':len(content.get('media',[]))}))
+ large=[]
+ for page in s3.get_paginator('list_objects_v2').paginate(Bucket='qynx-content-dev',Prefix='private/v1/questions/'):
+  large.extend({'id':Path(o['Key']).stem,'bytes':o['Size']} for o in page.get('Contents',[]) if o['Size']>200000)
+ print(json.dumps({'oversizedQuestionObjects':large}))
