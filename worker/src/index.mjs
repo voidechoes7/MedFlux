@@ -1,3 +1,4 @@
+import { withCaseContext } from './case-context.mjs';
 import { effectiveAccess, decideQuestionRead } from './access.mjs';
 
 // Enable only after the approved v2 trial migration is applied.
@@ -431,6 +432,14 @@ async function finishBlock(userId, env, base, fetcher, blockId) {
     replay: result.replay });
 }
 
+async function enrichCase(content,env,base,fetcher) {
+ return withCaseContext(content,async(id)=>{
+  const r=(await rows(base,env,'qynx_catalog_questions','id,r2_object_key,published',{id:`eq.${id}`,limit:'1'},fetcher))[0];
+  if(!r?.published||!/^private\/v[1-9][0-9]*\/questions\/[0-9a-f-]{36}\.json$/.test(r.r2_object_key)) throw new Error('Case unavailable');
+  const o=await env.CONTENT.get(r.r2_object_key);if(!o||o.size>200000)throw new Error('Case unavailable');return o.json();
+ });
+}
+
 async function resolveQuestion(userId, env, base, fetcher, blockId, index) {
   const position = Number(index);
   if (!UUID.test(blockId) || !/^(0|[1-9][0-9]?)$/.test(index) ||
@@ -465,10 +474,11 @@ async function resolveQuestion(userId, env, base, fetcher, blockId, index) {
   }
   const object = await env.CONTENT.get(selected.r2_object_key);
   if (!object || object.size > 200_000) throw new Error('Question unavailable');
-  const content = await object.json();
+  let content = await object.json();
   if (content.id !== item.question_id || !Array.isArray(content.choices)) {
     throw new Error('Question mismatch');
   }
+  content=await enrichCase(content,env,base,fetcher);
   return { block, content, position, sourceId: selected.source_id };
 }
 
@@ -810,8 +820,9 @@ async function prefetchBlock(userId,env,base,fetcher,blockId) {
       if(!record?.published || !/^private\/v[1-9][0-9]*\/questions\/[0-9a-f-]{36}\.json$/.test(record.r2_object_key)) continue;
       const object=await env.CONTENT.get(record.r2_object_key);
       if(!object || object.size>200000) continue;
-      const q=await object.json();
+      let q=await object.json();
       if(q.id!==item.question_id || !Array.isArray(q.choices)) continue;
+      q=await enrichCase(q,env,base,fetcher);
       questions.push({id:q.id,sourceId:record.source_id,position:item.position,mode:block.mode,
         bookmarked:marks.some(m=>m.question_id===q.id),note:notes.find(n=>n.question_id===q.id)?.body ?? '',
         stemHtml:q.stemHtml,choices:q.choices.map(({id,html})=>({id,html})),
@@ -827,7 +838,7 @@ export async function handle(request, env, fetcher = fetch) {
   try {
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/health') {
-      return json({ status: 'ok', apiVersion: 6 });
+      return json({ status: 'ok', apiVersion: 7 });
     }
     if (request.method === 'GET' && url.pathname === '/auth/confirmed') {
       return new Response('<!doctype html><html lang="en"><meta charset="utf-8">' +

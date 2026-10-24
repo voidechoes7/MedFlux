@@ -16,7 +16,7 @@ class Api implements QynxApi {
   String mode='exam';
   final clocks=<List<Object>>[];
   @override Future<Map<String,dynamic>> block(String id) async => {'id':id,'mode':mode,'size':20,'status':'active','elapsedSeconds':120,'currentPosition':2,'attempts':[]};
-  @override Future<Map<String,dynamic>> question(String id,int position) async => {'position':position,'sourceId':55,'stemHtml':'<p>A clinical stem</p>','choices':[{'id':4,'html':'<p>Option one</p>'},{'id':8,'html':'<p>Option two</p>'}]};
+  @override Future<Map<String,dynamic>> question(String id,int position) async => {'position':position,'sourceId':55,'stemHtml':'<p>A clinical stem</p>','choices':[{'id':4,'html':'<table><tbody><tr><td>Respiratory rate increased</td><td>Tidal volume decreased</td></tr></tbody></table>'},{'id':8,'html':'<p>Option two</p>'}]};
   @override Future<Map<String,dynamic>> saveClock(String id,int position,int elapsed,bool paused) async {clocks.add([position,elapsed,paused]); return {};}
   @override Future<Map<String,dynamic>> answer(String id,int position,int selected) async => {'correctAnswerId':8,'explanationHtml':'<p>Clinical explanation</p><p><b>Educational objective:</b> The key learning point.</p>'};
   @override void clearStudyMemory() {}
@@ -86,6 +86,8 @@ void main(){
   });
   testWidgets('wrong choice names the student answer and the distinct correct answer',(tester) async {
     final api=Api()..mode='tutor'; await open(tester,api);
+    expect(find.textContaining('Respiratory rate increased',findRichText:true),findsOneWidget);
+    expect(find.textContaining('Tidal volume decreased',findRichText:true),findsOneWidget);
     await tester.tap(find.text('A')); await tester.pump();
     await tester.tap(find.text('Submit answer')); await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Incorrect answer'),200,scrollable:find.byType(Scrollable).first);

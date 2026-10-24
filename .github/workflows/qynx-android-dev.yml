@@ -1,14 +1,6 @@
 name: QYNX Android development APK
 
 on:
-  pull_request:
-    paths:
-      - 'lib/**'
-      - 'test/**'
-      - 'assets/**'
-      - 'pubspec.yaml'
-      - 'pubspec.lock'
-      - '.github/workflows/qynx-android-dev.yml'
   workflow_dispatch:
 
 concurrency:
@@ -23,6 +15,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      - name: Require the original installed-app signing identity
+        run: |
+          echo '::error::Build blocked: the prior review signing key was not retained. Configure an approved permanent signing identity and migration before distributing another APK.'
+          exit 1
+
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:

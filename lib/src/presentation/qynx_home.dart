@@ -845,11 +845,19 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     ],
   );
 
+  Widget _subscriptionRequired()=>QynxPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Icon(Icons.lock_clock_outlined,size:42,color:Theme.of(context).colorScheme.primary),const SizedBox(height:18),
+    Text('Subscription required',style:Theme.of(context).textTheme.headlineSmall),const SizedBox(height:12),
+    const Text('Your trial has ended or your access is inactive. Contact the QYNX owner to activate a 1, 3 or 6 month subscription. Your saved progress is kept.'),
+    const SizedBox(height:18),FilledButton.icon(onPressed:_refresh,icon:const Icon(Icons.refresh),label:const Text('Check access')),
+    TextButton(onPressed:()=>_select(5),child:const Text('Account & access')),
+  ]));
+
   @override
   Widget build(BuildContext context) {
     const titles = ['Dashboard', 'Study library', 'Create test',
       'Progress', 'Previous tests', 'Account', 'Review'];
-    final content = switch (_tab) {
+    final content = !_canStudy && _account!=null && _tab!=5 ? _subscriptionRequired() : switch (_tab) {
       1 => _libraryPage(),
       2 => _testPage(),
       3 => _progressPage(),

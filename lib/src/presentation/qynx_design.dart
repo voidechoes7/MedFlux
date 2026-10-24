@@ -164,8 +164,8 @@ class QynxDock extends StatelessWidget {
     final dark=s.brightness==Brightness.dark;
     return SafeArea(top:false,child:Padding(padding:const EdgeInsets.fromLTRB(16,8,16,8),
       child:ClipRRect(borderRadius:BorderRadius.circular(26),child:BackdropFilter(
-        filter:ImageFilter.blur(sigmaX:18,sigmaY:18),child:Container(
-          decoration:BoxDecoration(color:s.surface.withValues(alpha:dark? .86:.82),
+        filter:ImageFilter.blur(sigmaX:26,sigmaY:26),child:Container(
+          decoration:BoxDecoration(color:s.surface.withValues(alpha:dark? .66:.70),
             borderRadius:BorderRadius.circular(26),border:Border.all(color:s.primary.withValues(alpha:.24))),
           padding:const EdgeInsets.symmetric(horizontal:6,vertical:7),
           child:Row(children:[for(var i=0;i<tabs.length;i++) Expanded(child:Semantics(

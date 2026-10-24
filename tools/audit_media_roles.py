@@ -21,6 +21,13 @@ with tempfile.TemporaryDirectory() as d:
   counts['main_in_explanation_only']+=bool(main and main in explanation and main not in stem|choice)
   counts['main_unreferenced']+=bool(main and main not in stem|choice|explanation)
   counts['others_total']+=len(others);counts['others_in_stem_choice']+=len(others&(stem|choice));counts['others_explanation_only']+=len((others&explanation)-(stem|choice));counts['others_unreferenced']+=len(others-(stem|choice|explanation))
-  if r['id']==13911:
+  if r['id']==7661:
+   row=c.execute('select parentQId,questionType,questionFormatType from Questions where id=7661').fetchone()
+   print(json.dumps({'item':7661,'parent':row[0],'type':row[1],'format':row[2]}))
+   for a in c.execute('select answerId,answerText from Answers where qId=7661'):
+    markup=a[1] or ''
+    shape=re.sub(r'>[^<]+', '>TEXT',markup)
+    print(json.dumps({'answerId':a[0],'length':len(markup),'shape':shape[:1200]}))
+ if r['id']==13911:
    print(json.dumps({'item':13911,'stem_images':len(stem),'choice_images':len(choice),'explanation_images':len(explanation),'main_in_stem':main in stem,'main_in_explanation':main in explanation,'others':len(others),'others_in_explanation':len(others&explanation),'others_unreferenced':len(others-(stem|choice|explanation))}))
  print(json.dumps(dict(counts),sort_keys=True))
