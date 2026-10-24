@@ -20,6 +20,7 @@ class QynxAppearance extends ChangeNotifier {
     final savedPalette = await _prefs.getString('qynx_palette');
     palette = NeoPalette.values.where((value) => value.name == savedPalette)
         .firstOrNull ?? NeoPalette.qynxCyber;
+    if(!NeoPalette.featured.contains(palette)) palette=NeoPalette.qynxCyber;
     textScale = ((await _prefs.getDouble('qynx_text_scale')) ?? 1)
         .clamp(.85, 1.4).toDouble();
     tintedExplanation = await _prefs.getBool('qynx_explanation_tint') ?? true;

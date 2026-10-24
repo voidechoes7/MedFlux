@@ -6,6 +6,7 @@ import 'package:qynx_qbank/src/domain/explanation_parts.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
+import 'package:flutter_html_table/flutter_html_table.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
 import 'package:qynx_qbank/src/presentation/qynx_appearance.dart';
 import 'package:qynx_qbank/src/presentation/study_tools.dart';
@@ -445,6 +446,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
   Widget _html(String value) => Html(
     data: value,
     extensions: [
+      TableHtmlExtension(),
       TagExtension(tagsToExtend: {'img'}, builder: (context) {
         final src = context.attributes['src'] ?? '';
         if (!src.startsWith('qynx-media:')) return const SizedBox.shrink();

@@ -17,6 +17,7 @@ dependencies:
   # which was removed in html 0.15.6. Keep the final compatible release
   # until flutter_html publishes an API-compatible update.
   html: 0.15.5+1
+  flutter_html_table: 3.0.0
   supabase_flutter: 2.15.4
   shared_preferences: 2.5.5
   # Stream media referenced by individual questions through the authenticated Worker.
@@ -33,3 +34,9 @@ flutter:
   assets:
     - assets/branding/qynx_logo.jpg
 
+
+dependency_overrides:
+  flutter_html:
+    git:
+      url: https://github.com/Sub6Resources/flutter_html.git
+      ref: c182a3121f54259b92d7dcd01b584f22f04bc8de
