@@ -20,7 +20,9 @@ void main(){
   testWidgets('linked exhibit opens a zoomable image before answering and closes in background',(tester) async {
     final api=ExhibitApi();await fixture.open(tester,api);
     expect(api.reads,isEmpty);
-    await tester.tap(find.text('exhibit',findRichText:true));await tester.pumpAndSettle();
+    // RichText occupies the paragraph width; tap the linked glyphs at its start.
+    await tester.tapAt(tester.getTopLeft(find.text('exhibit',findRichText:true))+const Offset(12,8));
+    await tester.pumpAndSettle();
     expect(find.text('Exhibit'),findsOneWidget);expect(find.byType(InteractiveViewer),findsOneWidget);
     expect(api.reads[fixture.MediaApi.stem],1);expect(api.submissions,0);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);await tester.pumpAndSettle();
