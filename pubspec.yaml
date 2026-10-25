@@ -23,9 +23,14 @@ dependencies:
   flutter_secure_storage: 11.2.0
   # Stream media referenced by individual questions through the authenticated Worker.
   video_player: ^2.9.2
+  video_player_media_kit: 2.0.0
+  media_kit_libs_windows_video: 1.0.11
+  file_selector: 1.1.0
 
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  integration_test:
     sdk: flutter
   flutter_lints: ^5.0.0
   shared_preferences_platform_interface: ^2.4.2

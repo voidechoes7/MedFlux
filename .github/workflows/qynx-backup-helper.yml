@@ -1,7 +1,7 @@
 name: QYNX encrypted backup helper
 on:
   pull_request:
-    paths: ['backup_helper/**','supabase/schema/**','worker/src/general-backup.mjs','.github/workflows/qynx-backup-helper.yml']
+    paths: ['backup_helper/**','docs/**','tools/**','lib/**','pubspec.yaml','supabase/schema/**','worker/src/general-backup.mjs','.github/workflows/qynx-backup-helper.yml']
   workflow_dispatch:
 permissions:
   contents: read

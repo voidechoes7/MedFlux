@@ -120,6 +120,7 @@ begin
   'restorePolicy','Restore to an isolated compatible Supabase project first; retain account UUIDs; users sign in again; owner reenrolls MFA.');
  if octet_length(v_doc::text)>33554432 then raise exception 'BACKUP_TOO_LARGE';end if;
  v_cipher:=extensions.armor(extensions.pgp_pub_encrypt(v_doc::text,extensions.dearmor(v_key),'cipher-algo=aes256,compress-algo=1,compress-level=6'));
+ if octet_length(v_cipher)>10485760 then raise exception 'BACKUP_TOO_LARGE';end if;
  insert into public.qynx_backup_exports(kind,encrypted_bytes) values(p_kind,octet_length(v_cipher));
  return jsonb_build_object('format','qynx-general-encrypted','version',1,'fingerprint',v_fp,'createdAt',v_created,
   'filename','QYNX-general-'||to_char(v_created at time zone 'UTC','YYYYMMDD-HH24MISS')||'-'||gen_random_uuid()::text||'.asc',

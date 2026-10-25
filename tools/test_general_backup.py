@@ -48,7 +48,8 @@ with psycopg.connect(URL,autocommit=True) as conn:
  assert collect(token='c'*64)['format']=='qynx-general-encrypted'
  assert collect(token='c'*64)['error']=='BACKUP_RATE_LIMITED'
  assert control(owner,'revoke')['ok'];assert collect(token='c'*64)['error']=='UNAUTHORIZED'
- conn.execute('reset role;create database qynx_recovery_test')
+ conn.execute('reset role')
+ conn.execute('create database qynx_recovery_test')
  target_url=URL.rsplit('/',1)[0]+'/qynx_recovery_test'
  with psycopg.connect(target_url,autocommit=True) as target:
   target.execute('create schema auth;create table auth.users(id uuid primary key,deleted_at timestamptz,banned_until timestamptz,encrypted_password text);create table auth.identities(id uuid primary key,user_id uuid);')

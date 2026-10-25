@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:qynx_qbank/src/data/recovery_files.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
 import 'package:qynx_qbank/src/presentation/qynx_design.dart';
 
@@ -10,7 +10,6 @@ class OwnerRecoveryPage extends StatefulWidget {
  @override State<OwnerRecoveryPage> createState()=>_OwnerRecoveryPageState();
 }
 class _OwnerRecoveryPageState extends State<OwnerRecoveryPage>{
- static const _files=MethodChannel('qynx/recovery_file');
  Map<String,dynamic> _data={};bool _busy=false;String? _message;
  @override void initState(){super.initState();_load();}
  Future<void> _load({bool capture=false}) async{
@@ -35,7 +34,7 @@ class _OwnerRecoveryPageState extends State<OwnerRecoveryPage>{
   final password=await _passphrase(exporting:true);if(password==null||!mounted)return;setState(()=>_busy=true);
   try{
    final result=await widget.api.recovery(widget.userId,'export',checkpointId:point['id'] as String,passphrase:password);
-   final saved=await _files.invokeMethod<bool>('save',{'filename':result['filename'],'data':jsonEncode(result['backup'])});
+   final saved=await RecoveryFiles.save(result['filename'] as String,jsonEncode(result['backup']));
    if(mounted)setState(()=>_message=saved==true?'Encrypted progress backup saved.':'Save cancelled.');
   }catch(_){if(mounted)setState(()=>_message='Could not export the backup. Reconnect and retry.');}
   finally{if(mounted)setState(()=>_busy=false);}
@@ -54,7 +53,7 @@ class _OwnerRecoveryPageState extends State<OwnerRecoveryPage>{
  Future<void> _import() async{
   setState(()=>_busy=true);
   try{
-   final text=await _files.invokeMethod<String>('open');if(text==null||!mounted)return;
+   final text=await RecoveryFiles.open();if(text==null||!mounted)return;
    final backup=jsonDecode(text);if(backup is! Map<String,dynamic>||backup['format']!='qynx-encrypted-progress')throw const FormatException();
    final password=await _passphrase(exporting:false);if(password==null||!mounted)return;
    await _restore(backup:backup,passphrase:password);

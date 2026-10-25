@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:qynx_qbank/src/data/recovery_files.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
 import 'package:qynx_qbank/src/presentation/qynx_design.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class GeneralBackupPage extends StatefulWidget {
- const GeneralBackupPage({required this.api,this.verifyOwner,super.key});
+ const GeneralBackupPage({required this.api,this.verifyOwner,this.saveEncryptedFile,super.key});
  final QynxApi api;
  final Future<bool> Function()? verifyOwner;
+ final Future<bool?> Function(String name,String data)? saveEncryptedFile;
  @override State<GeneralBackupPage> createState()=>_GeneralBackupPageState();
 }
 class _GeneralBackupPageState extends State<GeneralBackupPage>{
- static const _files=MethodChannel('qynx/recovery_file');
  Map<String,dynamic>? _status;bool _busy=false;String? _message,_pairCode;
  @override void initState(){super.initState();_load();}
  Future<void> _load() async{
@@ -38,8 +39,8 @@ class _GeneralBackupPageState extends State<GeneralBackupPage>{
    if(action=='create'){
     final cipher=data['ciphertext'];
     if(cipher is! String||!cipher.startsWith('-----BEGIN PGP MESSAGE-----'))throw const FormatException();
-    final saved=await _files.invokeMethod<bool>('save',{'filename':data['filename'],'data':cipher});
-    if(mounted)setState(()=>_message=saved==true?'Encrypted backup saved. Keep your separate recovery key and passphrase.':'Save cancelled. No backup file was saved on this phone.');
+    final saved=await (widget.saveEncryptedFile??RecoveryFiles.save)(data['filename'] as String,cipher);
+    if(mounted){setState(()=>_message=saved==true?'Encrypted backup saved. Keep your separate recovery key and passphrase.':'Save cancelled. No backup file was saved on this device.');ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(_message!)));}
    }else if(action=='pair'){
     if(mounted)setState(()=>_pairCode=data['pairingCode'] as String?);
    }else{if(mounted)setState(()=>_message='Computer backup access revoked. Existing encrypted files are kept.');}
