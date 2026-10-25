@@ -75,6 +75,7 @@ void main(){
   final appearance=QynxAppearance(SharedPreferencesAsync());
   await tester.pumpWidget(MaterialApp(builder:(c,child)=>QynxAppearanceScope(appearance:appearance,child:child!),home:QynxHome(api:fixture.DashboardApi())));
   await tester.pumpAndSettle();expect(find.text('Start session  →'),findsOneWidget);
+  await tester.drag(find.byType(ListView).first,const Offset(0,-260));await tester.pumpAndSettle();
   await tester.tap(find.byTooltip('Start session'));await tester.pumpAndSettle();expect(find.text('Study mode'),findsOneWidget);
   await tester.pumpWidget(const SizedBox.shrink());
  });

@@ -43,6 +43,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   bool _busy = false;
   Timer? _heartbeat;
   bool _visible=true;
+  final ScrollController _pageScroll=ScrollController();
 
   List<dynamic> get _subjectRows =>
     (_catalog?['subjects'] as List?) ?? const [];
@@ -70,7 +71,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state){ _visible=state==AppLifecycleState.resumed; }
 
   @override
-  void dispose(){ WidgetsBinding.instance.removeObserver(this); _heartbeat?.cancel(); _api.close(); super.dispose(); }
+  void dispose(){ WidgetsBinding.instance.removeObserver(this); _heartbeat?.cancel(); _pageScroll.dispose(); _api.close(); super.dispose(); }
 
   Future<void> _refresh() async {
     if (_busy) return;
@@ -125,6 +126,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   }
 
   Future<void> _openReview(String kind) async {
+    if(_pageScroll.hasClients) _pageScroll.jumpTo(0);
     setState(() {
       _reviewKind = kind;
       _reviewItems = const [];
@@ -299,6 +301,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
 
   void _select(int tab) {
     setState(() { _tab = tab; _error = null; });
+    if(_pageScroll.hasClients) _pageScroll.jumpTo(0);
   }
 
   Future<void> _openSettings() async {
@@ -916,8 +919,8 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         selected: _tab <= 3 ? _tab : null, onSelect: _select),
       body: QynxBackdrop(child: RefreshIndicator(
         onRefresh: () => _tab == 6 ? _openReview(_reviewKind) : _refresh(),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(19, 0, 19, 116),
+        child: ListView(controller:_pageScroll,
+          padding: const EdgeInsets.fromLTRB(19, 0, 19, 102),
           children: [
             if (_busy) const LinearProgressIndicator(),
             if (_error != null) ...[
@@ -942,7 +945,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       leading: Icon(icon), title: Text(label),
       onTap: () {
         Navigator.pop(context);
-        setState(() { _tab = tab; _error = null; });
+        _select(tab);
       },
     ),
   );
