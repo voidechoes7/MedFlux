@@ -1,0 +1,33 @@
+name: QYNX explicit production deploy
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/qynx-worker-production.yml'
+permissions:
+  contents: read
+jobs:
+  deploy:
+    if: github.head_ref == 'deploy/qynx-api-v4-direct' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: 812be745d9941bffe34532bd39d9925c
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify Worker policy
+        working-directory: worker
+        run: node --test test/*.test.mjs
+      - name: Publish the configured QYNX Worker
+        working-directory: worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo '::error::CLOUDFLARE_API_TOKEN is not configured in GitHub Actions. Production deployment requires the Cloudflare dashboard.'
+            exit 1
+          fi
+          npx --yes wrangler@4.151.3 deploy
