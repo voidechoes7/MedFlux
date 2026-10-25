@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'qynx_design.dart';
+import 'package:qynx_qbank/src/presentation/qynx_design.dart';
 
 String studyDuration(int seconds) {
   final minutes=seconds~/60;
@@ -113,7 +113,7 @@ class _SessionResultsState extends State<SessionResults> {
           isThreeLine:row['topic']!=null,
           trailing:const Icon(Icons.chevron_right_rounded),
           onTap:()=>widget.onReview([row['position'] as int,...rows.where((r)=>(r['position'] as int)>(row['position'] as int)).map((r)=>r['position'] as int)]),
-        )))),
+        ))),
       ],
     ]);
   }

@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'progress_overview.dart';
+import 'package:qynx_qbank/src/presentation/progress_overview.dart';
 import 'dart:async';
 import 'dart:math';
 

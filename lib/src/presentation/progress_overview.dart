@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'qynx_design.dart';
+import 'package:qynx_qbank/src/presentation/qynx_design.dart';
 
 class ProgressOverview extends StatelessWidget {
   const ProgressOverview({required this.progress,required this.total,super.key});

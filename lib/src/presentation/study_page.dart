@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'session_results.dart';
+import 'package:qynx_qbank/src/presentation/session_results.dart';
 import 'dart:convert';
 import 'package:qynx_qbank/src/presentation/widgets/study_glass_bar.dart';
 import 'package:qynx_qbank/src/presentation/widgets/study_surface.dart';
@@ -807,7 +807,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
               Expanded(child: FilledButton(
                 onPressed: _busy || _question == null || _paused && !_timeExpired ? null : canSubmit ? _submit
                   : last ? (finished ? _leave : _finish)
-                  : () => _loadQuestion(next!),
+                  : () => _loadQuestion(next),
                 child: Text(primaryLabel))),
             ])),
       body: StudyBackground(style:style,child:Align(alignment: Alignment.topCenter,
