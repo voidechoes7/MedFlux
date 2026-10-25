@@ -78,7 +78,9 @@ class _AccountGateState extends State<_AccountGate> {
       }
       if (mounted) setState(() => _session = state.session);
     }, onError: (Object _, StackTrace __) {
-      if (mounted) setState(() => _session = null);
+      // A transient refresh/network error is not a sign-out event.
+      // The API continues to verify every live server session.
+      if (mounted) setState(() => _session = auth.currentSession);
     });
   }
 

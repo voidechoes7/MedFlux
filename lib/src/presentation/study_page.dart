@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'session_results.dart';
 import 'dart:convert';
 import 'package:qynx_qbank/src/presentation/widgets/study_glass_bar.dart';
 import 'package:qynx_qbank/src/presentation/widgets/study_surface.dart';
@@ -75,6 +76,9 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
   final SharedPreferencesAsync _progressStore=SharedPreferencesAsync();
   bool _paused=false;
   bool _canLeave=false;
+  bool _leaving=false;
+  bool _showResults=false;
+  List<int>? _reviewPositions;
   bool _timeExpired=false;
   bool _warming=false;
   int _lastClockSave=-1;
@@ -140,7 +144,13 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     }
   }
   Future<void> _leave() async {
-    if(_canLeave) return;
+    if(_canLeave || _leaving) return;
+    if(_block?['status']=='finished' && !_showResults) {
+      setState(()=>_showResults=true);
+      return;
+    }
+    // Set synchronously, before any I/O: repeated Android Back must pop once.
+    _leaving=true;
     await _pauseAndSave();
     _clearDisplayMedia(); _api.clearStudyMemory();
     if(!mounted) { return; }
@@ -205,9 +215,8 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
       _foreground = true;
       // Explicit resume keeps the saved clock paused until the student returns.
       if(mounted) setState(()=>_paused=true);
-      if (!_busy) {
-        _loadQuestion(_position);
-      }
+      _busy=false;
+      _loadQuestion(_position);
     }
   }
 
@@ -251,14 +260,17 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
       if(!mounted) return;
       setState(() {
         _block = block;
+        _showResults=block['status']=='finished' && widget.initialPosition==null;
         _position = (widget.initialPosition ?? (block['status']=='active'?localPosition:null) ?? block['currentPosition'] as int? ?? 0).clamp(
           0, ((block['size'] as int? ?? 1) - 1).clamp(0, 39)).toInt();
         _elapsedSeconds=math.max(block['elapsedSeconds'] as int? ?? 0,localElapsed).clamp(0,604800).toInt();
         _accumulatedMilliseconds=_elapsedSeconds*1000;
         _clock.value=_exam?math.max(0,_budget-_elapsedSeconds):_elapsedSeconds;
       });
-      await _loadQuestion(_position);
-      unawaited(_warmQuestions());
+      if(!_showResults) {
+        await _loadQuestion(_position);
+        unawaited(_warmQuestions());
+      }
     } on QynxApiException catch (error) {
       if (mounted) {
         setState(() => _error = error.message);
@@ -278,6 +290,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     _clearDisplayMedia();
     _closeExhibit();
     if (_scroll.hasClients) _scroll.jumpTo(0);
+    if (!mounted || _leaving || position<0 || position>=(_block?['size'] as int? ?? 0)) return;
     if (_busy && _block == null) return;
     unawaited(_persistClock());
     setState(() {
@@ -294,7 +307,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
       _struck.clear();
       _position = position;
     });
-    final requestEpoch = _epoch;
+    final requestEpoch = ++_epoch;
     try {
       _updateClock();
       final question = await _api.question(widget.blockId, position);
@@ -314,19 +327,16 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
         await _loadSolution(position, requestEpoch);
       }
     } on QynxApiException catch (error) {
-      if (mounted && _foreground) {
+      if (mounted && _foreground && requestEpoch==_epoch) {
         setState(() => _error = error.message);
       }
     } catch (_) {
-      if (mounted && _foreground) {
+      if (mounted && _foreground && requestEpoch==_epoch) {
         setState(() => _error = 'Connection lost. Retry this item.');
       }
     } finally {
-      if (mounted) {
+      if (mounted && requestEpoch==_epoch) {
         setState(() => _busy = false);
-        if (_foreground && requestEpoch != _epoch && _question == null) {
-          _loadQuestion(_position);
-        }
       }
     }
   }
@@ -412,7 +422,8 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
       await _progressStore.remove(_cursorKey);
       if (mounted) {
         setState(() { _block = { ...?_block, 'status': 'finished' }; _cursorWarning=null; });
-        await _loadQuestion(_position);
+        await _loadBlock();
+        if(mounted) setState(()=>_showResults=true);
       }
     } on QynxApiException catch (error) {
       if (mounted) {
@@ -683,26 +694,42 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     final size = _block?['size'] as int? ?? 0;
     final choices = (_question?['choices'] as List?) ?? const [];
     final finished = _block?['status'] == 'finished';
+    if(finished && _showResults) {
+      return PopScope(canPop:_canLeave,onPopInvokedWithResult:(didPop,result){if(!didPop) unawaited(_leave());},
+        child:Scaffold(appBar:AppBar(title:const Text('Test results'),
+          leading:IconButton(tooltip:'Back to sessions',onPressed:_leave,icon:const Icon(Icons.arrow_back))),
+          body:_busy?const Center(child:CircularProgressIndicator()):SessionResults(block:_block!,
+            onRetry:()=>unawaited(_loadBlock()),
+            onReview:(positions) {
+              setState(() { _showResults=false; _reviewPositions=positions; });
+              unawaited(_loadQuestion(positions.first));
+            })));
+    }
+    final review=finished?_reviewPositions:null;
+    final reviewIndex=review?.indexOf(_position) ?? -1;
+    final previous=review!=null ? (reviewIndex>0?review[reviewIndex-1]:null) : (_position>0?_position-1:null);
+    final next=review!=null ? (reviewIndex>=0 && reviewIndex+1<review.length?review[reviewIndex+1]:null) : (_position+1<size?_position+1:null);
     final scheme = Theme.of(context).colorScheme;
     final appearance = QynxAppearanceScope.of(context);
     final style=appearance.studyStyle;
     final recorded = _attempts.containsKey(_position);
     final canSubmit = !finished && !recorded && _selected != null && !_timeExpired && !_paused;
-    final last = _position + 1 >= size;
+    final last = next==null;
     final correct = _feedback != null && _selected == _feedback!['correctAnswerId'];
     final primaryLabel = canSubmit ? (_exam ? (last?'Submit & finish':'Submit & next'):'Submit answer')
-      : last ? (finished ? 'Done' : 'Finish test') : 'Next';
+      : last ? (finished ? 'Back to results' : 'Finish test') : 'Next';
     final source='${_feedback?['explanationHtml'] ?? ''}';
     if(source!=_explanationSource) { _explanationSource=source; _explanationParts=ExplanationParts.parse(source); }
     final explanation=_explanationParts!;
     return PopScope(canPop:_canLeave, onPopInvokedWithResult:(didPop,result) { if(!didPop) unawaited(_leave()); },child:Scaffold(
       backgroundColor: scheme.surfaceContainerLowest,
       appBar: AppBar(
-        leading:IconButton(tooltip:'Save and leave',onPressed:_leave,icon:const Icon(Icons.arrow_back)),
+        leading:IconButton(tooltip:finished?'Back to results':'Save and leave',onPressed:_leave,icon:const Icon(Icons.arrow_back)),
         titleSpacing: 0,
         title: FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,child:Text('Question ${_position + 1} / $size',
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
         actions: [
+          if(finished) IconButton(tooltip:'Back to results',onPressed:()=>setState(()=>_showResults=true),icon:const Icon(Icons.assessment_outlined)),
           IconButton(tooltip:_paused?'Resume session':'Pause session',onPressed:finished?null:_togglePause,icon:Icon(_paused?Icons.play_arrow_rounded:Icons.pause_rounded)),
           ValueListenableBuilder<int>(valueListenable: _clock,
             builder: (context, seconds, child) => Padding(
@@ -760,12 +787,12 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
           ]))),
       extendBody:true,
       bottomNavigationBar: StudyGlassBar(
-        onPrevious:_busy || _paused || _position==0?null:()=>_loadQuestion(_position-1),
-        onNext:_busy || _paused || _position+1>=size?null:()=>_loadQuestion(_position+1),
+        onPrevious:_busy || _paused || previous==null?null:()=>_loadQuestion(previous),
+        onNext:_busy || _paused || next==null?null:()=>_loadQuestion(next),
         child: Row(children: [
               IconButton(tooltip: 'Previous question',
-                onPressed: _busy || _position == 0 ? null :
-                  () => _loadQuestion(_position - 1),
+                onPressed: _busy || previous==null ? null :
+                  () => _loadQuestion(previous),
                 icon: const Icon(Icons.chevron_left_rounded)),
               IconButton(tooltip: 'Write note',
                 onPressed: _question == null || _busy ? null : _editNote,
@@ -779,7 +806,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
               Expanded(child: FilledButton(
                 onPressed: _busy || _question == null || _paused && !_timeExpired ? null : canSubmit ? _submit
                   : last ? (finished ? _leave : _finish)
-                  : () => _loadQuestion(_position + 1),
+                  : () => _loadQuestion(next!),
                 child: Text(primaryLabel))),
             ])),
       body: StudyBackground(style:style,child:Align(alignment: Alignment.topCenter,

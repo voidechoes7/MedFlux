@@ -59,10 +59,10 @@ void main(){
  testWidgets('last exam submission finishes once and review never writes a running clock',(tester) async {
   final api=ExamApi()..cursor=19;await fixture.open(tester,api);
   await tester.tap(find.text('A'));await tester.pump();await tester.tap(find.text('Submit & finish'));await tester.pumpAndSettle();
-  expect(api.answers,1);expect(api.finishes,1);expect(find.text('Review'),findsOneWidget);
+  expect(api.answers,1);expect(api.finishes,1);expect(find.text('Session performance'),findsOneWidget);
   final saves=api.clocks.length;await tester.pump(const Duration(seconds:32));await tester.pumpAndSettle();
   expect(api.clocks.length,saves);expect(find.text('Save progress now'),findsNothing);
-  expect(find.text('Done'),findsOneWidget);expect(tester.takeException(),isNull);await clean(tester);
+  expect(find.text('Test results'),findsOneWidget);expect(tester.takeException(),isNull);await clean(tester);
  });
  testWidgets('tutor submission stays on same question and reveals explanation',(tester) async {
   final api=ExamApi()..mode='tutor';await fixture.open(tester,api);

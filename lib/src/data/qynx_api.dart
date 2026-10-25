@@ -20,6 +20,28 @@ class QynxApi {
   String? _memoryUser;
   int _generation=0;
   int _imageBytes=0;
+  Future<Session?>? _refreshing;
+
+  Future<Session?> _refreshSession() async {
+    final pending=_refreshing;
+    if(pending!=null) return pending;
+    final task=_client.auth.refreshSession().then((result)=>result.session);
+    _refreshing=task;
+    try { return await task; } finally { if(identical(_refreshing,task)) _refreshing=null; }
+  }
+
+  Future<Session> _authorizedSession() async {
+    var session=_client.auth.currentSession;
+    if(session==null) throw const QynxApiException('Sign in to continue.');
+    final expiry=session.expiresAt;
+    if(expiry!=null && expiry<=DateTime.now().millisecondsSinceEpoch~/1000+30) {
+      try { session=await _refreshSession(); }
+      on AuthException { throw const QynxApiException('Your session expired. Sign in again.'); }
+      catch (_) { throw const QynxApiException('Unable to renew your session. Reconnect and retry.',retryable:true); }
+    }
+    if(session==null) throw const QynxApiException('Your session expired. Sign in again.');
+    return session;
+  }
 
   void clearStudyMemory() {
     _generation++;
@@ -142,8 +164,7 @@ class QynxApi {
     final cacheKey='$blockId/$position/$mediaId';
     if(start==null && _memoryLive && _images.containsKey(cacheKey)) return _images[cacheKey]!;
     final epoch=_generation;
-    final session = _client.auth.currentSession;
-    if (session == null) throw const QynxApiException('Sign in to continue.');
+    final session = await _authorizedSession();
     final uri = mediaUri(blockId, position, mediaId);
     final client = _http;
     try {
@@ -220,8 +241,7 @@ class QynxApi {
   Future<Map<String, dynamic>> _request(
     String method, String path, [Map<String, dynamic>? payload]
   ) async {
-    final session = _client.auth.currentSession;
-    if (session == null) throw const QynxApiException('Sign in to continue.');
+    final session = await _authorizedSession();
     final uri = Uri.parse(workerUrl).resolve(path);
     if (uri.scheme != 'https') {
       throw const QynxApiException('The QYNX server address is invalid.');
