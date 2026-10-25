@@ -1,7 +1,7 @@
 name: qynx_qbank
 description: Independent USMLE Step 1 QBank client (foundation build).
 publish_to: none
-version: 0.7.6+17
+version: 0.7.7+18
 
 environment:
   sdk: '>=3.8.0 <4.0.0'

@@ -1,0 +1,33 @@
+name: QYNX encrypted backup helper
+on:
+  pull_request:
+    paths: ['backup_helper/**','supabase/schema/**','worker/src/general-backup.mjs','.github/workflows/qynx-backup-helper.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-helper:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s backup_helper -p test_helper.py
+      - run: python backup_helper/build_source_bundle.py
+      - run: python -m pip install pyinstaller==6.16.0
+      - name: Build the owner helper without credentials or decryption keys
+        run: python -m PyInstaller --onefile --windowed --name QYNXBackup --add-data "backup_helper/recipient.json;." --add-data "backup_helper/project-source.zip;." --add-data "backup_helper/source-manifest.json;." backup_helper/qynx_backup.py
+      - name: Package the fixed source and owner instructions
+        shell: pwsh
+        run: |
+          Copy-Item backup_helper/project-source.zip dist/QYNX-Source-Recovery-0.7.7.zip
+          Copy-Item docs/BACKUP_OWNER_ES.md dist/INSTRUCCIONES.txt
+          Get-FileHash dist/QYNXBackup.exe -Algorithm SHA256 | Select-Object Hash | ConvertTo-Json | Set-Content dist/checksum.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qynx-backup-helper-windows
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error

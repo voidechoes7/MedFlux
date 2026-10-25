@@ -1,3 +1,4 @@
+import {generalBackup,computerBackup} from './general-backup.mjs';
 import { summarizeProgress } from './progress-summary.mjs';
 import { withCaseContext, CaseContextError } from './case-context.mjs';
 import { effectiveAccess, decideQuestionRead } from './access.mjs';
@@ -959,7 +960,7 @@ export async function handle(request, env, fetcher = fetch) {
   try {
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/health') {
-      return json({ status: 'ok', apiVersion: 13 });
+      return json({ status: 'ok', apiVersion: 14 });
     }
     if (request.method === 'GET' && url.pathname === '/auth/confirmed') {
       return new Response('<!doctype html><html lang="en"><meta charset="utf-8">' +
@@ -1000,7 +1001,7 @@ export async function handle(request, env, fetcher = fetch) {
       .exec(url.pathname);
     const recoveryRoute=/^\/v1\/admin\/users\/([0-9a-f-]{36})\/recovery$/i.exec(url.pathname);
     const known = ['/v1/me', '/v1/catalog', '/v1/progress', '/v1/blocks',
-      '/v1/progress/reset', '/v1/link-code', '/v1/admin/users', '/v1/admin/access','/v1/profile','/v1/sessions'].includes(url.pathname);
+      '/v1/progress/reset', '/v1/link-code', '/v1/admin/users', '/v1/admin/access','/v1/profile','/v1/sessions','/v1/admin/backups','/v1/backups/pair','/v1/backups/collect'].includes(url.pathname);
     if (!known && !item && !mediaItem && !adminLookup && !answerItem &&
         !solutionItem && !blockRoute && !finishRoute && !positionRoute && !deleteRoute && !flagItem &&
         !reviewRoute && !findRoute && !prefetchRoute && !recoveryRoute) {
@@ -1009,7 +1010,7 @@ export async function handle(request, env, fetcher = fetch) {
     if (request.method !== 'GET' &&
         !(request.method === 'POST' && (answerItem || finishRoute || positionRoute || deleteRoute || flagItem || recoveryRoute ||
           ['/v1/blocks', '/v1/link-code',
-            '/v1/progress/reset', '/v1/admin/access','/v1/profile','/v1/sessions'].includes(url.pathname)))) {
+            '/v1/progress/reset', '/v1/admin/access','/v1/profile','/v1/sessions','/v1/admin/backups','/v1/backups/pair','/v1/backups/collect'].includes(url.pathname)))) {
       return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
     }
     if (request.method === 'GET' && ['/v1/link-code',
@@ -1025,6 +1026,13 @@ export async function handle(request, env, fetcher = fetch) {
       return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
     }
     const base = configured(env);
+    if(['/v1/backups/pair','/v1/backups/collect'].includes(url.pathname)) {
+      if(request.method!=='POST')return json({error:'METHOD_NOT_ALLOWED'},405);
+      const limited=await env.QYNX_RATE.limit({key:'backup-helper:'+request.headers.get('CF-Connecting-IP')});
+      if(!limited.success)return json({error:'RATE_LIMITED'},429);
+      const result=await computerBackup(request,url.pathname,env,base,fetcher);
+      return json(result,result.error?(result.error==='UNAUTHORIZED'?401:result.error==='BACKUP_RATE_LIMITED'?429:400):200);
+    }
     const userId = await authenticatedUser(request, env, base, fetcher);
     if (!userId) return json({ error: 'UNAUTHORIZED' }, 401);
     const limit = await env.QYNX_RATE.limit({ key: userId });
@@ -1037,9 +1045,13 @@ export async function handle(request, env, fetcher = fetch) {
     if (deleteRoute || url.pathname === '/v1/progress/reset') {
       return await manageStudy(request, userId, env, base, fetcher, deleteRoute?.[1]);
     }
-    if (adminLookup || recoveryRoute || url.pathname === '/v1/admin/access' || url.pathname === '/v1/admin/users') {
+    if (adminLookup || recoveryRoute || url.pathname === '/v1/admin/backups' || url.pathname === '/v1/admin/access' || url.pathname === '/v1/admin/users') {
       if (!await ownerAuthorized(request, userId, env, base, fetcher)) {
         return json({ error: 'FORBIDDEN' }, 403);
+      }
+      if(url.pathname==='/v1/admin/backups') {
+        const result=await generalBackup(request,userId,env,base,fetcher);
+        return json(result,result.error?(result.error==='MFA_REVERIFY_REQUIRED'?403:result.error==='BACKUP_RATE_LIMITED'?429:400):200);
       }
       if (url.pathname === '/v1/admin/users') return await ownerUsers(url,userId,env,base,fetcher);
       if(recoveryRoute) {

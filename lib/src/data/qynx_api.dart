@@ -101,6 +101,8 @@ class QynxApi {
   );
 
   Future<Map<String, dynamic>> me() => _get('/v1/me');
+  Future<Map<String,dynamic>> backupStatus()=>_get('/v1/admin/backups');
+  Future<Map<String,dynamic>> generalBackup(String action)=>_request('POST','/v1/admin/backups',{'action':action,'confirmation':'OWNER_BACKUP'});
   Future<Map<String, dynamic>> profile() => _get('/v1/profile');
   Future<Map<String, dynamic>> saveProfile(String name,String exam) =>
     _request('POST','/v1/profile',{'displayName':name,'examGoal':exam});
@@ -285,6 +287,7 @@ class QynxApi {
     if(status == 422) {
       throw const QynxApiException('The clinical context for this item is unavailable. Your progress is saved; you can return using the question navigator.');
     }
+    if(status==403&&body.contains('MFA_REVERIFY_REQUIRED')) {throw const QynxApiException('Verify your authenticator again to continue.');}
     if (status == 403) {
       throw const QynxApiException(
         'Access is pending, expired, or unavailable for this block.');

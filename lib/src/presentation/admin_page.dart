@@ -1,3 +1,4 @@
+import 'package:qynx_qbank/src/presentation/general_backup_page.dart';
 import 'dart:convert';
 import 'dart:async';
 import 'package:qynx_qbank/src/presentation/owner_recovery_page.dart';
@@ -324,6 +325,9 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
             TextField(controller:_totp,keyboardType:TextInputType.number,maxLength:6,inputFormatters:[FilteringTextInputFormatter.digitsOnly],decoration:const InputDecoration(labelText:'6-digit authenticator code')),
             FilledButton(onPressed:_busy?null:_verifyMfa,child:const Text('Verify MFA'))],
         ] else ...[
+          FilledButton.icon(onPressed:_busy?null:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>GeneralBackupPage(api:_api))),icon:const Icon(Icons.enhanced_encryption_outlined),label:const Text('Encrypted general backup')),
+          OutlinedButton.icon(onPressed:_busy?null:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>OwnerRecoveryPage(api:_api,userId:Supabase.instance.client.auth.currentUser!.id,label:'My owner study account'))),icon:const Icon(Icons.restore_outlined),label:const Text('My study progress & recovery')),
+          const SizedBox(height:16),
           Text('$_total registered users',style:Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height:8),
           Text(_trialReady?'New accounts receive one automatic three-day trial on their first sign-in, with no block quota. Access expires automatically. Use Set custom access to replace the remaining time in minutes, hours, days or calendar months. Your owner access does not expire.':'Three-day automatic trials are prepared but await activation of the new trial policy. Manual paid plans and owner study access are available.'),
