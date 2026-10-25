@@ -1,3 +1,9 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+import 'package:flutter/rendering.dart';
+import 'package:qynx_qbank/src/presentation/study_page.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qynx_qbank/src/presentation/qynx_appearance.dart';
@@ -68,4 +74,28 @@ void main(){
   await tester.scrollUntilVisible(find.text('Night themes'),220,scrollable:find.byType(Scrollable).first);
   expect(find.text('Night themes'),findsOneWidget);await clean(tester);
  });
+ testWidgets('all four reading layouts render in day and night without overflow',(tester) async {
+  tester.view.physicalSize=const Size(390,844);tester.view.devicePixelRatio=1;
+  SharedPreferencesAsyncPlatform.instance=InMemorySharedPreferencesAsync.empty();
+  final appearance=QynxAppearance(SharedPreferencesAsync());
+  for(final brightness in Brightness.values) {
+   for(final style in StudyStyle.values) {
+    appearance.studyStyle=style;
+    final key=GlobalKey();
+    await tester.pumpWidget(MaterialApp(theme:buildNeoTheme(brightness,brightness==Brightness.dark?NeoPalette.toxicRain:NeoPalette.qynxCyber),
+     builder:(c,child)=>QynxAppearanceScope(appearance:appearance,child:child!),
+     home:RepaintBoundary(key:key,child:StudyPage(key:ValueKey('${brightness.name}-${style.name}'),blockId:'preview-${style.name}',api:ExamApi()))));
+    await tester.pumpAndSettle();expect(tester.takeException(),isNull);
+    final boundary=key.currentContext!.findRenderObject() as RenderRepaintBoundary;
+    await tester.runAsync(() async {
+     final image=await boundary.toImage(pixelRatio:1);
+     final bytes=await image.toByteData(format:ui.ImageByteFormat.png);
+     final file=File('build/review/study-${style.name}-${brightness.name}.png');
+     await file.parent.create(recursive:true);await file.writeAsBytes(bytes!.buffer.asUint8List());image.dispose();
+    });
+   }
+  }
+  await clean(tester);
+ });
+
 }
