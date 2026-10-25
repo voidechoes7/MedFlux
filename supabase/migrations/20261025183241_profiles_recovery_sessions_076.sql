@@ -75,7 +75,7 @@ begin
  end if;
  return jsonb_build_object('sessions',coalesce((select jsonb_agg(jsonb_build_object(
   'id',s.id,'current',s.id=p_current,'platform',coalesce(d.platform,'unknown'),
-  'createdAt',s.created_at,'lastSeen',coalesce(d.last_seen_at,s.updated_at,s.created_at)) order by (s.id=p_current) desc,s.created_at desc)
+  'createdAt',s.created_at,'lastSeen',greatest(d.last_seen_at,s.updated_at,s.created_at)) order by (s.id=p_current) desc,s.created_at desc)
   from auth.sessions s left join public.qynx_device_sessions d on d.session_id=s.id and d.user_id=s.user_id
   where s.user_id=p_user_id and (s.not_after is null or s.not_after>now()) and d.revoked_at is null),'[]'::jsonb));
 end; $$;
@@ -92,7 +92,7 @@ grant all on public.qynx_progress_checkpoints to service_role;
 
 create or replace function public.qynx_capture_checkpoint(p_user_id uuid,p_reason text default 'automatic')
 returns uuid language plpgsql security invoker set search_path='' as $$
-declare v_payload jsonb;v_id uuid;
+declare v_payload jsonb;v_id uuid;v_previous public.qynx_progress_checkpoints%rowtype;
 begin
  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_user_id::text,818347));
  if p_user_id is null or not exists(select 1 from public.qynx_accounts where user_id=p_user_id) then return null; end if;
@@ -105,6 +105,10 @@ begin
     where b.user_id=p_user_id and b.deleted_at is null),'[]'::jsonb),
   'bookmarks',coalesce((select jsonb_agg(jsonb_build_object('question_id',question_id,'created_at',created_at) order by question_id)
     from public.qynx_bookmarks where user_id=p_user_id),'[]'::jsonb));
+ if p_reason in ('heartbeat','answer','finish','automatic') then
+  select * into v_previous from public.qynx_progress_checkpoints where user_id=p_user_id order by created_at desc,id desc limit 1;
+  if found and (v_previous.payload-'capturedAt')=(v_payload-'capturedAt') then return v_previous.id; end if;
+ end if;
  insert into public.qynx_progress_checkpoints(user_id,reason,summary,payload)
   values(p_user_id,left(p_reason,40),public.qynx_progress_summary(p_user_id),v_payload) returning id into v_id;
  delete from public.qynx_progress_checkpoints where user_id=p_user_id and id in

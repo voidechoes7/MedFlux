@@ -19,7 +19,9 @@ import 'qynx_cyber_flow_test.dart' as fixture;
 import 'qynx_access_ui_074_test.dart' show loadReviewFonts;
 
 class ProfileApi extends fixture.DashboardApi {
- Map<String,dynamic>? stored;String? action;String? target;bool revoked=false;String? restoreId;
+ @override void clearStudyMemory(){}
+ Map<String,dynamic>? stored;String? action;String? target;bool revoked=false,progressFailed=false;String? restoreId;
+ @override Future<Map<String,dynamic>> progress() async{if(progressFailed)throw const QynxApiException('Temporary outage');return super.progress();}
  @override Future<Map<String,dynamic>> profile() async=>{'profile':stored};
  @override Future<Map<String,dynamic>> saveProfile(String name,String exam) async{stored={'displayName':name,'examGoal':exam};return {'profile':stored};}
  @override Future<Map<String,dynamic>> me() async{
@@ -65,17 +67,27 @@ void main(){
  testWidgets('Android and Windows sessions can be closed independently',(tester) async{
   final api=ProfileApi();
   await tester.pumpWidget(MaterialApp(home:DeviceSessionsPage(api:api,onLocalSignOut:(_)async{})));await tester.pumpAndSettle();
-  expect(find.textContaining('windows'),findsOneWidget);
+  expect(find.textContaining('Windows'),findsOneWidget);
   await tester.tap(find.text('Sign out session'));await tester.pumpAndSettle();await tester.tap(find.text('Sign out').last);await tester.pumpAndSettle();
-  expect(api.action,'revoke');expect(api.target,'other');expect(find.textContaining('This device'),findsOneWidget);expect(find.textContaining('windows'),findsNothing);
+  expect(api.action,'revoke');expect(api.target,'other');expect(find.textContaining('This device'),findsOneWidget);expect(find.textContaining('Windows'),findsNothing);
+  await tester.pumpWidget(const SizedBox.shrink());
+ });
+ testWidgets('temporary progress outage preserves last confirmed totals instead of showing zero',(tester) async{
+  final api=ProfileApi()..stored={'displayName':'Isaías','examGoal':'step1'};final appearance=QynxAppearance(SharedPreferencesAsync());
+  await tester.pumpWidget(MaterialApp(builder:(c,child)=>QynxAppearanceScope(appearance:appearance,child:child!),home:QynxHome(api:api)));await tester.pumpAndSettle();
+  expect(find.textContaining('12 / 42 unique questions'),findsOneWidget);
+  api.progressFailed=true;await tester.tap(find.byTooltip('Refresh'));await tester.pumpAndSettle();
+  expect(find.textContaining('12 / 42 unique questions'),findsOneWidget);expect(find.textContaining('Progress could not refresh'),findsOneWidget);
   await tester.pumpWidget(const SizedBox.shrink());
  });
  testWidgets('owner sees per-user progress and restores only after confirmation',(tester) async{
   final api=ProfileApi();await tester.pumpWidget(MaterialApp(home:OwnerRecoveryPage(api:api,userId:'subject',label:'Study account')));await tester.pumpAndSettle();
   expect(find.textContaining('22 / 3659 unique answered'),findsOneWidget);
   await tester.scrollUntilVisible(find.text('Restore missing history'),150,scrollable:find.byType(Scrollable).first);
-  await tester.tap(find.text('Restore missing history'));await tester.pumpAndSettle();expect(api.restoreId,isNull);
-  await tester.tap(find.text('Restore missing history').last);await tester.pumpAndSettle();expect(api.restoreId,'point1');
+  await tester.ensureVisible(find.widgetWithText(OutlinedButton,'Restore missing history'));await tester.pumpAndSettle();
+  await tester.tap(find.widgetWithText(OutlinedButton,'Restore missing history'));await tester.pumpAndSettle();expect(api.restoreId,isNull);
+  expect(find.byType(AlertDialog),findsOneWidget);
+  await tester.tap(find.widgetWithText(FilledButton,'Restore missing history'));await tester.pumpAndSettle();expect(api.restoreId,'point1');
   await tester.pumpWidget(const SizedBox.shrink());
  });
  testWidgets('personal welcome and trial summary render in day and night',(tester) async{

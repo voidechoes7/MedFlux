@@ -19,6 +19,7 @@ class _OwnerRecoveryPageState extends State<OwnerRecoveryPage>{
   catch(_){if(mounted)setState(()=>_message='Could not load recovery points. Verify owner access and retry.');}
   finally{if(mounted)setState(()=>_busy=false);}
  }
+ String _reason(dynamic value)=>switch(value){'owner_manual'=>'Manual recovery point','before_reset'=>'Before progress reset','before_delete_session'=>'Before session deletion','before_restore'=>'Before restoration','after_restore'=>'After restoration','finish'=>'Session completed',_=>'Automatic progress checkpoint'};
  String _date(dynamic v){final d=DateTime.tryParse('$v')?.toLocal();return d==null?'Unknown date':'${d.year}-${d.month.toString().padLeft(2,'0')}-${d.day.toString().padLeft(2,'0')} ${d.hour.toString().padLeft(2,'0')}:${d.minute.toString().padLeft(2,'0')}';}
  Future<String?> _passphrase({required bool exporting}) async{
   final pass=TextEditingController(),again=TextEditingController();final form=GlobalKey<FormState>();
@@ -83,7 +84,7 @@ class _OwnerRecoveryPageState extends State<OwnerRecoveryPage>{
     const SizedBox(height:14),FilledButton.icon(onPressed:_busy?null:()=>_load(capture:true),icon:const Icon(Icons.backup_outlined),label:const Text('Create recovery point now')),
     OutlinedButton.icon(onPressed:_busy?null:_import,icon:const Icon(Icons.file_open_outlined),label:const Text('Restore from encrypted file')),
     const SizedBox(height:14),for(final point in points)Padding(padding:const EdgeInsets.only(bottom:12),child:QynxPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-     Text(_date(point['createdAt']),style:Theme.of(context).textTheme.titleMedium),Text('${point['reason']} · ${point['uniqueAnswered']??0} unique answered · ${point['sessions']??0} sessions'),
+     Text(_date(point['createdAt']),style:Theme.of(context).textTheme.titleMedium),Text('${_reason(point['reason'])} · ${point['uniqueAnswered']??0} unique answered · ${point['sessions']??0} sessions'),
      TextButton.icon(onPressed:_busy?null:()=>_export(point),icon:const Icon(Icons.file_download_outlined),label:const Text('Export encrypted backup')),
      OutlinedButton(onPressed:_busy?null:()=>_restore(point:point),child:const Text('Restore missing history')),
     ]))),

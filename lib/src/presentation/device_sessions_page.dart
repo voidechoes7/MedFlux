@@ -17,6 +17,7 @@ class _DeviceSessionsPageState extends State<DeviceSessionsPage>{
   catch(_){if(mounted)setState(()=>_error='Could not load sessions. Reconnect and retry.');}
   finally{if(mounted)setState(()=>_busy=false);}
  }
+ String _platform(dynamic value)=>switch(value){'android'=>'Android','windows'=>'Windows','ios'=>'iOS','macos'=>'macOS','linux'=>'Linux','web'=>'Browser',_=>'QYNX device'};
  String _date(dynamic value){final d=DateTime.tryParse('$value')?.toLocal();return d==null?'Not available':'${d.year}-${d.month.toString().padLeft(2,'0')}-${d.day.toString().padLeft(2,'0')} ${d.hour.toString().padLeft(2,'0')}:${d.minute.toString().padLeft(2,'0')}';}
  Future<void> _close(String action,{Map? session}) async{
   final label=action=='all'?'all devices':action=='others'?'all other devices':session?['current']==true?'this device':'this device session';
@@ -41,7 +42,7 @@ class _DeviceSessionsPageState extends State<DeviceSessionsPage>{
    if(_busy)const LinearProgressIndicator(),if(_error!=null)Text(_error!),
    for(final session in _sessions)Padding(padding:const EdgeInsets.only(top:12),child:QynxPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     ListTile(contentPadding:EdgeInsets.zero,leading:Icon(session['platform']=='windows'?Icons.computer:Icons.devices_outlined),
-     title:Text('${session['platform']=='unknown'?'QYNX device':session['platform']} ${session['current']==true?'· This device':''}'),
+     title:Text('${_platform(session['platform'])} ${session['current']==true?'· This device':''}'),
      subtitle:Text('Signed in: ${_date(session['createdAt'])}\nLast activity: ${_date(session['lastSeen'])}')),
     OutlinedButton(onPressed:_busy?null:()=>_close('revoke',session:session),child:Text(session['current']==true?'Sign out this device':'Sign out session')),
    ]))),const SizedBox(height:20),

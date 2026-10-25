@@ -30,6 +30,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   Map<String, dynamic>? _catalog;
   Map<String, dynamic>? _progress;
   Map<String, dynamic>? _profile;
+  bool _progressUnavailable=false;
   List<dynamic> _blocks = const [];
   List<dynamic> _reviewItems = const [];
   String _reviewKind = 'marked';
@@ -74,7 +75,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state){
     _visible=state==AppLifecycleState.resumed;
-    if(_visible && _tab==2) unawaited(_refresh());
+    if(_visible) unawaited(_refresh());
   }
 
   @override
@@ -99,7 +100,8 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
           _catalog = results[1];
           _availabilityCurrent = _scopedCatalog.hasAvailability;
           _blocks = (results[2]['blocks'] as List?) ?? const [];
-          _progress = progress;
+          _progressUnavailable=progress==null;
+          _progress = progress??_progress;
           _profile=profile??_profile;
         });
       }
@@ -530,7 +532,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       Row(children:[
         Expanded(child:QynxMetric(icon:Icons.quiz_outlined,value:'$total',label:'Questions')),const SizedBox(width:8),
         Expanded(child:QynxMetric(icon:Icons.track_changes_rounded,value:answered==0?'—':'${(100*correct/answered).round()}%',label:'Correct')),const SizedBox(width:8),
-        Expanded(child:QynxMetric(icon:Icons.donut_large_rounded,value:total==0?'0%':'${(100*unique/total).round()}%',label:'Completed')),
+        Expanded(child:QynxMetric(icon:Icons.donut_large_rounded,value:_progress==null?'—':total==0?'0%':'${(100*unique/total).round()}%',label:'Completed')),
       ]),
       const SizedBox(height:18),
       DecoratedBox(decoration:BoxDecoration(borderRadius:BorderRadius.circular(17),
@@ -540,6 +542,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
           onPressed:()=>_select(2),icon:const Icon(Icons.play_arrow_rounded),label:const Text('Start session  →'))),
       const SizedBox(height:18),
       if(_progress!=null) ProgressOverview(progress:_progress!,total:total),
+      if(_progressUnavailable) const Padding(padding:EdgeInsets.only(top:10),child:Text('Progress could not refresh. Your saved history remains in your account. Pull down to retry.')),
       const SizedBox(height:22),
       Row(children:[Expanded(child:Text('Continue studying',style:Theme.of(context).textTheme.titleLarge)),
         TextButton(onPressed:()=>_select(4),child:const Text('All sessions'))]),
