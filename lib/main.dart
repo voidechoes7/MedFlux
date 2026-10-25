@@ -10,6 +10,7 @@ import 'package:qynx_qbank/src/presentation/qynx_appearance.dart';
 import 'package:qynx_qbank/src/presentation/qynx_design.dart';
 import 'package:qynx_qbank/src/presentation/qynx_home.dart';
 import 'package:qynx_qbank/src/presentation/theme.dart';
+import 'package:qynx_qbank/src/presentation/widgets/account_navigation.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -72,8 +73,8 @@ class _AccountGateState extends State<_AccountGate> {
     final auth = Supabase.instance.client.auth;
     _session = auth.currentSession;
     _subscription = auth.onAuthStateChange.listen((state) {
-      if(mounted && (_session?.user.id!=state.session?.user.id || state.event==AuthChangeEvent.passwordRecovery)) {
-        Navigator.of(context).popUntil((route)=>route.isFirst);
+      if(mounted && ((_session!=null && _session?.user.id!=state.session?.user.id) || state.event==AuthChangeEvent.passwordRecovery)) {
+        replacePrivateAccountRoutes(context,const _AccountGate());
       }
       if (mounted) setState(() => _session = state.session);
     }, onError: (Object _, StackTrace __) {

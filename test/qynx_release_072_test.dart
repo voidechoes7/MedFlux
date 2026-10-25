@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:qynx_qbank/src/presentation/widgets/account_navigation.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:qynx_qbank/src/presentation/study_page.dart';
@@ -30,6 +31,20 @@ Future<void> clean(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox.shrink());tester.view.resetPhysicalSize();tester.view.resetDevicePixelRatio();
 }
 void main(){
+ testWidgets('session reset removes a private exam even when its back navigation is guarded',(tester) async {
+  var privateDisposed=false;
+  await tester.pumpWidget(MaterialApp(home:Builder(builder:(context)=>Scaffold(body:TextButton(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(
+   builder:(_)=>_GuardedPrivateScreen(onDispose:()=>privateDisposed=true))),child:const Text('Open private exam'))))));
+  await tester.tap(find.text('Open private exam'));await tester.pumpAndSettle();
+  final context=tester.element(find.text('Private exam'));
+  replacePrivateAccountRoutes(context,const Scaffold(body:Text('Sign in')));
+  await tester.pumpAndSettle();
+  expect(find.text('Private exam'),findsNothing);expect(find.text('Sign in'),findsOneWidget);
+  expect(privateDisposed,true);expect(tester.takeException(),isNull);
+  expect(Navigator.of(tester.element(find.text('Sign in'))).canPop(),false);
+  await tester.pumpWidget(const SizedBox.shrink());
+ });
+
  testWidgets('one exam submission advances without feedback and failed save stays on current item',(tester) async {
   final api=ExamApi();await fixture.open(tester,api);
   await tester.tap(find.text('A'));await tester.pump();
@@ -98,4 +113,14 @@ void main(){
   await clean(tester);
  });
 
+}
+
+class _GuardedPrivateScreen extends StatefulWidget {
+ const _GuardedPrivateScreen({required this.onDispose});
+ final VoidCallback onDispose;
+ @override State<_GuardedPrivateScreen> createState()=>_GuardedPrivateScreenState();
+}
+class _GuardedPrivateScreenState extends State<_GuardedPrivateScreen> {
+ @override void dispose(){widget.onDispose();super.dispose();}
+ @override Widget build(BuildContext context)=>const PopScope(canPop:false,child:Scaffold(body:Text('Private exam')));
 }
