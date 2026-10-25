@@ -266,7 +266,7 @@ async function progress(userId, env, base, fetcher) {
   throw new Error('Progress metadata exceeds bounded read');
 }
 
-async function catalog(env, base, fetcher) {
+async function catalog(userId, env, base, fetcher) {
   const [subjects, systems, intersections] = await Promise.all([
     rows(base, env, 'qynx_catalog_subjects', 'id,name,question_count',
       { order: 'id.asc', limit: '200' }, fetcher),
@@ -279,7 +279,21 @@ async function catalog(env, base, fetcher) {
   const clean = (items) => items.map(({ id, name, question_count }) => ({
     id, name, questionCount: question_count,
   }));
+  const response=await fetcher(new URL('/rest/v1/rpc/qynx_available_catalog',base),{
+    method:'POST',headers:{apikey:env.SUPABASE_SECRET_KEY,'Content-Type':'application/json'},
+    body:JSON.stringify({p_user_id:userId}),cache:'no-store'});
+  if(!response.ok) throw new Error('Question pool unavailable');
+  const pool=await response.json();
+  const counts=(row)=>['total','answered','reserved','available'].every(k=>Number.isSafeInteger(row?.[k])&&row[k]>=0)
+    &&row.total===row.answered+row.reserved+row.available;
+  if(pool?.version!==1||!counts(pool)||!Array.isArray(pool.subjectSystemCounts)||pool.subjectSystemCounts.length>3000
+    ||!pool.subjectSystemCounts.every(c=>Number.isInteger(c.subjectId)&&Number.isInteger(c.systemId)&&counts(c)))
+    throw new Error('Invalid question pool');
+  const cleanCounts=({total,answered,reserved,available})=>({total,answered,reserved,available});
+  const availability={version:1,...cleanCounts(pool),subjectSystemCounts:pool.subjectSystemCounts.map(c=>({
+    subjectId:c.subjectId,systemId:c.systemId,...cleanCounts(c)}))};
   return json({ subjects: clean(subjects), systems: clean(systems),
+    availability,
     subjectSystemCounts: intersections.map(({ subject_id, system_id,
       question_count }) => ({ subjectId: subject_id, systemId: system_id,
       questionCount: question_count })) });
@@ -940,7 +954,7 @@ export async function handle(request, env, fetcher = fetch) {
   try {
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/health') {
-      return json({ status: 'ok', apiVersion: 11 });
+      return json({ status: 'ok', apiVersion: 12 });
     }
     if (request.method === 'GET' && url.pathname === '/auth/confirmed') {
       return new Response('<!doctype html><html lang="en"><meta charset="utf-8">' +
@@ -1073,7 +1087,7 @@ export async function handle(request, env, fetcher = fetch) {
     if (item) return await question(userId, env, base, fetcher,
       item[1], item[2]);
     if (url.pathname === '/v1/me') return await me(userId, env, base, fetcher, request);
-    if (url.pathname === '/v1/catalog') return await catalog(env, base, fetcher);
+    if (url.pathname === '/v1/catalog') return await catalog(userId, env, base, fetcher);
     if (url.pathname === '/v1/progress') return await progress(userId, env, base, fetcher);
     return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
   } catch (error) {

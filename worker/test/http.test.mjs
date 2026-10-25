@@ -42,6 +42,11 @@ test('catalog has aggregate fields only and is not cached', async () => {
     const url = new URL(input);
     calls.push({ url, options });
     if (url.pathname === '/auth/v1/user') return Response.json({ id: userId });
+    if (url.pathname.endsWith('qynx_available_catalog')) {
+      assert.deepEqual(JSON.parse(options.body),{p_user_id:userId});
+      return Response.json({version:1,total:9,answered:2,reserved:1,available:6,
+        subjectSystemCounts:[{subjectId:1,systemId:5,total:9,answered:2,reserved:1,available:6}]});
+    }
     if (url.pathname.endsWith('qynx_catalog_subjects')) return Response.json([
       { id: 1, name: 'Cardiology', question_count: 9, r2_object_key: 'never-expose' },
     ]);
@@ -52,16 +57,18 @@ test('catalog has aggregate fields only and is not cached', async () => {
   });
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {
+    availability:{version:1,total:9,answered:2,reserved:1,available:6,
+      subjectSystemCounts:[{subjectId:1,systemId:5,total:9,answered:2,reserved:1,available:6}]},
     subjects: [{ id: 1, name: 'Cardiology', questionCount: 9 }],
     systems: [{ id: 5, name: 'Heart', questionCount: 9 }],
     subjectSystemCounts: [{ subjectId: 1, systemId: 5,
       questionCount: 9 }],
   });
   assert.equal(response.headers.get('Cache-Control'), 'no-store, max-age=0');
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 5);
   assert.equal(calls[1].options.headers.apikey, env.SUPABASE_SECRET_KEY);
   assert.equal(calls[1].options.headers.Authorization, undefined);
-  assert.ok(calls.slice(1).every(({ url }) => !url.searchParams.get('select').includes('r2_object_key')));
+  assert.ok(calls.slice(1).every(({ url }) => !url.searchParams.get('select')?.includes('r2_object_key')));
 });
 
 test('resume position is persisted only for the authenticated owner of an active block', async () => {

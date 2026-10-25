@@ -26,6 +26,7 @@ test('active exact session permits aggregate catalog reads, check failure fails 
    const path=new URL(url).pathname;
    if(path==='/auth/v1/user') return Response.json({id:user});
    if(path.endsWith('qynx_session_active')) return Response.json(true,{status});
+   if(path.endsWith('qynx_available_catalog')) return Response.json({version:1,total:0,answered:0,reserved:0,available:0,subjectSystemCounts:[]});
    reads++;return Response.json([]);
   });
   assert.equal(response.status,status===200?200:503);assert.equal(reads,status===200?3:0);

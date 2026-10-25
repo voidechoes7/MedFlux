@@ -281,7 +281,7 @@ class QynxApi {
     if (status == 409) {
       if (body.contains('NOT_ENOUGH_QUESTIONS')) {
         throw const QynxApiException(
-          'There are not enough questions for these filters. Choose more topics.');
+          'There are not enough unused questions for these filters. Counts have been refreshed. Choose more categories or resume an open session.');
       }
       throw const QynxApiException(
         'This request conflicts with an earlier action. Refresh your account.');

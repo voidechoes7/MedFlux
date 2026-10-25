@@ -41,16 +41,17 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   String? _pendingFingerprint;
   String? _error;
   bool _busy = false;
+  bool _availabilityCurrent = false;
   Timer? _heartbeat;
   bool _visible=true;
   final ScrollController _pageScroll=ScrollController();
 
   List<dynamic> get _subjectRows =>
     (_catalog?['subjects'] as List?) ?? const [];
-  QynxCatalog get _scopedCatalog => QynxCatalog(_catalog ?? {});
+  QynxCatalog get _scopedCatalog => QynxCatalog(_catalog ?? {}, unusedOnly: true);
   Map<int, int> get _subjectSystemCounts =>
       _scopedCatalog.systemCounts(_subjects);
-  int get _availableQuestions => _scopedCatalog.available(_subjects, _systems);
+  int get _availableQuestions => _availabilityCurrent ? _scopedCatalog.available(_subjects, _systems) : 0;
   Map<String, List<Map<String, dynamic>>> get _systemGroups =>
       _scopedCatalog.groups(_subjects);
   String get _access => _account?['access'] as String? ?? 'unknown';
@@ -68,14 +69,17 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state){ _visible=state==AppLifecycleState.resumed; }
+  void didChangeAppLifecycleState(AppLifecycleState state){
+    _visible=state==AppLifecycleState.resumed;
+    if(_visible && _tab==2) unawaited(_refresh());
+  }
 
   @override
   void dispose(){ WidgetsBinding.instance.removeObserver(this); _heartbeat?.cancel(); _pageScroll.dispose(); _api.close(); super.dispose(); }
 
   Future<void> _refresh() async {
     if (_busy) return;
-    setState(() { _busy = true; _error = null; });
+    setState(() { _busy = true; _error = null; _availabilityCurrent = false; });
     try {
       final results = await Future.wait([_api.me(), _api.catalog(), _api.blocks()]);
       Map<String, dynamic>? progress;
@@ -88,6 +92,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         setState(() {
           _account = results[0];
           _catalog = results[1];
+          _availabilityCurrent = _scopedCatalog.hasAvailability;
           _blocks = (results[2]['blocks'] as List?) ?? const [];
           _progress = progress;
         });
@@ -179,6 +184,15 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       await _openBlock(id);
     } on QynxApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
+      try {
+        final catalog = await _api.catalog();
+        if(mounted) setState(() {
+          _catalog=catalog;
+          _availabilityCurrent=_scopedCatalog.hasAvailability;
+        });
+      } catch (_) {
+        if(mounted) setState(()=>_availabilityCurrent=false);
+      }
     } catch (_) {
       if (mounted) {
         setState(() => _error =
@@ -214,7 +228,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
                       CheckboxListTile(
                         value: choice.contains(item['id']),
                         title: Text('${item['name']}'),
-                        subtitle: Text('${item['questionCount']} questions'),
+                        subtitle: Text('${_scopedCatalog.poolCount({item['id'] as int}, {}, 'available')} unused / ${item['questionCount']} total'),
                         onChanged: (_) => update(() {
                           final id = item['id'] as int;
                           choice.contains(id) ? choice.remove(id) : choice.add(id);
@@ -276,7 +290,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
                       title: Text(group.key),
                       subtitle: Text('${group.value.fold<int>(0,
                         (sum, item) => sum +
-                          (item['questionCount'] as int? ?? 0))} questions'),
+                          (item['questionCount'] as int? ?? 0))} unused questions'),
                       onChanged: (selected) => update(() {
                         for (final item in group.value) {
                           final id = item['id'] as int;
@@ -302,6 +316,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   void _select(int tab) {
     setState(() { _tab = tab; _error = null; });
     if(_pageScroll.hasClients) _pageScroll.jumpTo(0);
+    if(tab==2) unawaited(_refresh());
   }
 
   Future<void> _openSettings() async {
@@ -466,6 +481,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     return Padding(padding:const EdgeInsets.only(bottom:10),child:InkWell(
       borderRadius:BorderRadius.circular(22),onTap:(){
         setState(() { _subjects={item['id'] as int}; _systems.clear(); _tab=2; });
+        unawaited(_refresh());
       },child:QynxPanel(padding:const EdgeInsets.all(16),child:Row(children:[
         Container(width:46,height:46,decoration:BoxDecoration(
           gradient:LinearGradient(colors:[s.primary.withValues(alpha:.2),s.tertiary.withValues(alpha:.12)]),
@@ -626,8 +642,19 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
             trailing: const Icon(Icons.chevron_right),
             onTap: _chooseSystems,
           ),
-          Text('$_availableQuestions available questions for these filters',
+          Text(_availabilityCurrent ? '$_availableQuestions unused questions available for these filters'
+            : _busy ? 'Refreshing unused questions…' : 'Unused question counts are unavailable. Refresh to retry.',
             style: TextStyle(color: Theme.of(context).colorScheme.primary)),
+          if(_availabilityCurrent) ...[
+            const SizedBox(height:6),
+            Text('${_scopedCatalog.poolCount(_subjects, _systems, 'answered')} answered · '
+              '${_scopedCatalog.poolCount(_subjects, _systems, 'reserved')} reserved in active sessions · '
+              '${_scopedCatalog.poolCount(_subjects, _systems, 'total')} total'),
+            const SizedBox(height:6),
+            const Text('New sessions exclude answered questions and pending items in open sessions. Reset progress starts a new pass.'),
+          ],
+          if(_availabilityCurrent && _availableQuestions==0) const Padding(
+            padding:EdgeInsets.only(top:8),child:Text('No unused questions match these filters. Resume an open session, choose more categories, or reset progress when you want a new pass.')),
           const Divider(height: 23),
           Text('Questions in this test',
             style: Theme.of(context).textTheme.titleMedium),

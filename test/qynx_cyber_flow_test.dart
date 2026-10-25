@@ -20,6 +20,7 @@ class DashboardApi implements QynxApi {
   @override Future<Map<String,dynamic>> catalog() async=>{
     'subjects':[{'id':1,'name':'Microbiology','questionCount':17},{'id':2,'name':'Physiology','questionCount':25}],
     'systems':[{'id':10,'name':'Infectious Diseases (Fungal infections)','questionCount':7},{'id':11,'name':'Dermatology (Parasites)','questionCount':10},{'id':12,'name':'Cardiovascular System (Physiology)','questionCount':25}],
+    'availability':{'version':1,'subjectSystemCounts':[{'subjectId':1,'systemId':10,'available':7},{'subjectId':1,'systemId':11,'available':10},{'subjectId':2,'systemId':12,'available':25}]},
     'subjectSystemCounts':[{'subjectId':1,'systemId':10,'questionCount':7},{'subjectId':1,'systemId':11,'questionCount':10},{'subjectId':2,'systemId':12,'questionCount':25}]};
   @override void close(){}
   @override dynamic noSuchMethod(Invocation i)=>super.noSuchMethod(i);
