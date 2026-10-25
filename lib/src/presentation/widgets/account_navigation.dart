@@ -10,4 +10,7 @@ void replacePrivateAccountRoutes(BuildContext context,Widget accountGate) {
         builder:(_)=>accountGate),(_)=>false);
     }
   });
+  // Auth callbacks can arrive while the scheduler is idle. A queued
+  // post-frame callback alone does not request the frame that must run it.
+  WidgetsBinding.instance.ensureVisualUpdate();
 }
