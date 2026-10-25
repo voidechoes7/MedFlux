@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:qynx_qbank/src/presentation/progress_overview.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -456,7 +457,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     final s=Theme.of(context).colorScheme;
     final rows=_progress?['subjects'] as List? ?? const [];
     final performance=rows.whereType<Map>().where((r)=>r['id']==item['id']).firstOrNull;
-    final answered=performance?['answered'] as int? ?? 0;
+    final answered=performance?['scored'] as int? ?? performance?['answered'] as int? ?? 0;
     final correct=performance?['correct'] as int? ?? 0;
     return Padding(padding:const EdgeInsets.only(bottom:10),child:InkWell(
       borderRadius:BorderRadius.circular(22),onTap:(){
@@ -479,7 +480,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
 
   Widget _homePage() {
     final total=_subjectRows.fold<int>(0,(sum,item)=>sum+(item is Map?(item['questionCount'] as int? ?? 0):0));
-    final answered=_progress?['answered'] as int? ?? 0;
+    final answered=(_progress?['correct'] as int? ?? 0)+(_progress?['incorrect'] as int? ?? 0);
     final correct=_progress?['correct'] as int? ?? 0;
     final unique=_progress?['uniqueAnswered'] as int? ?? 0;
     final s=Theme.of(context).colorScheme;
@@ -502,6 +503,8 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         boxShadow:[BoxShadow(color:s.primary.withValues(alpha:.17),blurRadius:20,offset:const Offset(0,6))]),
         child:FilledButton.icon(style:FilledButton.styleFrom(backgroundColor:Colors.transparent,foregroundColor:Colors.white,shadowColor:Colors.transparent),
           onPressed:()=>_select(2),icon:const Icon(Icons.play_arrow_rounded),label:const Text('Practice questions  →'))),
+      const SizedBox(height:18),
+      if(_progress!=null) ProgressOverview(progress:_progress!,total:total),
       const SizedBox(height:22),
       Row(children:[Expanded(child:Text('Continue studying',style:Theme.of(context).textTheme.titleLarge)),
         TextButton(onPressed:()=>_select(4),child:const Text('All sessions'))]),
@@ -519,6 +522,8 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     final total = _subjectRows.fold<int>(0, (sum, item) =>
       sum + (item is Map ? (item['questionCount'] as int? ?? 0) : 0));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const QynxPanel(child:ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.schedule_rounded),title:Text('USMLE Step 2 CK'),subtitle:Text('Coming soon'),enabled:false)),
+      const SizedBox(height:18),
       _intro('Step 1 QBank',
         'Browse the complete catalog. Questions load from QYNX when a block is open.'),
       QynxMetric(icon: Icons.quiz_outlined, value: '$total', label: 'Questions'),
@@ -593,8 +598,10 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('Question source', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 9),
-          const Text('QYNX · Step 1 QBank',
+          const Text('QYNX · USMLE Step 1 QBank',
             style: TextStyle(color: qynxBlue, fontWeight: FontWeight.w600)),
+          const SizedBox(height:12),
+          const ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.schedule_rounded),title:Text('USMLE Step 2 CK'),subtitle:Text('Coming soon'),enabled:false),
           const Divider(height: 27),
           ListTile(
             contentPadding: EdgeInsets.zero,
@@ -652,10 +659,8 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   Widget _progressPage() {
     final progress = _progress;
     final unique = progress?['uniqueAnswered'] as int? ?? 0;
-    final answered = progress?['answered'] as int? ?? 0;
     final correct = progress?['correct'] as int? ?? 0;
     final incorrect = progress?['incorrect'] as int? ?? 0;
-    final scored = correct + incorrect;
     final total = _subjectRows.fold<int>(0, (sum, item) =>
       sum + (item is Map ? (item['questionCount'] as int? ?? 0) : 0));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -682,30 +687,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
             value: '$incorrect', label: 'Incorrect attempts')),
         ]),
         const SizedBox(height: 12),
-        QynxPanel(child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Overall performance',
-              style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 13),
-            Row(children: [
-              SizedBox(width: 94, height: 94, child: Stack(
-                alignment: Alignment.center, children: [
-                  SizedBox.expand(child: CircularProgressIndicator(
-                    value: scored == 0 ? 0 : correct / scored,
-                    strokeWidth: 9,
-                    backgroundColor:
-                      Theme.of(context).colorScheme.surfaceContainerHighest)),
-                  Text(scored == 0 ? '—' :
-                    '${(correct * 100 / scored).round()}%',
-                    style: Theme.of(context).textTheme.titleLarge),
-                ])),
-              const SizedBox(width: 20),
-              Expanded(child: Text(
-                '$answered attempts · $unique of $total questions explored'
-                '${answered > scored ? '\n${answered - scored} earlier attempts '
-                  'have no stored score.' : ''}')),
-            ]),
-          ])),
+        ProgressOverview(progress:progress,total:total),
         const SizedBox(height: 22),
         for (final category in ['subjects', 'systems'])
           Padding(padding: const EdgeInsets.only(bottom: 12),
@@ -720,10 +702,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
                     (item['answered'] as int? ?? 0) > 0).length} attempted'),
                 children: [
                   for (final item in (progress[category] as List? ?? const []))
-                    if (item is Map && (item['answered'] as int? ?? 0) > 0)
-                      ListTile(title: Text('${item['name']}'),
-                        trailing: Text('${item['correct'] ?? 0} / '
-                          '${item['answered'] ?? 0}')),
+                    if(item is Map) DisciplineProgress(row:item),
                 ]))),
       ],
       const SizedBox(height: 10),
