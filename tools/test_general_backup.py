@@ -58,7 +58,7 @@ with psycopg.connect(URL,autocommit=True) as conn:
    for table in clear['schema']['tables']:
     for constraint in table['constraints']:
      if (constraint['type']=='f')==foreign:
-      target.execute(sql.SQL('alter table public.{} add constraint {} '+constraint['definition']).format(sql.Identifier(table['name']),sql.Identifier(constraint['name'])))
+      target.execute(sql.SQL('alter table public.{} add constraint {} ').format(sql.Identifier(table['name']),sql.Identifier(constraint['name']))+sql.SQL(constraint['definition']))
   spec=importlib.util.spec_from_file_location('restore',ROOT/'backup_helper/restore_data.py');restore=importlib.util.module_from_spec(spec);spec.loader.exec_module(restore)
   result=restore.restore_data(target,clear);assert result['accounts']==3
   assert target.execute('select count(*) from public.qynx_attempts').fetchone()[0]==len(clear['tables']['qynx_attempts'])
