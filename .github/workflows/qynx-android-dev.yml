@@ -49,7 +49,8 @@ jobs:
       - name: Verify study, table answers, access, filters and theme updates
         run: flutter test --no-pub test/qynx_general_backup_077_test.dart test/qynx_profile_recovery_076_test.dart test/qynx_question_pool_075_test.dart test/qynx_access_ui_074_test.dart test/qynx_results_073_test.dart test/qynx_appearance_scope_test.dart test/qynx_catalog_test.dart test/qynx_study_recovery_test.dart test/qynx_study_tools_test.dart test/qynx_feedback_clock_test.dart test/qynx_cyber_flow_test.dart test/qynx_exhibit_glass_test.dart test/qynx_release_072_test.dart test/qynx_secure_session_test.dart
       - name: Build optimized unsigned APK
-        run: flutter build apk --release --obfuscate --split-debug-info=build/private-symbols --target-platform android-arm64 --no-pub
+        # Refresh native release registration: --no-pub can retain integration_test's dev plugin (flutter/flutter#169336).
+        run: flutter build apk --release --obfuscate --split-debug-info=build/private-symbols --target-platform android-arm64
       - name: Verify identity, contents, release mode and alignment
         shell: bash
         run: |

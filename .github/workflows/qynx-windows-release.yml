@@ -34,7 +34,7 @@ jobs:
           QYNX_WINDOWS_REVIEW_DIR: ${{ github.workspace }}\build\review\windows
         run: flutter test integration_test/windows_smoke_test.dart -d windows --no-pub
       - name: Build optimized QYNX QBank for Windows
-        run: flutter build windows --release --obfuscate --split-debug-info=build/private-windows-symbols --no-pub
+        run: flutter build windows --release --obfuscate --split-debug-info=build/private-windows-symbols
       - name: Include Microsoft redistributable runtime and verify bundle
         shell: pwsh
         run: |
