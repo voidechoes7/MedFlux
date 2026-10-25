@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:qynx_qbank/src/data/qynx_api.dart';
+import 'package:qynx_qbank/src/presentation/access_session_guard.dart';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,6 +13,9 @@ import 'package:qynx_qbank/src/presentation/qynx_design.dart';
 import 'package:qynx_qbank/src/presentation/qynx_home.dart';
 import 'package:qynx_qbank/src/presentation/theme.dart';
 import 'package:qynx_qbank/src/presentation/widgets/account_navigation.dart';
+
+bool _accessNotice=false;
+Future<void>? _accessLogout;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,6 +31,7 @@ Future<void> main() async {
         projectRef:Uri.parse(CloudConfig.supabaseUrl).host.split('.').first)),
     );
   }
+  _accessNotice=await SharedPreferencesAsync().getBool('qynx.accessRequiredNotice')??false;
   final appearance = QynxAppearance(SharedPreferencesAsync());
   await appearance.load();
   runApp(QynxApp(configured: configured, appearance: appearance));
@@ -58,7 +64,8 @@ class QynxApp extends StatelessWidget {
 }
 
 class _AccountGate extends StatefulWidget {
-  const _AccountGate();
+  const _AccountGate({this.forceLogin=false});
+  final bool forceLogin;
   @override
   State<_AccountGate> createState() => _AccountGateState();
 }
@@ -66,13 +73,21 @@ class _AccountGate extends StatefulWidget {
 class _AccountGateState extends State<_AccountGate> {
   StreamSubscription<AuthState>? _subscription;
   Session? _session;
+  late bool _forcedLogin=widget.forceLogin;
+  late final Future<void>? _logoutTask=widget.forceLogin?_accessLogout:null;
+  late final QynxApi _guardApi=QynxApi(Supabase.instance.client);
 
   @override
   void initState() {
     super.initState();
     final auth = Supabase.instance.client.auth;
-    _session = auth.currentSession;
+    _session = _forcedLogin?null:auth.currentSession;
     _subscription = auth.onAuthStateChange.listen((state) {
+      if(state.event==AuthChangeEvent.signedIn) {
+        _forcedLogin=false;_accessNotice=false;
+        unawaited(SharedPreferencesAsync().remove('qynx.accessRequiredNotice'));
+      }
+      if(_forcedLogin) return;
       if(mounted && ((_session!=null && _session?.user.id!=state.session?.user.id) || state.event==AuthChangeEvent.passwordRecovery)) {
         replacePrivateAccountRoutes(context,const _AccountGate());
       }
@@ -80,20 +95,31 @@ class _AccountGateState extends State<_AccountGate> {
     }, onError: (Object _, StackTrace __) {
       // A transient refresh/network error is not a sign-out event.
       // The API continues to verify every live server session.
-      if (mounted) setState(() => _session = auth.currentSession);
+      if (mounted && !_forcedLogin) setState(() => _session = auth.currentSession);
     });
   }
 
   @override
   void dispose() {
     _subscription?.cancel();
+    _guardApi.close();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => _session == null
-      ? const _LoginPage()
-      : QynxHome(key: ValueKey(_session!.user.id));
+      ? _forcedLogin&&_logoutTask!=null ? FutureBuilder<void>(future:_logoutTask,builder:(context,snapshot)=>snapshot.connectionState==ConnectionState.done
+          ? const _LoginPage() : const Scaffold(body:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[
+            Text('Subscription required · Approval needed'),SizedBox(height:16),CircularProgressIndicator(),
+          ])))) : const _LoginPage()
+      : AccessSessionGuard(key:ValueKey('guard-${_session!.user.id}'),api:_guardApi,
+          onExpired:() async {
+            _accessNotice=true;
+            _accessLogout=Supabase.instance.client.auth.signOut(scope:SignOutScope.local);
+            if(mounted) replacePrivateAccountRoutes(context,const _AccountGate(forceLogin:true));
+            unawaited(SharedPreferencesAsync().setBool('qynx.accessRequiredNotice',true));
+            await _accessLogout;
+          },child:QynxHome(key:ValueKey(_session!.user.id)));
 }
 
 class _LoginPage extends StatefulWidget {
@@ -155,6 +181,11 @@ class _LoginPageState extends State<_LoginPage> {
           constraints: const BoxConstraints(maxWidth: 440),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+          if(_accessNotice) Padding(padding:const EdgeInsets.only(bottom:18),child:QynxPanel(child:Column(children:[
+            Icon(Icons.lock_clock_outlined,color:Theme.of(context).colorScheme.primary,size:34),
+            const SizedBox(height:10),const Text('Subscription required',style:TextStyle(fontWeight:FontWeight.w800,fontSize:20)),
+            const Text('Approval needed. Contact the QYNX owner to activate your access. Your study progress is saved.',textAlign:TextAlign.center),
+          ]))),
               const SizedBox(height: 18),
               Center(child: ClipRRect(
                 borderRadius: BorderRadius.circular(24),

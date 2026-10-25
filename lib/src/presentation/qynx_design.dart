@@ -149,7 +149,7 @@ class QynxMetric extends StatelessWidget {
 
 class QynxDock extends StatelessWidget {
   const QynxDock({required this.selected,required this.onSelect,super.key});
-  final int selected;
+  final int? selected;
   final ValueChanged<int> onSelect;
   @override Widget build(BuildContext context)=>SafeArea(top:false,child:GlassDock(
     selectedIndex:selected,onSelected:onSelect,destinations:const [

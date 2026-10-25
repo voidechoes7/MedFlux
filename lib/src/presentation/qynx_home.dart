@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:qynx_qbank/src/presentation/review_sessions.dart';
 import 'package:qynx_qbank/src/presentation/progress_overview.dart';
 import 'dart:async';
 import 'dart:math';
@@ -502,7 +503,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         gradient:const LinearGradient(colors:[Color(0xFF007BAA),Color(0xFF3254CB),Color(0xFF7535CD)]),
         boxShadow:[BoxShadow(color:s.primary.withValues(alpha:.17),blurRadius:20,offset:const Offset(0,6))]),
         child:FilledButton.icon(style:FilledButton.styleFrom(backgroundColor:Colors.transparent,foregroundColor:Colors.white,shadowColor:Colors.transparent),
-          onPressed:()=>_select(2),icon:const Icon(Icons.play_arrow_rounded),label:const Text('Practice questions  →'))),
+          onPressed:()=>_select(2),icon:const Icon(Icons.play_arrow_rounded),label:const Text('Start session  →'))),
       const SizedBox(height:18),
       if(_progress!=null) ProgressOverview(progress:_progress!,total:total),
       const SizedBox(height:22),
@@ -764,25 +765,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         : 'Your saved study history follows your QYNX account.'),
       if (_reviewItems.isEmpty && !_busy && _error == null)
         QynxPanel(child: Text('No ${title.toLowerCase()} questions yet.')),
-      for (final entry in _reviewItems)
-        if (entry is Map && entry['blockId'] is String &&
-            entry['position'] is int)
-          Padding(padding: const EdgeInsets.only(bottom: 10),
-            child: QynxPanel(padding: EdgeInsets.zero,
-              child: ListTile(
-                leading: CircleAvatar(child: Text(
-                  '${(entry['position'] as int) + 1}')),
-                title: Text('Question ${(entry['position'] as int) + 1} '
-                  'in this block'),
-                subtitle: Text(
-                  '${entry['correct'] == false ? 'Incorrect' :
-                    entry['correct'] == true ? 'Correct' : 'Not scored'}'
-                  '${entry['hasNote'] == true ? ' · Note' : ''}'
-                  '${entry['bookmarked'] == true ? ' · Marked' : ''}'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => _openBlock(entry['blockId'] as String,
-                  position: entry['position'] as int),
-              ))),
+      ReviewSessions(items:_reviewItems,blocks:_blocks,onOpen:(id,position)=>unawaited(_openBlock(id,position:position))),
     ]);
   }
 
@@ -856,7 +839,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
           IconButton(tooltip: 'Find question',
             onPressed: _busy ? null : _findQuestion,
             icon: const Icon(Icons.manage_search_rounded)),
-          IconButton(tooltip: 'Create test', onPressed: () => _select(2),
+          IconButton(tooltip: 'Start session', onPressed: _busy?null:() => _select(2),
             icon: const Icon(Icons.add_circle_outline_rounded)),
           IconButton(tooltip: 'Refresh',
             onPressed: _busy ? null : _refresh,
@@ -930,7 +913,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         const SizedBox(height: 25),
       ]))),
       bottomNavigationBar: QynxDock(
-        selected: _tab <= 3 ? _tab : 0, onSelect: _select),
+        selected: _tab <= 3 ? _tab : null, onSelect: _select),
       body: QynxBackdrop(child: RefreshIndicator(
         onRefresh: () => _tab == 6 ? _openReview(_reviewKind) : _refresh(),
         child: ListView(

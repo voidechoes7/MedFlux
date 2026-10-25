@@ -1,308 +1,74 @@
 import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// A glass-inspired mobile dock. A touch can begin on a tab, move across
-/// neighboring tabs, and select the destination beneath the finger on release.
+/// Compact translucent navigation with a restrained, finger-tracked selection.
 class GlassDock extends StatefulWidget {
-  const GlassDock({
-    required this.destinations,
-    required this.selectedIndex,
-    required this.onSelected,
-    super.key,
-  });
-
+  const GlassDock({required this.destinations,required this.selectedIndex,required this.onSelected,super.key});
   final List<GlassDestination> destinations;
   final int? selectedIndex;
   final ValueChanged<int> onSelected;
-
-  @override
-  State<GlassDock> createState() => _GlassDockState();
+  @override State<GlassDock> createState()=>_GlassDockState();
 }
-
 class _GlassDockState extends State<GlassDock> {
-  int? _trackingPointer;
-  int? _previewIndex;
-  double _touchFraction = .5;
-
-  int _indexAt(double x, double width) {
-    final fraction = (x / width).clamp(0.0, .999999);
-    return (fraction * widget.destinations.length).floor();
-  }
-
-  void _onDown(PointerDownEvent event, double width) {
-    if (_trackingPointer != null) return;
+  static const _height=62.0;
+  int? _pointer,_preview;
+  double _fraction=.5;
+  int _index(double x,double width)=>((x/width).clamp(0,.999999)*widget.destinations.length).floor();
+  void _down(PointerDownEvent e,double width){
+    if(_pointer!=null) return;
     HapticFeedback.selectionClick();
-    setState(() {
-      _trackingPointer = event.pointer;
-      _previewIndex = _indexAt(event.localPosition.dx, width);
-      _touchFraction =
-          (event.localPosition.dx / width).clamp(0.0, 1.0);
-    });
+    setState((){_pointer=e.pointer;_preview=_index(e.localPosition.dx,width);_fraction=(e.localPosition.dx/width).clamp(0,1).toDouble();});
   }
-
-  void _onMove(PointerMoveEvent event, double width) {
-    if (event.pointer != _trackingPointer) return;
-    final next = _indexAt(event.localPosition.dx, width);
-    final fraction =
-        (event.localPosition.dx / width).clamp(0.0, 1.0);
-    final changedTab = next != _previewIndex;
-    final changedLens = (fraction - _touchFraction).abs() > .005;
-    if (!changedTab && !changedLens) return;
-    if (changedTab) HapticFeedback.selectionClick();
-    setState(() {
-      _previewIndex = next;
-      _touchFraction = fraction;
-    });
+  void _move(PointerMoveEvent e,double width){
+    if(e.pointer!=_pointer) return;
+    final next=_index(e.localPosition.dx,width),fraction=(e.localPosition.dx/width).clamp(0,1).toDouble();
+    if(next!=_preview) HapticFeedback.selectionClick();
+    if(next!=_preview||(fraction-_fraction).abs()>.008) setState((){_preview=next;_fraction=fraction;});
   }
-
-  void _onUp(PointerUpEvent event, double width) {
-    if (event.pointer != _trackingPointer) return;
-    final inside = event.localPosition.dx >= 0 &&
-        event.localPosition.dx <= width &&
-        event.localPosition.dy >= 0 &&
-        event.localPosition.dy <= 76;
-    final chosen = inside ? _indexAt(event.localPosition.dx, width) : null;
-    setState(() {
-      _trackingPointer = null;
-      _previewIndex = null;
-      _touchFraction = .5;
-    });
-    if (chosen != null && chosen != widget.selectedIndex) {
-      widget.onSelected(chosen);
-    }
+  void _up(PointerUpEvent e,double width){
+    if(e.pointer!=_pointer) return;
+    final inside=e.localPosition.dx>=0&&e.localPosition.dx<=width&&e.localPosition.dy>=0&&e.localPosition.dy<=_height;
+    final chosen=inside?_index(e.localPosition.dx,width):null;
+    setState((){_pointer=null;_preview=null;});
+    if(chosen!=null&&chosen!=widget.selectedIndex) widget.onSelected(chosen);
   }
-
-  void _onCancel(PointerCancelEvent event) {
-    if (event.pointer != _trackingPointer) return;
-    setState(() {
-      _trackingPointer = null;
-      _previewIndex = null;
-      _touchFraction = .5;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final reducedMotion = MediaQuery.disableAnimationsOf(context);
-    final active = _previewIndex ?? widget.selectedIndex;
-    final duration = reducedMotion
-        ? Duration.zero
-        : Duration(milliseconds: _trackingPointer == null ? 340 : 85);
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(40),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: dark ? .32 : .12),
-              blurRadius: 28,
-              offset: const Offset(0, 10),
-            ),
-            BoxShadow(
-              color: scheme.primary.withValues(alpha: .08),
-              blurRadius: 22,
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(40),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(40),
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: dark
-                      ? [
-                          scheme.surfaceContainerHigh.withValues(alpha: .62),
-                          scheme.surface.withValues(alpha: .53),
-                        ]
-                      : [
-                          Colors.white.withValues(alpha: .57),
-                          scheme.primaryContainer.withValues(alpha: .46),
-                        ],
-                ),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: dark ? .28 : .62),
-                  width: 1.1,
-                ),
-              ),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final width = constraints.maxWidth;
-                  final tabWidth = width / widget.destinations.length;
-                  return SizedBox(
-                    height: 76,
-                    child: Listener(
-                      behavior: HitTestBehavior.opaque,
-                      onPointerDown: (event) => _onDown(event, width),
-                      onPointerMove: (event) => _onMove(event, width),
-                      onPointerUp: (event) => _onUp(event, width),
-                      onPointerCancel: _onCancel,
-                      child: Stack(
-                        children: [
-                          if (active != null)
-                            AnimatedPositioned(
-                              duration: duration,
-                              curve: Curves.easeOutCubic,
-                              left: _trackingPointer == null
-                                  ? tabWidth * active
-                                  : (_touchFraction * width - tabWidth / 2)
-                                      .clamp(0.0, width - tabWidth),
-                              top: 3,
-                              bottom: 3,
-                              width: tabWidth,
-                              child: IgnorePointer(
-                                child: _GlassLens(
-                                  dark: dark,
-                                  scheme: scheme,
-                                  touchFraction: _touchFraction,
-                                ),
-                              ),
-                            ),
-                          Row(
-                            children: [
-                              for (var index = 0;
-                                  index < widget.destinations.length;
-                                  index++)
-                                Expanded(
-                                  child: Semantics(
-                                    button: true,
-                                    selected: active == index,
-                                    label: widget.destinations[index].label,
-                                    onTap: () => widget.onSelected(index),
-                                    child: ExcludeSemantics(
-                                      child: SizedBox(
-                                        height: 76,
-                                        child: Column(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: [
-                                            AnimatedScale(
-                                              duration: duration,
-                                              scale: active == index ? 1.12 : 1,
-                                              child: Icon(
-                                                widget.destinations[index].icon,
-                                                size: 24,
-                                                color: active == index
-                                                    ? scheme.primary
-                                                    : scheme.onSurfaceVariant,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 4),
-                                            Text(
-                                              widget.destinations[index].label,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 10,
-                                                fontWeight: active == index
-                                                    ? FontWeight.w800
-                                                    : FontWeight.w600,
-                                                color: active == index
-                                                    ? scheme.primary
-                                                    : scheme.onSurfaceVariant,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
+  @override Widget build(BuildContext context){
+    final s=Theme.of(context).colorScheme,dark=s.brightness==Brightness.dark;
+    final active=_preview??widget.selectedIndex;
+    final duration=MediaQuery.disableAnimationsOf(context)?Duration.zero:Duration(milliseconds:_pointer==null?240:70);
+    return Align(alignment:Alignment.bottomCenter,heightFactor:1,child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:480),
+      child:Padding(padding:const EdgeInsets.fromLTRB(18,4,18,8),child:DecoratedBox(
+        decoration:BoxDecoration(borderRadius:BorderRadius.circular(26),boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:dark?.22:.08),blurRadius:18,offset:const Offset(0,6))]),
+        child:ClipRRect(borderRadius:BorderRadius.circular(26),child:BackdropFilter(filter:ImageFilter.blur(sigmaX:20,sigmaY:20),
+          child:DecoratedBox(decoration:BoxDecoration(
+            color:s.surface.withValues(alpha:dark?.76:.73),borderRadius:BorderRadius.circular(26),
+            border:Border.all(color:(dark?Colors.white:s.primary).withValues(alpha:dark?.13:.12),width:.8)),
+            child:LayoutBuilder(builder:(context,box){
+              final width=box.maxWidth,tab=width/widget.destinations.length;
+              return SizedBox(height:_height,child:Listener(behavior:HitTestBehavior.opaque,
+                onPointerDown:(e)=>_down(e,width),onPointerMove:(e)=>_move(e,width),onPointerUp:(e)=>_up(e,width),
+                onPointerCancel:(e){if(e.pointer==_pointer) setState((){_pointer=null;_preview=null;});},
+                child:Stack(children:[
+                  if(active!=null) AnimatedPositioned(duration:duration,curve:Curves.easeOutCubic,
+                    left:_pointer==null?tab*active+4:(_fraction*width-tab/2+4).clamp(4,width-tab+4).toDouble(),
+                    width:tab-8,top:5,bottom:5,child:IgnorePointer(child:DecoratedBox(decoration:BoxDecoration(
+                      borderRadius:BorderRadius.circular(21),
+                      gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[s.primary.withValues(alpha:dark?.16:.12),s.tertiary.withValues(alpha:dark?.08:.05)]),
+                      border:Border.all(color:s.primary.withValues(alpha:.14),width:.7))))),
+                  Row(children:[for(var i=0;i<widget.destinations.length;i++) Expanded(child:Semantics(
+                    button:true,selected:active==i,label:widget.destinations[i].label,onTap:()=>widget.onSelected(i),
+                    child:ExcludeSemantics(child:SizedBox(height:_height,child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+                      Icon(widget.destinations[i].icon,size:22,color:active==i?s.primary:s.onSurfaceVariant),const SizedBox(height:3),
+                      Text(widget.destinations[i].label,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:10,fontWeight:active==i?FontWeight.w700:FontWeight.w500,color:active==i?s.primary:s.onSurfaceVariant)),
+                    ])))))]),
+                ])));
+            })),
+        ))))));
   }
 }
-
-class _GlassLens extends StatelessWidget {
-  const _GlassLens({
-    required this.dark,
-    required this.scheme,
-    required this.touchFraction,
-  });
-
-  final bool dark;
-  final ColorScheme scheme;
-  final double touchFraction;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(38),
-        gradient: LinearGradient(
-          begin: Alignment(-1 + touchFraction * .7, -1),
-          end: const Alignment(1, 1),
-          colors: [
-            scheme.tertiary.withValues(alpha: dark ? .31 : .19),
-            Colors.white.withValues(alpha: dark ? .52 : .67),
-            scheme.primary.withValues(alpha: dark ? .41 : .18),
-          ],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: scheme.primary.withValues(alpha: dark ? .25 : .15),
-            blurRadius: 16,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(1.5),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(36),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(36),
-                gradient: LinearGradient(
-                  begin: Alignment(-.8 + touchFraction * .5, -.9),
-                  end: const Alignment(.9, 1),
-                  colors: dark
-                      ? [
-                          Colors.white.withValues(alpha: .18),
-                          scheme.primary.withValues(alpha: .14),
-                          Colors.white.withValues(alpha: .05),
-                        ]
-                      : [
-                          Colors.white.withValues(alpha: .47),
-                          scheme.primaryContainer.withValues(alpha: .30),
-                          Colors.white.withValues(alpha: .20),
-                        ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class GlassDestination {
-  const GlassDestination(this.label, this.icon);
-
+  const GlassDestination(this.label,this.icon);
   final String label;
   final IconData icon;
 }
