@@ -1,3 +1,4 @@
+import { summarizeProgress } from './progress-summary.mjs';
 import { withCaseContext, CaseContextError } from './case-context.mjs';
 import { effectiveAccess, decideQuestionRead } from './access.mjs';
 
@@ -242,7 +243,21 @@ async function progress(userId, env, base, fetcher) {
       !Array.isArray(result?.subjects)) {
     throw new Error('Invalid progress response');
   }
-  return json(result);
+  // Read-only enrichment uses existing grants; no production schema or ACL change.
+  const [subjects,systems]=await Promise.all([
+    rows(base,env,'qynx_catalog_subjects','id,name,question_count',{limit:'200'},fetcher),
+    rows(base,env,'qynx_catalog_systems','id,name,question_count',{limit:'500'},fetcher),
+  ]);
+  const entries=[];
+  for(let page=0;page<100;page++) {
+    const batch=await rows(base,env,'qynx_block_items',
+      'question_id,position,qynx_blocks!inner(id,mode,status),qynx_attempts!inner(is_correct),qynx_catalog_questions!inner(subject_id,system_id)',
+      {'qynx_blocks.user_id':`eq.${userId}`,'qynx_blocks.deleted_at':'is.null',
+        order:'block_id.asc,position.asc',limit:'1000',offset:String(page*1000)},fetcher);
+    entries.push(...batch);
+    if(batch.length<1000) return json(summarizeProgress(result,entries,subjects,systems));
+  }
+  throw new Error('Progress metadata exceeds bounded read');
 }
 
 async function catalog(env, base, fetcher) {
@@ -330,7 +345,7 @@ async function blockSummary(userId, env, base, fetcher, blockId = null) {
     order: 'created_at.desc', limit: blockId ? '1' : '30' };
   if (blockId) filters.id = `eq.${blockId}`;
   const blocks = await rows(base, env, 'qynx_blocks',
-    'id,mode,access_source,question_count,status,created_at,finished_at,current_position,elapsed_seconds,session_state,clock_updated_at',
+    'id,user_id,mode,access_source,trial_grant_id,question_count,status,created_at,finished_at,current_position,elapsed_seconds,session_state,clock_updated_at',
     filters, fetcher);
   if (blockId && !blocks.length) return json({ error: 'NOT_FOUND' }, 404);
   const clean = (block) => ({
@@ -345,10 +360,60 @@ async function blockSummary(userId, env, base, fetcher, blockId = null) {
     'position,selected_answer,answered_at',
     { block_id: `eq.${blockId}`, order: 'position.asc', limit: '40' },
     fetcher);
-  return json({ ...clean(blocks[0]), attempts: attempts.map((entry) => ({
+  const output = { ...clean(blocks[0]), attempts: attempts.map((entry) => ({
     position: entry.position, selectedAnswer: entry.selected_answer,
     answeredAt: entry.answered_at,
-  })) });
+  })) };
+  // Exam metadata and correctness are disclosed only after server completion.
+  if (blocks[0].status !== 'finished') return json(output);
+  const access = await accessFor(userId, env, base, fetcher);
+  const allowed = decideQuestionRead({userId, position:0, access, block:{
+    userId:blocks[0].user_id, status:blocks[0].status,
+    size:blocks[0].question_count, source:blocks[0].access_source,
+    grantId:blocks[0].trial_grant_id}});
+  if (!allowed.allowed) return json(output);
+  const [items, scored, subjects, systems] = await Promise.all([
+    rows(base,env,'qynx_block_items','position,question_id',
+      {block_id:`eq.${blockId}`,order:'position.asc',limit:'40'},fetcher),
+    rows(base,env,'qynx_attempts','position,is_correct',
+      {block_id:`eq.${blockId}`,limit:'40'},fetcher),
+    rows(base,env,'qynx_catalog_subjects','id,name',{limit:'200'},fetcher),
+    rows(base,env,'qynx_catalog_systems','id,name',{limit:'500'},fetcher),
+  ]);
+  if (items.some(i=>!UUID.test(i.question_id))) throw new Error('Invalid review manifest');
+  const records = items.length ? await rows(base,env,'qynx_catalog_questions',
+    'id,source_id,subject_id,system_id,r2_object_key,published',
+    {id:`in.(${items.map(i=>i.question_id).join(',')})`,limit:'40'},fetcher) : [];
+  let next=0;
+  const reviewItems=[];
+  async function loadReview() {
+    while(next<items.length) {
+      const item=items[next++], record=records.find(r=>r.id===item.question_id);
+      const attempt=attempts.find(a=>a.position===item.position);
+      let correct=scored.find(a=>a.position===item.position)?.is_correct ?? null;
+      let topic=null;
+      if(record?.published && /^private\/v[1-9][0-9]*\/questions\/[0-9a-f-]{36}\.json$/.test(record.r2_object_key)) {
+        try {
+          const object=await env.CONTENT.get(record.r2_object_key);
+          if(object && object.size<=200000) {
+            const content=await object.json();
+            if(content.id===item.question_id) {
+              topic=typeof content.title==='string'?content.title.slice(0,300):null;
+              if(attempt && correct===null && Number.isInteger(content.correctAnswerId))
+                correct=attempt.selected_answer===content.correctAnswerId;
+            }
+          }
+        } catch { /* Scores and rows remain available during a title-read failure. */ }
+      }
+      reviewItems.push({position:item.position, sourceId:record?.source_id ?? null,
+        subject:subjects.find(s=>s.id===record?.subject_id)?.name ?? null,
+        system:systems.find(s=>s.id===record?.system_id)?.name ?? null,
+        topic, answered:Boolean(attempt), correct:attempt?correct:null});
+    }
+  }
+  await Promise.all(Array.from({length:4},()=>loadReview()));
+  output.items=reviewItems.sort((a,b)=>a.position-b.position);
+  return json(output);
 }
 
 async function manageStudy(request, userId, env, base, fetcher, blockId = null) {
@@ -850,7 +915,7 @@ export async function handle(request, env, fetcher = fetch) {
   try {
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/health') {
-      return json({ status: 'ok', apiVersion: 9 });
+      return json({ status: 'ok', apiVersion: 10 });
     }
     if (request.method === 'GET' && url.pathname === '/auth/confirmed') {
       return new Response('<!doctype html><html lang="en"><meta charset="utf-8">' +
