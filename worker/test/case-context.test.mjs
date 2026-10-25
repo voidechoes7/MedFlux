@@ -16,3 +16,11 @@ test('self-parent first-item markers terminate cases 7214/7215 without losing co
  assert.equal(calls,1);assert.match(second.stemHtml,/CLINICAL HISTORY.*FOLLOW UP/s);
  assert(!JSON.stringify(second).includes('SECRET'));
 });
+test('case 7215 shows clinical history and only the current item prompt',async()=>{
+ const first={id:parent,parentQuestionId:parent,stemHtml:'<p>The following vignette applies to the next 2 items.</p><p>A shared clinical history.</p><table><tr><td>Hemoglobin</td><td>9.7</td></tr></table><p><strong>Item 1 of 2</strong></p><p>Histopathologic examination of the spleen?</p>',choices:[{id:1,html:'PREVIOUS ANSWER'}]};
+ const second=await withCaseContext({id:child,parentQuestionId:parent,stemHtml:'<p>Item 2 of 2</p><p>After initial stabilization, which peptide decreases portal pressure?</p>',choices:[{id:9,html:'CURRENT ANSWER'}]},async()=>first);
+ assert.match(second.stemHtml,/Shared clinical history/);assert.match(second.stemHtml,/Hemoglobin/);
+ assert.match(second.stemHtml,/After initial stabilization/);assert(!second.stemHtml.includes('Item 1 of 2'));
+ assert(!second.stemHtml.includes('Histopathologic'));assert(!second.stemHtml.includes('next 2'));
+ assert.deepEqual(second.choices,[{id:9,html:'CURRENT ANSWER'}]);
+});

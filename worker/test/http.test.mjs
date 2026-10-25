@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handle } from '../src/index.mjs';
+import { handle,tokenFor } from './fixtures/session.mjs';
 
 const userId = '11111111-1111-4111-8111-111111111111';
-const token = `aaa.${'b'.repeat(25)}.ccc`;
+const token = tokenFor(userId);
 const env = {
   SUPABASE_URL: 'https://example.supabase.co',
   SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
@@ -112,7 +112,7 @@ test('me derives subscription from trusted user ID, never from request body', as
   });
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {
-    userId, access: 'paid', expiresAt: '2099-11-01T00:00:00Z', trialPolicyReady:false,
+    userId, access: 'paid', expiresAt: '2099-11-01T00:00:00Z', trialPolicyReady:true,
   });
   assert.equal(urls.length, 5);
   assert.ok(urls.slice(2).every((url) => url.searchParams.get('user_id') === `eq.${userId}`));
@@ -451,4 +451,5 @@ test('numeric question lookup is restricted to a verified account', async () => 
     env, () => { throw new Error('No anonymous upstream call'); });
   assert.equal(anonymous.status, 401);
 });
+
 
