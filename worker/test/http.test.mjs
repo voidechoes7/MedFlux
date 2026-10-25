@@ -223,6 +223,7 @@ test('question access checks block ownership and current entitlement before R2',
   assert.equal(allowed.status, 200);
   const payload = await allowed.json();
   assert.equal(payload.stemHtml, 'Visible question');
+  assert.equal(payload.title, undefined); // A topic title can disclose the diagnosis.
   assert.equal(payload.correctAnswerId, undefined);
   assert.equal(payload.explanationHtml, undefined);
   assert.equal(payload.choices[0].correctPercentage, undefined);

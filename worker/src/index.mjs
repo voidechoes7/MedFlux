@@ -531,7 +531,7 @@ async function question(userId, env, base, fetcher, blockId, index) {
   return json({
     id: content.id, sourceId, position, mode: block.mode,
     bookmarked: marked.length > 0, note: notes[0]?.body ?? '',
-    title: content.title, stemHtml: content.stemHtml,
+    stemHtml: content.stemHtml,
     choices: cleanChoices, questionType: content.questionType,
     questionFormatType: content.questionFormatType,
     attachedMediaIds: content.mediaRoleVersion === 2 ? content.attachedMediaIds ?? [] : [],
