@@ -16,7 +16,7 @@ class DashboardApi implements QynxApi {
   Map<String,dynamic>? requested;
   @override Future<Map<String,dynamic>> me() async=>{'access':access};
   @override Future<Map<String,dynamic>> blocks() async=>{'blocks':[]};
-  @override Future<Map<String,dynamic>> progress() async=>{'answered':12,'correct':9,'uniqueAnswered':12,'subjects':[{'id':1,'answered':12,'correct':9}]};
+  @override Future<Map<String,dynamic>> progress() async=>{'answered':12,'correct':9,'incorrect':3,'uniqueAnswered':12,'subjects':[{'id':1,'answered':12,'correct':9}]};
   @override Future<Map<String,dynamic>> catalog() async=>{
     'subjects':[{'id':1,'name':'Microbiology','questionCount':17},{'id':2,'name':'Physiology','questionCount':25}],
     'systems':[{'id':10,'name':'Infectious Diseases (Fungal infections)','questionCount':7},{'id':11,'name':'Dermatology (Parasites)','questionCount':10},{'id':12,'name':'Cardiovascular System (Physiology)','questionCount':25}],
@@ -46,8 +46,10 @@ void main(){
     });
     // Selecting a dashboard subject starts a focused source, not every system.
     await tester.scrollUntilVisible(find.text('Microbiology'),150,scrollable:find.byType(Scrollable).first);
+    await Scrollable.ensureVisible(tester.element(find.text('Microbiology')),alignment:.4);await tester.pumpAndSettle();
     await tester.tap(find.text('Microbiology'));await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Systems'),150,scrollable:find.byType(Scrollable).first);
+    await Scrollable.ensureVisible(tester.element(find.text('Systems')),alignment:.4);await tester.pumpAndSettle();
     await tester.tap(find.text('Systems'));await tester.pumpAndSettle();
     expect(find.text('Infectious Diseases'),findsOneWidget);expect(find.text('Dermatology'),findsOneWidget);
     expect(find.text('Cardiovascular System'),findsNothing);
