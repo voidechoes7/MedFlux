@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:async';
+import 'package:qynx_qbank/src/presentation/owner_recovery_page.dart';
 import 'package:qynx_qbank/src/domain/access_deadline.dart';
 
 import 'package:flutter/material.dart';
@@ -278,6 +279,8 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
           const SizedBox(height:8),
           const Text('Network location is approximate and may reflect a VPN. First app visit is recorded from this version onward.',style:TextStyle(fontSize:12)),
           const Divider(height:28),
+          FilledButton.icon(onPressed:()=>Navigator.pop(sheet,'recovery:0'),icon:const Icon(Icons.restore_outlined),label:const Text('Study progress & recovery')),
+          const SizedBox(height:12),
           if(user['access']!='owner') ...[
             FilledButton.icon(onPressed:()=>Navigator.pop(sheet,'timed:0'),icon:const Icon(Icons.timer_outlined),label:const Text('Set custom access · replace expiry')),
             const SizedBox(height:12),
@@ -292,7 +295,9 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
           ],
         ]))));
     if(action!=null && mounted) {
-      if(action=='timed:0') { await _timedAccess(user); } else { final parts=action.split(':'); await _change(user,parts[0],int.parse(parts[1])); }
+      if(action=='recovery:0') {
+        await Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>OwnerRecoveryPage(api:_api,userId:user['userId'] as String,label:'${user['email']}')));
+      } else if(action=='timed:0') { await _timedAccess(user); } else { final parts=action.split(':'); await _change(user,parts[0],int.parse(parts[1])); }
     }
   }
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
 import 'package:qynx_qbank/src/presentation/access_session_guard.dart';
+import 'package:qynx_qbank/src/presentation/profile_page.dart';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -15,6 +16,7 @@ import 'package:qynx_qbank/src/presentation/theme.dart';
 import 'package:qynx_qbank/src/presentation/widgets/account_navigation.dart';
 
 bool _accessNotice=false;
+String _accessReason='access_required';
 Future<void>? _accessLogout;
 
 Future<void> main() async {
@@ -32,6 +34,7 @@ Future<void> main() async {
     );
   }
   _accessNotice=await SharedPreferencesAsync().getBool('qynx.accessRequiredNotice')??false;
+  _accessReason=await SharedPreferencesAsync().getString('qynx.accessReason')??'access_required';
   final appearance = QynxAppearance(SharedPreferencesAsync());
   await appearance.load();
   runApp(QynxApp(configured: configured, appearance: appearance));
@@ -106,6 +109,15 @@ class _AccountGateState extends State<_AccountGate> {
     super.dispose();
   }
 
+  Future<void> _leaveAccount(String reason) async {
+    _accessNotice=true;_accessReason=reason;
+    _accessLogout=Supabase.instance.client.auth.signOut(scope:SignOutScope.local);
+    if(mounted) replacePrivateAccountRoutes(context,const _AccountGate(forceLogin:true));
+    unawaited(SharedPreferencesAsync().setBool('qynx.accessRequiredNotice',true));
+    unawaited(SharedPreferencesAsync().setString('qynx.accessReason',reason));
+    await _accessLogout;
+  }
+
   @override
   Widget build(BuildContext context) => _session == null
       ? _forcedLogin&&_logoutTask!=null ? FutureBuilder<void>(future:_logoutTask,builder:(context,snapshot)=>snapshot.connectionState==ConnectionState.done
@@ -113,13 +125,8 @@ class _AccountGateState extends State<_AccountGate> {
             Text('Subscription required · Approval needed'),SizedBox(height:16),CircularProgressIndicator(),
           ])))) : const _LoginPage()
       : AccessSessionGuard(key:ValueKey('guard-${_session!.user.id}'),api:_guardApi,
-          onExpired:() async {
-            _accessNotice=true;
-            _accessLogout=Supabase.instance.client.auth.signOut(scope:SignOutScope.local);
-            if(mounted) replacePrivateAccountRoutes(context,const _AccountGate(forceLogin:true));
-            unawaited(SharedPreferencesAsync().setBool('qynx.accessRequiredNotice',true));
-            await _accessLogout;
-          },child:QynxHome(key:ValueKey(_session!.user.id)));
+          onExpired:()=>_leaveAccount('access_required'),onEnded:_leaveAccount,
+          child:ProfileGate(key:ValueKey('profile-${_session!.user.id}'),api:_guardApi,child:QynxHome(key:ValueKey(_session!.user.id))));
 }
 
 class _LoginPage extends StatefulWidget {
@@ -183,8 +190,8 @@ class _LoginPageState extends State<_LoginPage> {
             children: [
           if(_accessNotice) Padding(padding:const EdgeInsets.only(bottom:18),child:QynxPanel(child:Column(children:[
             Icon(Icons.lock_clock_outlined,color:Theme.of(context).colorScheme.primary,size:34),
-            const SizedBox(height:10),const Text('Subscription required',style:TextStyle(fontWeight:FontWeight.w800,fontSize:20)),
-            const Text('Approval needed. Contact the QYNX owner to activate your access. Your study progress is saved.',textAlign:TextAlign.center),
+            const SizedBox(height:10),Text(_accessReason=='session_closed'?'Session signed out':_accessReason=='trial_expired'?'Free trial expired':'Subscription required',style:const TextStyle(fontWeight:FontWeight.w800,fontSize:20)),
+            Text(_accessReason=='session_closed'?'This device was signed out. Sign in again to continue. Your study progress is saved.':'Subscription required · Approval needed. Contact the QYNX owner to activate your access. Your study progress is saved.',textAlign:TextAlign.center),
           ]))),
               const SizedBox(height: 18),
               Center(child: ClipRRect(

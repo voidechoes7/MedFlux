@@ -33,3 +33,5 @@ assert query(f"select count(*)=12 and count(distinct i.question_id)=12 "
     f"where b.user_id='{owner}' and b.deleted_at is null;") == 't'
 assert query(f"select public.qynx_available_catalog('{owner}')->>'available';") == '0'
 print('Concurrent creates: 12 unique QIDs, no overlap, exhausted pool=0')
+
+subprocess.run(['psql', URL, '-X', '-v', 'ON_ERROR_STOP=1', '-f', str(ROOT/'supabase/tests/profile_recovery_076.sql')], check=True)

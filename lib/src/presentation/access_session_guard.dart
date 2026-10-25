@@ -6,9 +6,10 @@ import 'package:qynx_qbank/src/domain/access_deadline.dart';
 /// Protects every private route, including study pages above the account gate.
 class AccessSessionGuard extends StatefulWidget {
   const AccessSessionGuard({required this.api,required this.onExpired,
-    required this.child,super.key});
+    required this.child,this.onEnded,super.key});
   final QynxApi api;
   final Future<void> Function() onExpired;
+  final Future<void> Function(String reason)? onEnded;
   final Widget child;
   @override State<AccessSessionGuard> createState()=>_AccessSessionGuardState();
 }
@@ -16,7 +17,8 @@ class _AccessSessionGuardState extends State<AccessSessionGuard> with WidgetsBin
   final _clock=AccessClock();
   Timer? _poll;
   Timer? _expiry;
-  bool _checking=false,_visible=true,_blocked=false;
+  bool _checking=false,_visible=true,_blocked=false,_verified=false,_connectionFailed=false;
+  String _reason='access_required',_accessKind='trial';
   bool _ending=false;
   @override void initState(){
     super.initState();WidgetsBinding.instance.addObserver(this);
@@ -30,24 +32,29 @@ class _AccessSessionGuardState extends State<AccessSessionGuard> with WidgetsBin
       final access=await widget.api.me();
       if(!mounted||_ending) return;
       _clock.sync(access['serverTime']);_expiry?.cancel();
+      if(!['owner','paid','trial'].contains(access['access'])) {await _end(reason:access['accessReason'] as String? ?? 'access_required');return;}
+      _accessKind=access['access'] as String;
+      setState((){_verified=true;_connectionFailed=false;});
       if(access['access']=='owner') return;
-      if(!['paid','trial'].contains(access['access'])) {await _end();return;}
       final expiry=DateTime.tryParse('${access['expiresAt']}');
       if(expiry==null) return; // An older API still enforces every request.
       final remaining=_clock.remaining(access['expiresAt']);
-      if(remaining==Duration.zero) {await _end();return;}
-      _expiry=Timer(remaining,()=>unawaited(_end()));
-    } catch (_) { /* Keep the known deadline; connectivity errors cannot extend it. */ }
+      if(remaining==Duration.zero) {await _end(reason:_accessKind=='trial'?'trial_expired':'access_expired');return;}
+      _expiry=Timer(remaining,()=>unawaited(_end(reason:_accessKind=='trial'?'trial_expired':'access_expired')));
+    } on QynxApiException catch(error) {
+      if(error.sessionEnded) {await _end(reason:'session_closed');}
+      else if(mounted&&!_verified) {setState(()=>_connectionFailed=true);}
+    } catch (_) { if(mounted&&!_verified) setState(()=>_connectionFailed=true); }
     finally {_checking=false;}
   }
-  Future<void> _end() async {
+  Future<void> _end({String reason='access_required'}) async {
     if(_ending||!mounted) return;
-    _ending=true;_poll?.cancel();_expiry?.cancel();
+    _ending=true;_reason=reason;_poll?.cancel();_expiry?.cancel();
     widget.api.clearStudyMemory();
     PaintingBinding.instance.imageCache.clear();
     PaintingBinding.instance.imageCache.clearLiveImages();
     setState(()=>_blocked=true);
-    try {await widget.onExpired();}
+    try {if(widget.onEnded!=null) {await widget.onEnded!(reason);} else {await widget.onExpired();}}
     catch (_) { /* Content remains blocked even if remote sign-out cannot complete. */ }
   }
   @override void didChangeAppLifecycleState(AppLifecycleState state){
@@ -56,6 +63,8 @@ class _AccessSessionGuardState extends State<AccessSessionGuard> with WidgetsBin
   }
   @override void dispose(){WidgetsBinding.instance.removeObserver(this);_poll?.cancel();_expiry?.cancel();_clock.dispose();super.dispose();}
   @override Widget build(BuildContext context)=>_blocked
-    ? const Scaffold(body:Center(child:Text('Subscription required · Approval needed')))
-    : widget.child;
+    ? Scaffold(body:Center(child:Text(_reason=='session_closed'?'This session was signed out.':_reason=='trial_expired'?'Free trial expired · Subscription required · Approval needed':'Subscription required · Approval needed')))
+    : _verified?widget.child:Scaffold(body:Center(child:_connectionFailed?Column(mainAxisSize:MainAxisSize.min,children:[
+      const Text('Reconnect to verify your access. Your progress is saved.'),TextButton(onPressed:_check,child:const Text('Retry')),
+    ]):const CircularProgressIndicator()));
 }

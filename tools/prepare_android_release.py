@@ -28,7 +28,8 @@ secure = '' if identity['allowScreenshots'] else '''
         super.onCreate(savedInstanceState)
     }
 '''
-activity.write_text(f'package {package}\n\nimport io.flutter.embedding.android.FlutterActivity\n\nclass MainActivity : FlutterActivity() {{{secure}}}\n')
+activity.write_text((root/'tools/android_recovery_bridge.kt').read_text()
+                    .replace('__PACKAGE__', package).replace('__SECURE_ON_CREATE__', secure))
 android = '{http://schemas.android.com/apk/res/android}'
 manifest = app / 'src/main/AndroidManifest.xml'
 tree = ET.parse(manifest)

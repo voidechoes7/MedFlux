@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:qynx_qbank/src/presentation/qynx_design.dart';
+import 'package:qynx_qbank/src/data/qynx_api.dart';
+import 'package:qynx_qbank/src/presentation/device_sessions_page.dart';
 
 /// Personal identity controls are separate from owner user administration.
 class AccountIdentityPanel extends StatelessWidget {
-  const AccountIdentityPanel({super.key});
+  const AccountIdentityPanel({required this.api,super.key});
+  final QynxApi api;
   @override Widget build(BuildContext context) {
     final user=Supabase.instance.client.auth.currentUser;
     return QynxPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -15,6 +18,7 @@ class AccountIdentityPanel extends StatelessWidget {
       const SizedBox(height:5),SelectableText(user?.email ?? 'No active session',style:const TextStyle(fontWeight:FontWeight.w700)),
       const SizedBox(height:8),Text(user?.emailConfirmedAt!=null?'Email verified':'Email verification pending'),
       const SizedBox(height:14),const Text('Your password is never shown. Your account and study history stay linked when the app updates.'),
+      OutlinedButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>DeviceSessionsPage(api:api))),icon:const Icon(Icons.devices_outlined),label:const Text('Devices & sessions')),
       const SizedBox(height:14),OutlinedButton.icon(
         onPressed:()=>showDialog<void>(context:context,barrierDismissible:false,builder:(_)=>const _PasswordDialog()),
         icon:const Icon(Icons.password_rounded),label:const Text('Change password')),

@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'package:qynx_qbank/src/domain/access_summary.dart';
+import 'package:qynx_qbank/src/presentation/profile_page.dart';
 import 'package:qynx_qbank/src/presentation/review_sessions.dart';
 import 'package:qynx_qbank/src/presentation/progress_overview.dart';
 import 'dart:async';
@@ -27,6 +29,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   Map<String, dynamic>? _account;
   Map<String, dynamic>? _catalog;
   Map<String, dynamic>? _progress;
+  Map<String, dynamic>? _profile;
   List<dynamic> _blocks = const [];
   List<dynamic> _reviewItems = const [];
   String _reviewKind = 'marked';
@@ -83,6 +86,8 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     try {
       final results = await Future.wait([_api.me(), _api.catalog(), _api.blocks()]);
       Map<String, dynamic>? progress;
+      Map<String,dynamic>? profile;
+      try {final data=await _api.profile();if(data['profile'] is Map)profile=Map<String,dynamic>.from(data['profile'] as Map);}catch(_){ /* Keep the last confirmed display name during a connection failure. */ }
       try {
         progress = await _api.progress();
       } catch (_) {
@@ -95,6 +100,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
           _availabilityCurrent = _scopedCatalog.hasAvailability;
           _blocks = (results[2]['blocks'] as List?) ?? const [];
           _progress = progress;
+          _profile=profile??_profile;
         });
       }
     } on QynxApiException catch (error) {
@@ -420,7 +426,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     final label = switch (_access) {
       'owner' => 'Owner workspace',
       'paid' => 'Full QBank access',
-      'trial' => 'Your trial is active',
+      'trial' => accessSummary(_account??{}),
       _ => 'Access awaiting approval',
     };
     return Container(
@@ -514,6 +520,13 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
           decoration:BoxDecoration(color:s.primary.withValues(alpha:.08),borderRadius:BorderRadius.circular(13),border:Border.all(color:s.primary.withValues(alpha:.2))),
           child:Text('STEP 1',style:TextStyle(color:s.primary,fontSize:11,letterSpacing:1.4,fontWeight:FontWeight.w700))),
       ])),
+      if(_profile!=null) ...[
+        Text('Welcome, ${_profile!['displayName']}',maxLines:2,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height:5),Text('Your goal: ${examLabel(_profile!['examGoal'] as String?)}',style:Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height:10),
+      ],
+      Align(alignment:Alignment.centerLeft,child:Chip(avatar:const Icon(Icons.verified_user_outlined,size:16),label:Text(accessSummary(_account??{})))),
+      const SizedBox(height:12),
       Row(children:[
         Expanded(child:QynxMetric(icon:Icons.quiz_outlined,value:'$total',label:'Questions')),const SizedBox(width:8),
         Expanded(child:QynxMetric(icon:Icons.track_changes_rounded,value:answered==0?'—':'${(100*correct/answered).round()}%',label:'Correct')),const SizedBox(width:8),
@@ -804,7 +817,11 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   Widget _accountPage() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _intro('Your account', 'Manage access and sign-in on this device.'),
-      if(widget.api==null) const AccountIdentityPanel(),
+      if(widget.api==null) AccountIdentityPanel(api:_api),
+      if(_profile!=null) QynxPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Text('${_profile!['displayName']}',style:Theme.of(context).textTheme.titleLarge),Text(examLabel(_profile!['examGoal'] as String?)),
+        TextButton.icon(onPressed:() async {await Navigator.of(context).push(MaterialPageRoute<bool>(builder:(_)=>ProfilePage(api:_api,profile:_profile)));if(mounted)await _refresh();},icon:const Icon(Icons.edit_outlined),label:const Text('Edit study profile')),
+      ])),
       const SizedBox(height:15),
       _statusCard(),
       const SizedBox(height: 15),
