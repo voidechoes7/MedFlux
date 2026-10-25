@@ -136,7 +136,7 @@ async function changeAccess(request, actorId, env, base, fetcher) {
     return json({ error: 'INVALID_REQUEST' }, 400);
   }
   if (!body || !(UUID.test(body.userId ?? '') !== /^[A-HJ-NP-Z2-9]{12}$/.test(body.code ?? '')) ||
-      !['set_trial','approve_trial','grant','renew','suspend','resume','revoke']
+      !['set_custom','set_trial','approve_trial','grant','renew','suspend','resume','revoke']
         .includes(body.action) ||
       (['grant','renew'].includes(body.action) &&
         (![1,3,6].includes(body.months) ||
@@ -145,10 +145,16 @@ async function changeAccess(request, actorId, env, base, fetcher) {
     return json({ error: 'INVALID_REQUEST' }, 400);
   }
   if(body.action==='set_trial' && (!Number.isInteger(body.durationSeconds) || body.durationSeconds<60 || body.durationSeconds>2592000)) return json({error:'INVALID_REQUEST'},400);
+  if(body.action==='set_custom') {
+    const seconds=body.durationSeconds,months=body.months;
+    if((seconds==null)===(months==null) ||
+      (seconds!=null && (!Number.isInteger(seconds)||seconds<60||seconds>316224000)) ||
+      (months!=null && (!Number.isInteger(months)||months<1||months>120))) return json({error:'INVALID_REQUEST'},400);
+  }
   const account = body.userId ? {user_id: body.userId} : await lookupCode(body.code, env, base, fetcher);
   if (!account) return json({ error: 'ACCOUNT_NOT_FOUND' }, 404);
-  const timed=body.action==='set_trial';
-  const rpc = new URL('/rest/v1/rpc/'+(timed?'qynx_set_trial_duration':'qynx_change_access'), base);
+  const timed=body.action==='set_trial',custom=body.action==='set_custom';
+  const rpc = new URL('/rest/v1/rpc/'+(custom?'qynx_set_custom_access':timed?'qynx_set_trial_duration':'qynx_change_access'), base);
   const response = await fetcher(rpc, {
     method: 'POST',
     headers: {
@@ -157,7 +163,7 @@ async function changeAccess(request, actorId, env, base, fetcher) {
     },
     body: JSON.stringify({
       p_actor: actorId, p_owner: env.OWNER_USER_ID,
-      p_subject: account.user_id, ...(timed ? {p_seconds:body.durationSeconds} : {p_action: body.action,
+      p_subject: account.user_id, ...(custom ? {p_seconds:body.durationSeconds??null,p_months:body.months??null} : timed ? {p_seconds:body.durationSeconds} : {p_action: body.action,
       p_months: ['grant','renew'].includes(body.action) ?
         body.months : null,
       p_reference: typeof body.reference === 'string' ?
@@ -224,7 +230,7 @@ async function me(userId, env, base, fetcher, request) {
       p_ip:request.headers.get('CF-Connecting-IP'),p_country:request.cf?.country ?? null}), cache:'no-store'});
   if (!visit.ok) throw new Error('Registration unavailable');
   const access = await accessFor(userId, env, base, fetcher);
-  return json({ userId, access: access.kind, expiresAt: access.expiresAt ?? null, trialPolicyReady:TRIAL_POLICY_READY });
+  return json({ userId, access: access.kind, expiresAt: access.expiresAt ?? null, trialPolicyReady:TRIAL_POLICY_READY,serverTime:new Date().toISOString() });
 }
 
 async function progress(userId, env, base, fetcher) {
@@ -622,7 +628,20 @@ async function review(userId, kind, env, base, fetcher) {
   if (!Array.isArray(items) || items.length > 100) {
     throw new Error('Invalid review response');
   }
-  return json({ items });
+  const ids=[...new Set(items.map(i=>i.blockId).filter(id=>UUID.test(id)))];
+  if(!ids.length) return json({items:[]});
+  const blocks=await rows(base,env,'qynx_blocks','id,mode,status,question_count,created_at',
+    {id:`in.(${ids.join(',')})`,user_id:`eq.${userId}`,deleted_at:'is.null',limit:'100'},fetcher);
+  const questionIds=[...new Set(items.map(i=>i.questionId).filter(id=>UUID.test(id)))];
+  const questions=questionIds.length?await rows(base,env,'qynx_catalog_questions','id,source_id',
+    {id:`in.(${questionIds.join(',')})`,limit:'100'},fetcher):[];
+  return json({items:items.flatMap(item=>{
+    const block=blocks.find(b=>b.id===item.blockId);
+    if(!block || (kind==='incorrect'&&block.mode==='exam'&&block.status!=='finished')) return [];
+    return [{...item,createdAt:block.created_at,blockMode:block.mode,blockStatus:block.status,
+      blockSize:block.question_count,sourceId:questions.find(q=>q.id===item.questionId)?.source_id??null,
+      correct:block.mode==='exam'&&block.status!=='finished'?null:item.correct}];
+  })});
 }
 
 async function findQuestion(userId, sourceId, env, base, fetcher) {
@@ -867,7 +886,13 @@ async function ownerUsers(url,actor,env,base,fetcher) {
     method:'POST',headers:{apikey:env.SUPABASE_SECRET_KEY,'Content-Type':'application/json'},
     body:JSON.stringify({p_actor:actor,p_owner:env.OWNER_USER_ID,p_search:search,p_offset:offset}),cache:'no-store'});
   if(!response.ok) throw new Error('Directory unavailable');
-  return json({...await response.json(),trialPolicyReady:TRIAL_POLICY_READY});
+  const data=await response.json();
+  if(!Array.isArray(data?.users)||data.users.length>50||!Number.isInteger(data.total)) throw new Error('Invalid directory response');
+  // Never forward an Auth record, password hash, token or unlisted metadata.
+  const keys=['userId','email','createdAt','confirmed','lastSignIn','lastSeen','onlineRecently',
+    'firstIp','lastIp','firstCountry','lastCountry','sessionCount','access','expiresAt','planMonths'];
+  const users=data.users.map(user=>Object.fromEntries(keys.filter(k=>Object.hasOwn(user,k)).map(k=>[k,user[k]])));
+  return json({users,total:data.total,trialPolicyReady:TRIAL_POLICY_READY,serverTime:new Date().toISOString()});
 }
 
 async function prefetchBlock(userId,env,base,fetcher,blockId) {
@@ -915,7 +940,7 @@ export async function handle(request, env, fetcher = fetch) {
   try {
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/health') {
-      return json({ status: 'ok', apiVersion: 10 });
+      return json({ status: 'ok', apiVersion: 11 });
     }
     if (request.method === 'GET' && url.pathname === '/auth/confirmed') {
       return new Response('<!doctype html><html lang="en"><meta charset="utf-8">' +
