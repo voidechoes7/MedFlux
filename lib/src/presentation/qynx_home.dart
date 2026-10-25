@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:qynx_qbank/src/domain/qynx_catalog.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
 import 'package:qynx_qbank/src/presentation/admin_page.dart';
+import 'package:qynx_qbank/src/presentation/account_panel.dart';
 import 'package:qynx_qbank/src/presentation/qynx_design.dart';
 import 'package:qynx_qbank/src/presentation/qynx_settings.dart';
 import 'package:qynx_qbank/src/presentation/study_page.dart';
@@ -809,6 +810,8 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   Widget _accountPage() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _intro('Your account', 'Manage access and sign-in on this device.'),
+      if(widget.api==null) const AccountIdentityPanel(),
+      const SizedBox(height:15),
       _statusCard(),
       const SizedBox(height: 15),
       if (_access != 'owner') QynxPanel(child: Column(

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:qynx_qbank/src/data/cloud_config.dart';
+import 'package:qynx_qbank/src/data/secure_session_storage.dart';
 import 'package:qynx_qbank/src/presentation/qynx_appearance.dart';
 import 'package:qynx_qbank/src/presentation/qynx_design.dart';
 import 'package:qynx_qbank/src/presentation/qynx_home.dart';
@@ -20,6 +21,8 @@ Future<void> main() async {
     await Supabase.initialize(
       url: CloudConfig.supabaseUrl,
       publishableKey: CloudConfig.publishableKey,
+      authOptions: FlutterAuthClientOptions(localStorage: QynxSessionStorage(
+        projectRef:Uri.parse(CloudConfig.supabaseUrl).host.split('.').first)),
     );
   }
   final appearance = QynxAppearance(SharedPreferencesAsync());
@@ -41,9 +44,9 @@ class QynxApp extends StatelessWidget {
     builder: (context, _) => MaterialApp(
     title: 'QYNX QBank',
     debugShowCheckedModeBanner: false,
-    theme: buildNeoTheme(Brightness.light, appearance.palette),
-    darkTheme: buildNeoTheme(Brightness.dark, appearance.palette),
-    themeMode: appearance.palette.darkOnly ? ThemeMode.dark : appearance.mode,
+    theme: buildNeoTheme(Brightness.light, appearance.dayPalette),
+    darkTheme: buildNeoTheme(Brightness.dark, appearance.nightPalette),
+    themeMode: appearance.mode,
     home: configured
       ? const _AccountGate()
       : const Scaffold(body: Center(child: Text(
@@ -69,6 +72,9 @@ class _AccountGateState extends State<_AccountGate> {
     final auth = Supabase.instance.client.auth;
     _session = auth.currentSession;
     _subscription = auth.onAuthStateChange.listen((state) {
+      if(mounted && (_session?.user.id!=state.session?.user.id || state.event==AuthChangeEvent.passwordRecovery)) {
+        Navigator.of(context).popUntil((route)=>route.isFirst);
+      }
       if (mounted) setState(() => _session = state.session);
     }, onError: (Object _, StackTrace __) {
       if (mounted) setState(() => _session = null);
@@ -190,7 +196,8 @@ class _LoginPageState extends State<_LoginPage> {
                         labelText: 'Password',
                         prefixIcon: Icon(Icons.lock_outline_rounded)),
                       validator: (v) => v == null || v.isEmpty
-                        ? 'Enter your password.' : null,
+                        ? 'Enter your password.' : _creating && v.length<12
+                        ? 'Use at least 12 characters.' : null,
                     ),
                     if (_message != null) ...[
                       const SizedBox(height: 15),
@@ -222,3 +229,4 @@ class _LoginPageState extends State<_LoginPage> {
     ))),
   );
 }
+

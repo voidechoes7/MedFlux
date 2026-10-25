@@ -99,6 +99,10 @@ void main(){
   testWidgets('only clinical and choice images load before answering; feedback media stays stable when scrolling',(tester) async {
     final api=MediaApi()..mode='tutor';await open(tester,api);
     await tester.scrollUntilVisible(find.text('A'),200,scrollable:find.byType(Scrollable).first);
+    // The floating glass bar intentionally overlaps the reading viewport.
+    // Bring the option above that bar before tapping its actual touch target.
+    await tester.drag(find.byType(Scrollable).first,const Offset(0,-180));
+    await tester.pumpAndSettle();
     expect(api.reads.containsKey(MediaApi.stem),true);expect(api.reads.containsKey(MediaApi.choice),true);
     expect(api.reads.containsKey(MediaApi.explanation),false);expect(api.reads.containsKey(MediaApi.gallery),false);
     await tester.tap(find.text('A'));await tester.pump();

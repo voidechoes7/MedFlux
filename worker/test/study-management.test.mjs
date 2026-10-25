@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handle } from '../src/index.mjs';
+import { handle,tokenFor } from './fixtures/session.mjs';
 
 const userId = '11111111-1111-4111-8111-111111111111';
 const blockId = '22222222-2222-4222-8222-222222222222';
@@ -11,7 +11,7 @@ const env = { SUPABASE_URL: 'https://example.supabase.co',
 function request(path, body, authenticated = true) {
   return new Request('https://api.example.test' + path, {
     method: 'POST', headers: authenticated
-      ? { Authorization: 'Bearer aaa.' + 'b'.repeat(25) + '.ccc' } : {},
+      ? { Authorization: 'Bearer '+tokenFor(userId) } : {},
     body: JSON.stringify(body),
   });
 }
@@ -60,3 +60,4 @@ test('deleting another account session is not found and GET cannot mutate progre
   assert.equal((await handle(new Request('https://api.example.test/v1/progress/reset'),
     env, fetcher)).status, 405);
 });
+

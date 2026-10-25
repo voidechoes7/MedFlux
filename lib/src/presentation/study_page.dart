@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:qynx_qbank/src/presentation/widgets/study_glass_bar.dart';
+import 'package:qynx_qbank/src/presentation/widgets/study_surface.dart';
 import 'dart:typed_data';
 import 'dart:math' as math;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -78,10 +80,12 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
   int _lastClockSave=-1;
   int _ticks=0;
   bool _leaseBusy=false;
+  bool _finishing=false;
   bool _prefetched=false;
   int get _budget => (_block?['size'] as int? ?? 0)*90;
   bool get _exam => _block?['mode']=='exam';
   String get _clockKey => 'qynx.elapsed.${widget.blockId}';
+  String get _cursorKey => 'qynx.cursor.${widget.blockId}';
 
   void _updateClock() {
     if(!mounted) return;
@@ -94,7 +98,11 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
   }
   Future<void> _persistClock() async {
     _updateClock();
-    try { await _progressStore.setInt(_clockKey,_elapsedSeconds); } catch (_) { /* Server metadata remains authoritative. */ }
+    try {
+      final snapshot=jsonEncode({'position':_position,'elapsed':_elapsedSeconds,'updatedAt':DateTime.now().toUtc().toIso8601String()});
+      await _progressStore.setInt(_clockKey,_elapsedSeconds);
+      if(_block?['status']=='active') await _progressStore.setString(_cursorKey,snapshot);
+    } catch (_) { /* Server metadata remains authoritative. */ }
   }
   Future<void> _warmQuestions() async {
     if(_warming || !_foreground || !mounted) return;
@@ -156,10 +164,11 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if(!mounted) return;
       _updateClock();
-      if(_foreground && !_paused && _block!=null && _elapsedSeconds>=_lastClockSave+10) {
+      if(_foreground && !_paused && !_busy && !_finishing && _block?['status']=='active' && _elapsedSeconds>=_lastClockSave+10) {
         _lastClockSave=_elapsedSeconds;
         unawaited(_persistClock());
-        _cursorQueue=_cursorQueue.then((_)=>_saveCursor(_position,_epoch));
+        final position=_position, epoch=_epoch;
+        _cursorQueue=_cursorQueue.then((_)=>_saveCursor(position,epoch));
       }
       final expiry=_api.accessExpiresAt;
       if(_foreground && _question!=null && expiry!=null && !DateTime.now().isBefore(expiry)) {
@@ -231,10 +240,18 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
       }
       if (!mounted) return;
       final localElapsed=await _progressStore.getInt(_clockKey) ?? 0;
+      int? localPosition;
+      try {
+        final raw=await _progressStore.getString(_cursorKey);
+        final saved=raw==null?null:jsonDecode(raw);
+        final localDate=DateTime.tryParse('${saved?['updatedAt'] ?? ''}');
+        final serverDate=DateTime.tryParse('${block['clockUpdatedAt'] ?? ''}');
+        if(saved is Map && saved['position'] is int && localDate!=null && (serverDate==null || localDate.isAfter(serverDate))) localPosition=saved['position'] as int;
+      } catch (_) { /* A malformed cosmetic/position preference cannot replace server history. */ }
       if(!mounted) return;
       setState(() {
         _block = block;
-        _position = (widget.initialPosition ?? block['currentPosition'] as int? ?? 0).clamp(
+        _position = (widget.initialPosition ?? (block['status']=='active'?localPosition:null) ?? block['currentPosition'] as int? ?? 0).clamp(
           0, ((block['size'] as int? ?? 1) - 1).clamp(0, 39)).toInt();
         _elapsedSeconds=math.max(block['elapsedSeconds'] as int? ?? 0,localElapsed).clamp(0,604800).toInt();
         _accumulatedMilliseconds=_elapsedSeconds*1000;
@@ -315,6 +332,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
   }
 
   Future<void> _saveCursor(int position, int epoch) async {
+    if(_block?['status']!='active' || _finishing) return;
     try {
       await _persistClock();
       await _api.saveClock(widget.blockId,position,_elapsedSeconds,_paused || !_foreground);
@@ -322,9 +340,9 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
         setState(() => _cursorWarning = null);
       }
     } catch (_) {
-      if (mounted && epoch == _epoch && _position == position) {
-        setState(() => _cursorWarning = 'Your position has not synced. '
-          'The question remains available. Tap Retry sync.');
+      if (mounted && epoch == _epoch && _position == position && _block?['status']=='active' && !_finishing) {
+        setState(() => _cursorWarning = 'Cloud saving is pending. You can keep studying. '
+          'We will retry automatically; keep the app open to save across devices.');
       }
     }
   }
@@ -346,14 +364,17 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
   Future<void> _submit() async {
     final selected = _selected;
     if (selected == null || _busy) return;
+    final position=_position, epoch=_epoch;
+    var advance=false;
     setState(() { _busy = true; _error = null; });
     try {
-      final answer = await _api.answer(widget.blockId, _position, selected);
+      final answer = await _api.answer(widget.blockId, position, selected);
       if (!mounted) return;
       setState(() {
-        _attempts[_position] = selected;
-        if (answer.containsKey('correctAnswerId')) _feedback = answer;
+        _attempts[position] = selected;
+        if (!_exam && epoch==_epoch && answer.containsKey('correctAnswerId')) _feedback = answer;
       });
+      advance=_exam && epoch==_epoch && _foreground && !_paused;
     } on QynxApiException catch (error) {
       if (mounted) {
         setState(() => _error = error.message);
@@ -368,10 +389,18 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
         setState(() => _busy = false);
       }
     }
+    if(advance && mounted) {
+      if(position+1<(_block?['size'] as int? ?? 0)) {
+        await _loadQuestion(position+1);
+      } else {
+        await _finish();
+      }
+    }
   }
 
   Future<void> _finish() async {
-    if (_busy) return;
+    if (_busy || _finishing || _block?['status']=='finished') return;
+    _finishing=true;
     setState(() { _busy = true; _error = null; });
     try {
       await _persistClock();
@@ -380,8 +409,9 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
       await _api.finish(widget.blockId);
       _clearDisplayMedia(); _api.clearStudyMemory();
       await _progressStore.remove(_clockKey);
+      await _progressStore.remove(_cursorKey);
       if (mounted) {
-        setState(() => _block = { ...?_block, 'status': 'finished' });
+        setState(() { _block = { ...?_block, 'status': 'finished' }; _cursorWarning=null; });
         await _loadQuestion(_position);
       }
     } on QynxApiException catch (error) {
@@ -393,6 +423,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
         setState(() => _error = 'Unable to finish. Retry.');
       }
     } finally {
+      _finishing=false;
       if (mounted) {
         setState(() => _busy = false);
       }
@@ -481,7 +512,9 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     data: value,
     onLinkTap:(url,attributes,element)=>_showExhibit(url),
     style:{'body':Style(fontSize:FontSize(16),lineHeight:LineHeight(1.48),color:Theme.of(context).colorScheme.onSurface),
-      'a':Style(color:Theme.of(context).colorScheme.primary,textDecoration:TextDecoration.underline)},
+      'a':Style(color:Theme.of(context).colorScheme.primary,textDecoration:TextDecoration.underline),
+      '.case-history':Style(backgroundColor:Theme.of(context).colorScheme.surfaceContainerLow,padding:HtmlPaddings.all(12),border:Border(left:BorderSide(color:Theme.of(context).colorScheme.primary,width:3))),
+      'h3':Style(fontSize:FontSize(18),fontWeight:FontWeight.w700)},
     extensions: [
       TagWrapExtension(tagsToWrap:{'table'},builder:(child)=>SingleChildScrollView(scrollDirection:Axis.horizontal,child:child)),
       TableHtmlExtension(),
@@ -588,6 +621,8 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
   Widget _option(Map choice, int index, bool finished) {
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final style=QynxAppearanceScope.of(context).studyStyle;
+    final radius=style==StudyStyle.classic?6.0:style==StudyStyle.cockpit?10.0:style==StudyStyle.focus?12.0:22.0;
     final answerId = choice['id'] as int;
     final correct = _feedback != null && answerId == _feedback!['correctAnswerId'];
     final wrong = _feedback != null && _selected == answerId && !correct;
@@ -603,7 +638,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     final html = '${choice['html'] ?? ''}';
     return Padding(key:ValueKey('option-$_position-$answerId'),padding: const EdgeInsets.only(bottom: 9),
       child: Material(color: color,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius),
           side: BorderSide(color: border, width: selected || correct || wrong ? 1.5 : 1)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -650,11 +685,12 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     final finished = _block?['status'] == 'finished';
     final scheme = Theme.of(context).colorScheme;
     final appearance = QynxAppearanceScope.of(context);
+    final style=appearance.studyStyle;
     final recorded = _attempts.containsKey(_position);
     final canSubmit = !finished && !recorded && _selected != null && !_timeExpired && !_paused;
     final last = _position + 1 >= size;
     final correct = _feedback != null && _selected == _feedback!['correctAnswerId'];
-    final primaryLabel = canSubmit ? 'Submit answer'
+    final primaryLabel = canSubmit ? (_exam ? (last?'Submit & finish':'Submit & next'):'Submit answer')
       : last ? (finished ? 'Done' : 'Finish test') : 'Next';
     final source='${_feedback?['explanationHtml'] ?? ''}';
     if(source!=_explanationSource) { _explanationSource=source; _explanationParts=ExplanationParts.parse(source); }
@@ -681,7 +717,9 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
             icon: const Icon(Icons.grid_view_rounded)),
           PopupMenuButton<String>(tooltip: 'Reading settings',
             onSelected: (value) {
-              if (value == 'theme') {
+              if(value.startsWith('style:')) {
+                appearance.setStudyStyle(StudyStyle.values.byName(value.substring(6)));
+              } else if (value == 'theme') {
                 appearance.setMode(Theme.of(context).brightness == Brightness.dark
                   ? ThemeMode.light : ThemeMode.dark);
               } else {
@@ -689,10 +727,11 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
                 appearance.setTextScale((appearance.textScale + delta).clamp(.85, 1.4).toDouble());
               }
             },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'theme', child: Text('Switch day / night')),
-              PopupMenuItem(value: 'larger', child: Text('Larger text')),
-              PopupMenuItem(value: 'smaller', child: Text('Smaller text')),
+            itemBuilder: (_) => [
+              for(final s in StudyStyle.values) PopupMenuItem(value:'style:${s.name}',child:Text('Layout · ${s.label}')),
+              const PopupMenuItem(value: 'theme', child: Text('Switch day / night')),
+              const PopupMenuItem(value: 'larger', child: Text('Larger text')),
+              const PopupMenuItem(value: 'smaller', child: Text('Smaller text')),
             ]),
         ],
         bottom: PreferredSize(preferredSize: const Size.fromHeight(52),
@@ -743,8 +782,8 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
                   : () => _loadQuestion(_position + 1),
                 child: Text(primaryLabel))),
             ])),
-      body: Align(alignment: Alignment.topCenter,
-        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 980),
+      body: StudyBackground(style:style,child:Align(alignment: Alignment.topCenter,
+        child: ConstrainedBox(constraints: BoxConstraints(maxWidth:style==StudyStyle.focus?720:980),
           child: ListView(controller: _scroll,
             padding: const EdgeInsets.fromLTRB(18, 16, 18, 140),
             children: [
@@ -763,14 +802,14 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
                       ? _loadBlock : () => _loadQuestion(_position),
                       child: const Text('Retry question')),
                   ]))),
-              if (_cursorWarning != null) Card(child: Padding(
+              if (_cursorWarning != null && !finished) Card(child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(_cursorWarning!, style: const TextStyle(fontSize: 13)),
                     TextButton(onPressed: () {
                       _cursorQueue = _cursorQueue.then((_) => _saveCursor(_position, _epoch));
-                    }, child: const Text('Retry sync')),
+                    }, child: const Text('Save progress now')),
                   ]))),
               if (_question != null && (!_paused || finished)) ...[
                 Padding(padding: const EdgeInsets.only(bottom: 18),
@@ -783,10 +822,12 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
                       ? 'Exam mode' : 'Tutor mode',
                       style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
                   ])),
-                MediaQuery(key:ValueKey('stem-$_position'),data: MediaQuery.of(context).copyWith(
-                  textScaler: TextScaler.linear(appearance.textScale)),
-                  child: _html('${_question!['stemHtml'] ?? ''}')),
-                _attachments(_question!),
+                StudySurface(style:style,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                  MediaQuery(key:ValueKey('stem-$_position'),data: MediaQuery.of(context).copyWith(
+                    textScaler: TextScaler.linear(appearance.textScale)),
+                    child: _html('${_question!['stemHtml'] ?? ''}')),
+                  _attachments(_question!),
+                ])),
                 const SizedBox(height: 22),
                 Text('Select the best answer',
                   style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
@@ -848,7 +889,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
                     ])),
                 ],
               ],
-            ]))),
+            ])))),
     ));
   }
 }

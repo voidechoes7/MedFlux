@@ -44,11 +44,11 @@ jobs:
       - name: Verify exhibit conversion and media roles
         run: python3 tools/test_media_links.py
       - name: Analyze active QYNX client
-        run: flutter analyze --no-pub lib/main.dart lib/src/data/qynx_api.dart lib/src/presentation/qynx_design.dart lib/src/presentation/qynx_appearance.dart lib/src/presentation/qynx_settings.dart lib/src/presentation/theme.dart lib/src/presentation/widgets/glass_dock.dart lib/src/presentation/qynx_home.dart lib/src/presentation/study_page.dart lib/src/presentation/study_tools.dart lib/src/presentation/admin_page.dart lib/src/domain/qynx_catalog.dart lib/src/domain/lab_reference.dart lib/src/domain/explanation_parts.dart
+        run: flutter analyze --no-pub lib/src/data/secure_session_storage.dart lib/src/presentation/account_panel.dart lib/src/presentation/widgets/study_surface.dart lib/main.dart lib/src/data/qynx_api.dart lib/src/presentation/qynx_design.dart lib/src/presentation/qynx_appearance.dart lib/src/presentation/qynx_settings.dart lib/src/presentation/theme.dart lib/src/presentation/widgets/glass_dock.dart lib/src/presentation/qynx_home.dart lib/src/presentation/study_page.dart lib/src/presentation/study_tools.dart lib/src/presentation/admin_page.dart lib/src/domain/qynx_catalog.dart lib/src/domain/lab_reference.dart lib/src/domain/explanation_parts.dart
       - name: Verify study, table answers, access, filters and theme updates
-        run: flutter test --no-pub test/qynx_appearance_scope_test.dart test/qynx_catalog_test.dart test/qynx_study_recovery_test.dart test/qynx_study_tools_test.dart test/qynx_feedback_clock_test.dart test/qynx_cyber_flow_test.dart test/qynx_exhibit_glass_test.dart
+        run: flutter test --no-pub test/qynx_appearance_scope_test.dart test/qynx_catalog_test.dart test/qynx_study_recovery_test.dart test/qynx_study_tools_test.dart test/qynx_feedback_clock_test.dart test/qynx_cyber_flow_test.dart test/qynx_exhibit_glass_test.dart test/qynx_release_072_test.dart test/qynx_secure_session_test.dart
       - name: Build optimized unsigned APK
-        run: flutter build apk --release --target-platform android-arm64 --no-pub
+        run: flutter build apk --release --obfuscate --split-debug-info=build/private-symbols --target-platform android-arm64 --no-pub
       - name: Verify identity, contents, release mode and alignment
         shell: bash
         run: |
@@ -87,6 +87,7 @@ jobs:
           cp "$sdk_tools/aapt" "$sdk_tools/zipalign" build/permanent-release/tools/
           if [ -d "$sdk_tools/lib64" ]; then cp -a "$sdk_tools/lib64" build/permanent-release/tools/; fi
           cp pubspec.lock android-release.json build/permanent-release/
+          cp -a build/private-symbols build/permanent-release/symbols
           git rev-parse HEAD > build/permanent-release/source-commit.txt
       - uses: actions/upload-artifact@v4
         with:

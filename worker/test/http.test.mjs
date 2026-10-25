@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handle } from '../src/index.mjs';
+import { handle,tokenFor } from './fixtures/session.mjs';
 
 const userId = '11111111-1111-4111-8111-111111111111';
-const token = `aaa.${'b'.repeat(25)}.ccc`;
+const token = tokenFor(userId);
 const env = {
   SUPABASE_URL: 'https://example.supabase.co',
   SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',

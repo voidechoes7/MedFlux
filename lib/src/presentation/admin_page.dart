@@ -45,8 +45,10 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
         state == AppLifecycleState.hidden) {
       _totp.clear();
       if (mounted) {
-        setState(() => _enrollmentSecret = null);
+        setState(() { _enrollmentSecret=null; _users=[]; _mfaReady=false; _mfaChecked=false; });
       }
+    } else if(state==AppLifecycleState.resumed) {
+      _checkMfa();
     }
   }
 

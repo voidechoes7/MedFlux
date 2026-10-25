@@ -64,7 +64,7 @@ void main() {
       expect(api.positions, [6]);
       expect(find.text('Question 7 / 10'), findsOneWidget);
       expect(find.textContaining('A clinical question without'), findsOneWidget);
-      expect(find.text('Retry sync'), findsOneWidget);
+      expect(find.text('Save progress now'), findsOneWidget);
       expect(find.text('A'), findsOneWidget);
       expect(find.text('B'), findsOneWidget);
       expect(find.text('This item was not found in your available blocks.'), findsNothing);
