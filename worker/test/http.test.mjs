@@ -111,7 +111,10 @@ test('me derives subscription from trusted user ID, never from request body', as
     return Response.json([]);
   });
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), {
+  const data=await response.json();
+  assert.ok(Number.isFinite(Date.parse(data.serverTime)));
+  delete data.serverTime;
+  assert.deepEqual(data, {
     userId, access: 'paid', expiresAt: '2099-11-01T00:00:00Z', trialPolicyReady:true,
   });
   assert.equal(urls.length, 5);
