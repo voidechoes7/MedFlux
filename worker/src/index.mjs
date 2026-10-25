@@ -10,6 +10,7 @@ const SAFE_HEADERS = {
   'Pragma': 'no-cache',
   'Referrer-Policy': 'no-referrer',
   'X-Content-Type-Options': 'nosniff',
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
 };
 
 function json(body, status = 200) {
@@ -46,7 +47,17 @@ async function authenticatedUser(request, env, base, fetcher) {
   if (response.status === 401 || response.status === 403) return null;
   if (!response.ok) throw new Error('Auth service unavailable');
   const user = await response.json();
-  return UUID.test(user?.id ?? '') ? user.id : null;
+  if(!UUID.test(user?.id ?? '')) return null;
+  // A signed, unexpired JWT can outlive sign-out. Check its exact session too.
+  let claims;
+  try { claims=JSON.parse(atob(authorization.slice(7).split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))); }
+  catch { return null; }
+  if(claims.sub!==user.id || !UUID.test(claims.session_id ?? '')) return null;
+  const live=await fetcher(new URL('/rest/v1/rpc/qynx_session_active',base),{
+    method:'POST',headers:{apikey:env.SUPABASE_SECRET_KEY,'Content-Type':'application/json'},
+    body:JSON.stringify({p_user_id:user.id,p_session_id:claims.session_id}),cache:'no-store'});
+  if(!live.ok) throw new Error('Session verification unavailable');
+  return await live.json()===true ? user.id : null;
 }
 
 function verifiedAal(request, userId) {
@@ -839,7 +850,7 @@ export async function handle(request, env, fetcher = fetch) {
   try {
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/health') {
-      return json({ status: 'ok', apiVersion: 8 });
+      return json({ status: 'ok', apiVersion: 9 });
     }
     if (request.method === 'GET' && url.pathname === '/auth/confirmed') {
       return new Response('<!doctype html><html lang="en"><meta charset="utf-8">' +
