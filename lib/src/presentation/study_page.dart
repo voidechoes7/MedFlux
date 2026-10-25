@@ -210,13 +210,14 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
       }
       PaintingBinding.instance.imageCache.clear();
       PaintingBinding.instance.imageCache.clearLiveImages();
-    } else if (state == AppLifecycleState.resumed && _block != null &&
-        _question == null) {
+    } else if (state == AppLifecycleState.resumed) {
       _foreground = true;
-      // Explicit resume keeps the saved clock paused until the student returns.
-      if(mounted) setState(()=>_paused=true);
-      _busy=false;
-      _loadQuestion(_position);
+      if(_block!=null && _question==null && !_showResults) {
+        // Only active sessions require explicit resume; review has no clock.
+        if(mounted) setState(()=>_paused=_block?['status']!='finished');
+        _busy=false;
+        _loadQuestion(_position);
+      }
     }
   }
 
@@ -701,7 +702,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
           body:_busy?const Center(child:CircularProgressIndicator()):SessionResults(block:_block!,
             onRetry:()=>unawaited(_loadBlock()),
             onReview:(positions) {
-              setState(() { _showResults=false; _reviewPositions=positions; });
+              setState(() { _showResults=false; _reviewPositions=positions; _paused=false; });
               unawaited(_loadQuestion(positions.first));
             })));
     }
@@ -729,7 +730,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
         title: FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,child:Text('Question ${_position + 1} / $size',
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
         actions: [
-          if(finished) IconButton(tooltip:'Back to results',onPressed:()=>setState(()=>_showResults=true),icon:const Icon(Icons.assessment_outlined)),
+          if(finished) IconButton(tooltip:'Show test results',onPressed:()=>setState(()=>_showResults=true),icon:const Icon(Icons.assessment_outlined)),
           IconButton(tooltip:_paused?'Resume session':'Pause session',onPressed:finished?null:_togglePause,icon:Icon(_paused?Icons.play_arrow_rounded:Icons.pause_rounded)),
           ValueListenableBuilder<int>(valueListenable: _clock,
             builder: (context, seconds, child) => Padding(

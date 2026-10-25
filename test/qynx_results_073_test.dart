@@ -65,7 +65,7 @@ void main() {
     final bytes=await image.toByteData(format:ui.ImageByteFormat.png);
     final file=File('build/review/results-${brightness.name}.png');await file.parent.create(recursive:true);await file.writeAsBytes(bytes!.buffer.asUint8List());image.dispose();
    });
-   await tester.pumpWidget(MaterialApp(theme:buildNeoTheme(brightness,NeoPalette.qynxCyber),home:const Scaffold(body:ProgressOverview(total:100,progress:{'uniqueAnswered':25,'correct':10,'incorrect':10})))));
+   await tester.pumpWidget(MaterialApp(theme:buildNeoTheme(brightness,NeoPalette.qynxCyber),home:const Scaffold(body:ProgressOverview(total:100,progress:{'uniqueAnswered':25,'correct':10,'incorrect':10}))));
    await tester.pumpAndSettle();expect(find.text('25%'),findsOneWidget);expect(find.text('Accuracy · 50%'),findsOneWidget);expect(tester.takeException(),isNull);
   }
   await tester.pumpWidget(const SizedBox.shrink());tester.view.resetPhysicalSize();tester.view.resetDevicePixelRatio();
