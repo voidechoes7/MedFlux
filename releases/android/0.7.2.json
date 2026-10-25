@@ -1,0 +1,46 @@
+{
+  "applicationId": "com.qynx.qbank",
+  "versionCode": 13,
+  "versionName": "0.7.2",
+  "certificateSha256": "cb097aff2cafbcbb8c4f1d91346c088fb52e2a9fff6473cea2bf69eda8be2462",
+  "apkSha256": "a4a6da7a4b0d2b575d032945cf6885d37ddd876e40b72fdf1193b439813c4e32",
+  "sizeBytes": 20864928,
+  "previousVersionCode": 11,
+  "buildMode": "release",
+  "obfuscation": true,
+  "sourceHead": "79213a527740836a0e5edd645adc520483a5016d",
+  "buildSourceCommit": "6e4c66ee11ab4d3dea89276551073b84328df923",
+  "sourcePr": 22,
+  "featurePr": 19,
+  "unsignedBuildRun": 40150411018,
+  "clientChecksRun": 40150411012,
+  "unsignedArtifactId": 12582915561,
+  "unsignedArtifactSha256": "ecf3e4d84cea4ddfc7999239703b28abf86edeea94246b5f4614cec11e9169cd",
+  "unsignedApkSha256": "9a01586e1de18747fa203631aa968d05c5c204ab5f2efd5a480d23b6f544dbe0",
+  "workerApiVersion": 9,
+  "workerDeploymentCommit": "ba797970a1dc2b9a677ca3bf60b853cc2d3ab95e",
+  "tests": {
+    "worker": 42,
+    "flutter": 24,
+    "python": 3,
+    "databaseSecurity": "passed; transaction-scoped fixtures rolled back"
+  },
+  "dependencyAudit": {
+    "queryCount": 109,
+    "knownAdvisoriesMatched": 0,
+    "lockSha256": "4781a269cccb1893d8b640c88de968583ab6a9d12b7fe5ededd07139ea9beeed"
+  },
+  "packagingAudit": {
+    "privateContentOrCredentialPatternsFound": 0,
+    "appBackup": false,
+    "cleartextTraffic": false,
+    "debuggable": false,
+    "appDwarfDebugSections": false
+  },
+  "screenshotTestingEnabled": true,
+  "securityReview": "docs/SEGURIDAD_0.7.2.md",
+  "remainingAuthConfiguration": "Leaked-password protection disabled; requires supported Auth dashboard configuration",
+  "baselineVersion": "0.7.1",
+  "baselineApkSha256": "173f67947d0f9b179c59c990515fda0f259034084b8a57783be0279eb0636b99",
+  "verifiedAt": "2026-10-25T01:36:00Z"
+}
