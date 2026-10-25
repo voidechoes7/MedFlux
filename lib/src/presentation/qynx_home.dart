@@ -186,10 +186,12 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       if (mounted) setState(() => _error = error.message);
       try {
         final catalog = await _api.catalog();
-        if(mounted) setState(() {
+        if(mounted) {
+          setState(() {
           _catalog=catalog;
           _availabilityCurrent=_scopedCatalog.hasAvailability;
-        });
+          });
+        }
       } catch (_) {
         if(mounted) setState(()=>_availabilityCurrent=false);
       }
