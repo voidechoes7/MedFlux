@@ -1,6 +1,7 @@
 import { summarizeProgress } from './progress-summary.mjs';
 import { withCaseContext, CaseContextError } from './case-context.mjs';
 import { effectiveAccess, decideQuestionRead } from './access.mjs';
+import {accountProfile,accountSessions,ownerRecovery,checkpointAfterAnswer} from './account-tools.mjs';
 
 // Enable only after the approved v2 trial migration is applied.
 const TRIAL_POLICY_READY = true;
@@ -136,7 +137,7 @@ async function changeAccess(request, actorId, env, base, fetcher) {
     return json({ error: 'INVALID_REQUEST' }, 400);
   }
   if (!body || !(UUID.test(body.userId ?? '') !== /^[A-HJ-NP-Z2-9]{12}$/.test(body.code ?? '')) ||
-      !['set_trial','approve_trial','grant','renew','suspend','resume','revoke']
+      !['set_custom','set_trial','approve_trial','grant','renew','suspend','resume','revoke']
         .includes(body.action) ||
       (['grant','renew'].includes(body.action) &&
         (![1,3,6].includes(body.months) ||
@@ -145,10 +146,16 @@ async function changeAccess(request, actorId, env, base, fetcher) {
     return json({ error: 'INVALID_REQUEST' }, 400);
   }
   if(body.action==='set_trial' && (!Number.isInteger(body.durationSeconds) || body.durationSeconds<60 || body.durationSeconds>2592000)) return json({error:'INVALID_REQUEST'},400);
+  if(body.action==='set_custom') {
+    const seconds=body.durationSeconds,months=body.months;
+    if((seconds==null)===(months==null) ||
+      (seconds!=null && (!Number.isInteger(seconds)||seconds<60||seconds>316224000)) ||
+      (months!=null && (!Number.isInteger(months)||months<1||months>120))) return json({error:'INVALID_REQUEST'},400);
+  }
   const account = body.userId ? {user_id: body.userId} : await lookupCode(body.code, env, base, fetcher);
   if (!account) return json({ error: 'ACCOUNT_NOT_FOUND' }, 404);
-  const timed=body.action==='set_trial';
-  const rpc = new URL('/rest/v1/rpc/'+(timed?'qynx_set_trial_duration':'qynx_change_access'), base);
+  const timed=body.action==='set_trial',custom=body.action==='set_custom';
+  const rpc = new URL('/rest/v1/rpc/'+(custom?'qynx_set_custom_access':timed?'qynx_set_trial_duration':'qynx_change_access'), base);
   const response = await fetcher(rpc, {
     method: 'POST',
     headers: {
@@ -157,7 +164,7 @@ async function changeAccess(request, actorId, env, base, fetcher) {
     },
     body: JSON.stringify({
       p_actor: actorId, p_owner: env.OWNER_USER_ID,
-      p_subject: account.user_id, ...(timed ? {p_seconds:body.durationSeconds} : {p_action: body.action,
+      p_subject: account.user_id, ...(custom ? {p_seconds:body.durationSeconds??null,p_months:body.months??null} : timed ? {p_seconds:body.durationSeconds} : {p_action: body.action,
       p_months: ['grant','renew'].includes(body.action) ?
         body.months : null,
       p_reference: typeof body.reference === 'string' ?
@@ -214,6 +221,10 @@ async function accessFor(userId, env, base, fetcher) {
     },
     now: new Date().toISOString(),
   });
+  if(access.kind==='none') {
+    const ended=paid??trial;
+    if(ended?.status==='active'&&Date.parse(ended.expires_at)<=Date.now()) access.reason=paid?'access_expired':'trial_expired';
+  }
   return access;
 }
 
@@ -224,7 +235,7 @@ async function me(userId, env, base, fetcher, request) {
       p_ip:request.headers.get('CF-Connecting-IP'),p_country:request.cf?.country ?? null}), cache:'no-store'});
   if (!visit.ok) throw new Error('Registration unavailable');
   const access = await accessFor(userId, env, base, fetcher);
-  return json({ userId, access: access.kind, expiresAt: access.expiresAt ?? null, trialPolicyReady:TRIAL_POLICY_READY });
+  return json({ userId, access: access.kind, expiresAt: access.expiresAt ?? null, trialPolicyReady:TRIAL_POLICY_READY,serverTime:new Date().toISOString(),...(access.reason?{accessReason:access.reason}:{}) });
 }
 
 async function progress(userId, env, base, fetcher) {
@@ -260,7 +271,7 @@ async function progress(userId, env, base, fetcher) {
   throw new Error('Progress metadata exceeds bounded read');
 }
 
-async function catalog(env, base, fetcher) {
+async function catalog(userId, env, base, fetcher) {
   const [subjects, systems, intersections] = await Promise.all([
     rows(base, env, 'qynx_catalog_subjects', 'id,name,question_count',
       { order: 'id.asc', limit: '200' }, fetcher),
@@ -273,7 +284,21 @@ async function catalog(env, base, fetcher) {
   const clean = (items) => items.map(({ id, name, question_count }) => ({
     id, name, questionCount: question_count,
   }));
+  const response=await fetcher(new URL('/rest/v1/rpc/qynx_available_catalog',base),{
+    method:'POST',headers:{apikey:env.SUPABASE_SECRET_KEY,'Content-Type':'application/json'},
+    body:JSON.stringify({p_user_id:userId}),cache:'no-store'});
+  if(!response.ok) throw new Error('Question pool unavailable');
+  const pool=await response.json();
+  const counts=(row)=>['total','answered','reserved','available'].every(k=>Number.isSafeInteger(row?.[k])&&row[k]>=0)
+    &&row.total===row.answered+row.reserved+row.available;
+  if(pool?.version!==1||!counts(pool)||!Array.isArray(pool.subjectSystemCounts)||pool.subjectSystemCounts.length>3000
+    ||!pool.subjectSystemCounts.every(c=>Number.isInteger(c.subjectId)&&Number.isInteger(c.systemId)&&counts(c)))
+    throw new Error('Invalid question pool');
+  const cleanCounts=({total,answered,reserved,available})=>({total,answered,reserved,available});
+  const availability={version:1,...cleanCounts(pool),subjectSystemCounts:pool.subjectSystemCounts.map(c=>({
+    subjectId:c.subjectId,systemId:c.systemId,...cleanCounts(c)}))};
   return json({ subjects: clean(subjects), systems: clean(systems),
+    availability,
     subjectSystemCounts: intersections.map(({ subject_id, system_id,
       question_count }) => ({ subjectId: subject_id, systemId: system_id,
       questionCount: question_count })) });
@@ -622,7 +647,20 @@ async function review(userId, kind, env, base, fetcher) {
   if (!Array.isArray(items) || items.length > 100) {
     throw new Error('Invalid review response');
   }
-  return json({ items });
+  const ids=[...new Set(items.map(i=>i.blockId).filter(id=>UUID.test(id)))];
+  if(!ids.length) return json({items:[]});
+  const blocks=await rows(base,env,'qynx_blocks','id,mode,status,question_count,created_at',
+    {id:`in.(${ids.join(',')})`,user_id:`eq.${userId}`,deleted_at:'is.null',limit:'100'},fetcher);
+  const questionIds=[...new Set(items.map(i=>i.questionId).filter(id=>UUID.test(id)))];
+  const questions=questionIds.length?await rows(base,env,'qynx_catalog_questions','id,source_id',
+    {id:`in.(${questionIds.join(',')})`,limit:'100'},fetcher):[];
+  return json({items:items.flatMap(item=>{
+    const block=blocks.find(b=>b.id===item.blockId);
+    if(!block || (kind==='incorrect'&&block.mode==='exam'&&block.status!=='finished')) return [];
+    return [{...item,createdAt:block.created_at,blockMode:block.mode,blockStatus:block.status,
+      blockSize:block.question_count,sourceId:questions.find(q=>q.id===item.questionId)?.source_id??null,
+      correct:block.mode==='exam'&&block.status!=='finished'?null:item.correct}];
+  })});
 }
 
 async function findQuestion(userId, sourceId, env, base, fetcher) {
@@ -867,7 +905,13 @@ async function ownerUsers(url,actor,env,base,fetcher) {
     method:'POST',headers:{apikey:env.SUPABASE_SECRET_KEY,'Content-Type':'application/json'},
     body:JSON.stringify({p_actor:actor,p_owner:env.OWNER_USER_ID,p_search:search,p_offset:offset}),cache:'no-store'});
   if(!response.ok) throw new Error('Directory unavailable');
-  return json({...await response.json(),trialPolicyReady:TRIAL_POLICY_READY});
+  const data=await response.json();
+  if(!Array.isArray(data?.users)||data.users.length>50||!Number.isInteger(data.total)) throw new Error('Invalid directory response');
+  // Never forward an Auth record, password hash, token or unlisted metadata.
+  const keys=['userId','email','createdAt','confirmed','lastSignIn','lastSeen','onlineRecently',
+    'firstIp','lastIp','firstCountry','lastCountry','sessionCount','access','expiresAt','planMonths'];
+  const users=data.users.map(user=>Object.fromEntries(keys.filter(k=>Object.hasOwn(user,k)).map(k=>[k,user[k]])));
+  return json({users,total:data.total,trialPolicyReady:TRIAL_POLICY_READY,serverTime:new Date().toISOString()});
 }
 
 async function prefetchBlock(userId,env,base,fetcher,blockId) {
@@ -915,7 +959,7 @@ export async function handle(request, env, fetcher = fetch) {
   try {
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/health') {
-      return json({ status: 'ok', apiVersion: 10 });
+      return json({ status: 'ok', apiVersion: 13 });
     }
     if (request.method === 'GET' && url.pathname === '/auth/confirmed') {
       return new Response('<!doctype html><html lang="en"><meta charset="utf-8">' +
@@ -954,24 +998,25 @@ export async function handle(request, env, fetcher = fetch) {
       .exec(url.pathname);
     const adminLookup = /^\/v1\/admin\/order\/([A-HJ-NP-Z2-9]{12})$/
       .exec(url.pathname);
+    const recoveryRoute=/^\/v1\/admin\/users\/([0-9a-f-]{36})\/recovery$/i.exec(url.pathname);
     const known = ['/v1/me', '/v1/catalog', '/v1/progress', '/v1/blocks',
-      '/v1/progress/reset', '/v1/link-code', '/v1/admin/users', '/v1/admin/access'].includes(url.pathname);
+      '/v1/progress/reset', '/v1/link-code', '/v1/admin/users', '/v1/admin/access','/v1/profile','/v1/sessions'].includes(url.pathname);
     if (!known && !item && !mediaItem && !adminLookup && !answerItem &&
         !solutionItem && !blockRoute && !finishRoute && !positionRoute && !deleteRoute && !flagItem &&
-        !reviewRoute && !findRoute && !prefetchRoute) {
+        !reviewRoute && !findRoute && !prefetchRoute && !recoveryRoute) {
       return json({ error: 'NOT_FOUND' }, 404);
     }
     if (request.method !== 'GET' &&
-        !(request.method === 'POST' && (answerItem || finishRoute || positionRoute || deleteRoute || flagItem ||
+        !(request.method === 'POST' && (answerItem || finishRoute || positionRoute || deleteRoute || flagItem || recoveryRoute ||
           ['/v1/blocks', '/v1/link-code',
-            '/v1/progress/reset', '/v1/admin/access'].includes(url.pathname)))) {
+            '/v1/progress/reset', '/v1/admin/access','/v1/profile','/v1/sessions'].includes(url.pathname)))) {
       return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
     }
     if (request.method === 'GET' && ['/v1/link-code',
       '/v1/progress/reset', '/v1/admin/access'].includes(url.pathname)) {
       return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
     }
-    if (request.method === 'GET' && (answerItem || finishRoute || positionRoute || deleteRoute || flagItem)) {
+    if (request.method === 'GET' && (answerItem || finishRoute || positionRoute || deleteRoute || flagItem || recoveryRoute)) {
       return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
     }
     if (request.method === 'POST' &&
@@ -984,14 +1029,24 @@ export async function handle(request, env, fetcher = fetch) {
     if (!userId) return json({ error: 'UNAUTHORIZED' }, 401);
     const limit = await env.QYNX_RATE.limit({ key: userId });
     if (!limit.success) return json({ error: 'RATE_LIMITED' }, 429);
+    if(url.pathname==='/v1/profile') return json(await accountProfile(request,userId,env,base,fetcher));
+    if(url.pathname==='/v1/sessions') {
+      const result=await accountSessions(request,userId,env,base,fetcher);
+      return json(result,result.error?(result.error==='NOT_FOUND'?404:400):200);
+    }
     if (deleteRoute || url.pathname === '/v1/progress/reset') {
       return await manageStudy(request, userId, env, base, fetcher, deleteRoute?.[1]);
     }
-    if (adminLookup || url.pathname === '/v1/admin/access' || url.pathname === '/v1/admin/users') {
+    if (adminLookup || recoveryRoute || url.pathname === '/v1/admin/access' || url.pathname === '/v1/admin/users') {
       if (!await ownerAuthorized(request, userId, env, base, fetcher)) {
         return json({ error: 'FORBIDDEN' }, 403);
       }
       if (url.pathname === '/v1/admin/users') return await ownerUsers(url,userId,env,base,fetcher);
+      if(recoveryRoute) {
+        if(!UUID.test(recoveryRoute[1])) return json({error:'INVALID_REQUEST'},400);
+        const result=await ownerRecovery(request,userId,recoveryRoute[1],env,base,fetcher);
+        return json(result,result.error?(result.error==='FORBIDDEN'?403:400):200);
+      }
       if (adminLookup) {
         const account = await lookupCode(adminLookup[1], env, base, fetcher);
         return account
@@ -1005,8 +1060,9 @@ export async function handle(request, env, fetcher = fetch) {
       return await linkCode(userId, env, base, fetcher);
     }
     if (answerItem) {
-      return await answer(request, userId, env, base, fetcher,
-        answerItem[1], answerItem[2]);
+      const result=await answer(request, userId, env, base, fetcher,answerItem[1], answerItem[2]);
+      if(result.ok) await checkpointAfterAnswer(userId,'answer',env,base,fetcher);
+      return result;
     }
     if (flagItem) {
       return await updateStudyFlag(request, userId, env, base, fetcher,
@@ -1019,7 +1075,9 @@ export async function handle(request, env, fetcher = fetch) {
       return await findQuestion(userId, findRoute[1], env, base, fetcher);
     }
     if (finishRoute) {
-      return await finishBlock(userId, env, base, fetcher, finishRoute[1]);
+      const result=await finishBlock(userId, env, base, fetcher, finishRoute[1]);
+      if(result.ok) await checkpointAfterAnswer(userId,'finish',env,base,fetcher);
+      return result;
     }
     if (positionRoute) {
       return await savePosition(request, userId, env, base, fetcher,
@@ -1048,10 +1106,11 @@ export async function handle(request, env, fetcher = fetch) {
     if (item) return await question(userId, env, base, fetcher,
       item[1], item[2]);
     if (url.pathname === '/v1/me') return await me(userId, env, base, fetcher, request);
-    if (url.pathname === '/v1/catalog') return await catalog(env, base, fetcher);
+    if (url.pathname === '/v1/catalog') return await catalog(userId, env, base, fetcher);
     if (url.pathname === '/v1/progress') return await progress(userId, env, base, fetcher);
     return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
   } catch (error) {
+    if(['INVALID_REQUEST','INVALID_BACKUP','INVALID_PASSPHRASE','BACKUP_TOO_LARGE'].includes(error.message)) return json({error:error.message},400);
     if(error instanceof CaseContextError) return json({error:'CASE_CONTEXT_UNAVAILABLE'},422);
     // Never reflect an upstream response, token, object key, or secret.
     return json({ error: 'SERVICE_UNAVAILABLE' }, 503);

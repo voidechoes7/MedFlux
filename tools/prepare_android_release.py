@@ -28,7 +28,8 @@ secure = '' if identity['allowScreenshots'] else '''
         super.onCreate(savedInstanceState)
     }
 '''
-activity.write_text(f'package {package}\n\nimport io.flutter.embedding.android.FlutterActivity\n\nclass MainActivity : FlutterActivity() {{{secure}}}\n')
+activity.write_text((root/'tools/android_recovery_bridge.kt').read_text()
+                    .replace('__PACKAGE__', package).replace('__SECURE_ON_CREATE__', secure))
 android = '{http://schemas.android.com/apk/res/android}'
 manifest = app / 'src/main/AndroidManifest.xml'
 tree = ET.parse(manifest)
@@ -40,10 +41,25 @@ application.set(android + 'allowBackup', 'false')
 application.set(android + 'fullBackupContent', 'false')
 application.set(android + 'usesCleartextTraffic', 'false')
 application.set(android + 'label', identity['label'])
-application.set(android + 'icon', '@drawable/qynx_logo')
+application.set(android + 'icon', '@mipmap/qynx_icon')
+application.set(android + 'roundIcon', '@mipmap/qynx_icon')
 ET.register_namespace('android', 'http://schemas.android.com/apk/res/android')
 tree.write(manifest, encoding='unicode', xml_declaration=True)
 drawable = app / 'src/main/res/drawable'
 drawable.mkdir(parents=True, exist_ok=True)
 shutil.copyfile(root / 'assets/branding/qynx_logo.jpg', drawable / 'qynx_logo.jpg')
+# A true adaptive icon fills the launcher mask with black, without a white inset.
+legacy=app/'src/main/res/mipmap-anydpi';legacy.mkdir(parents=True,exist_ok=True)
+adaptive=app/'src/main/res/mipmap-anydpi-v26';adaptive.mkdir(parents=True,exist_ok=True)
+(legacy/'qynx_icon.xml').write_text('''<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+<item><shape><solid android:color="#000000"/></shape></item>
+<item><bitmap android:src="@drawable/qynx_logo" android:gravity="fill" android:filter="true"/></item>
+</layer-list>''')
+(drawable/'qynx_icon_foreground.xml').write_text('''<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+<item android:left="14dp" android:top="14dp" android:right="14dp" android:bottom="14dp"><bitmap android:src="@drawable/qynx_logo" android:gravity="fill" android:filter="true"/></item>
+</layer-list>''')
+(adaptive/'qynx_icon.xml').write_text('''<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+<background android:drawable="@android:color/black"/>
+<foreground android:drawable="@drawable/qynx_icon_foreground"/>
+</adaptive-icon>''')
 print(f'Prepared unsigned release for {package}; screenshots={identity["allowScreenshots"]}')

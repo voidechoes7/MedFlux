@@ -101,6 +101,15 @@ class QynxApi {
   );
 
   Future<Map<String, dynamic>> me() => _get('/v1/me');
+  Future<Map<String, dynamic>> profile() => _get('/v1/profile');
+  Future<Map<String, dynamic>> saveProfile(String name,String exam) =>
+    _request('POST','/v1/profile',{'displayName':name,'examGoal':exam});
+  Future<Map<String, dynamic>> sessions() => _get('/v1/sessions');
+  Future<Map<String, dynamic>> closeSessions(String action,{String? sessionId}) =>
+    _request('POST','/v1/sessions',{'action':action,'confirmation':'SIGN_OUT',if(sessionId!=null)'sessionId':sessionId});
+  Future<Map<String, dynamic>> recovery(String userId,String action,{String? checkpointId,String? passphrase,Map<String,dynamic>? backup}) =>
+    _request('POST','/v1/admin/users/$userId/recovery',{'action':action,if(checkpointId!=null)'checkpointId':checkpointId,
+      if(passphrase!=null)'passphrase':passphrase,if(backup!=null)'backup':backup,if(action=='restore')'confirmation':'RESTORE_PROGRESS'});
   Future<Map<String, dynamic>> catalog() => _get('/v1/catalog');
   Future<Map<String, dynamic>> progress() => _get('/v1/progress');
   Future<Map<String, dynamic>> resetProgress() =>
@@ -254,6 +263,7 @@ class QynxApi {
       request.headers.set(HttpHeaders.authorizationHeader,
           'Bearer ${session.accessToken}');
       request.headers.set(HttpHeaders.acceptHeader, 'application/json');
+      request.headers.set('X-Qynx-Platform',Platform.operatingSystem);
       if (payload != null) {
         request.headers.contentType = ContentType.json;
         request.write(jsonEncode(payload));
@@ -266,7 +276,8 @@ class QynxApi {
       // Reuse authenticated HTTPS connections; no HTTP disk cache is used.
     }
     if (status == 401) {
-      throw const QynxApiException('Your session expired. Sign in again.');
+      clearStudyMemory();
+      throw const QynxApiException('Your session expired or was signed out. Sign in again.',sessionEnded:true);
     }
     if (status >= 500) {
       throw const QynxApiException('The question service could not respond. Your progress is saved. Please retry.',retryable:true);
@@ -281,7 +292,7 @@ class QynxApi {
     if (status == 409) {
       if (body.contains('NOT_ENOUGH_QUESTIONS')) {
         throw const QynxApiException(
-          'There are not enough questions for these filters. Choose more topics.');
+          'There are not enough unused questions for these filters. Counts have been refreshed. Choose more categories or resume an open session.');
       }
       throw const QynxApiException(
         'This request conflicts with an earlier action. Refresh your account.');
@@ -308,9 +319,10 @@ class QynxApi {
 }
 
 class QynxApiException implements Exception {
-  const QynxApiException(this.message,{this.retryable=false});
+  const QynxApiException(this.message,{this.retryable=false,this.sessionEnded=false});
   final String message;
   final bool retryable;
+  final bool sessionEnded;
 }
 
 

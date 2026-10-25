@@ -1,4 +1,7 @@
 import 'dart:convert';
+import 'package:qynx_qbank/src/domain/access_summary.dart';
+import 'package:qynx_qbank/src/presentation/profile_page.dart';
+import 'package:qynx_qbank/src/presentation/review_sessions.dart';
 import 'package:qynx_qbank/src/presentation/progress_overview.dart';
 import 'dart:async';
 import 'dart:math';
@@ -26,6 +29,8 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   Map<String, dynamic>? _account;
   Map<String, dynamic>? _catalog;
   Map<String, dynamic>? _progress;
+  Map<String, dynamic>? _profile;
+  bool _progressUnavailable=false;
   List<dynamic> _blocks = const [];
   List<dynamic> _reviewItems = const [];
   String _reviewKind = 'marked';
@@ -40,15 +45,17 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   String? _pendingFingerprint;
   String? _error;
   bool _busy = false;
+  bool _availabilityCurrent = false;
   Timer? _heartbeat;
   bool _visible=true;
+  final ScrollController _pageScroll=ScrollController();
 
   List<dynamic> get _subjectRows =>
     (_catalog?['subjects'] as List?) ?? const [];
-  QynxCatalog get _scopedCatalog => QynxCatalog(_catalog ?? {});
+  QynxCatalog get _scopedCatalog => QynxCatalog(_catalog ?? {}, unusedOnly: true);
   Map<int, int> get _subjectSystemCounts =>
       _scopedCatalog.systemCounts(_subjects);
-  int get _availableQuestions => _scopedCatalog.available(_subjects, _systems);
+  int get _availableQuestions => _availabilityCurrent ? _scopedCatalog.available(_subjects, _systems) : 0;
   Map<String, List<Map<String, dynamic>>> get _systemGroups =>
       _scopedCatalog.groups(_subjects);
   String get _access => _account?['access'] as String? ?? 'unknown';
@@ -66,17 +73,22 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state){ _visible=state==AppLifecycleState.resumed; }
+  void didChangeAppLifecycleState(AppLifecycleState state){
+    _visible=state==AppLifecycleState.resumed;
+    if(_visible) unawaited(_refresh());
+  }
 
   @override
-  void dispose(){ WidgetsBinding.instance.removeObserver(this); _heartbeat?.cancel(); _api.close(); super.dispose(); }
+  void dispose(){ WidgetsBinding.instance.removeObserver(this); _heartbeat?.cancel(); _pageScroll.dispose(); _api.close(); super.dispose(); }
 
   Future<void> _refresh() async {
     if (_busy) return;
-    setState(() { _busy = true; _error = null; });
+    setState(() { _busy = true; _error = null; _availabilityCurrent = false; });
     try {
       final results = await Future.wait([_api.me(), _api.catalog(), _api.blocks()]);
       Map<String, dynamic>? progress;
+      Map<String,dynamic>? profile;
+      try {final data=await _api.profile();if(data['profile'] is Map)profile=Map<String,dynamic>.from(data['profile'] as Map);}catch(_){ /* Keep the last confirmed display name during a connection failure. */ }
       try {
         progress = await _api.progress();
       } catch (_) {
@@ -86,8 +98,11 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         setState(() {
           _account = results[0];
           _catalog = results[1];
+          _availabilityCurrent = _scopedCatalog.hasAvailability;
           _blocks = (results[2]['blocks'] as List?) ?? const [];
-          _progress = progress;
+          _progressUnavailable=progress==null;
+          _progress = progress??_progress;
+          _profile=profile??_profile;
         });
       }
     } on QynxApiException catch (error) {
@@ -124,6 +139,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   }
 
   Future<void> _openReview(String kind) async {
+    if(_pageScroll.hasClients) _pageScroll.jumpTo(0);
     setState(() {
       _reviewKind = kind;
       _reviewItems = const [];
@@ -176,6 +192,17 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       await _openBlock(id);
     } on QynxApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
+      try {
+        final catalog = await _api.catalog();
+        if(mounted) {
+          setState(() {
+          _catalog=catalog;
+          _availabilityCurrent=_scopedCatalog.hasAvailability;
+          });
+        }
+      } catch (_) {
+        if(mounted) setState(()=>_availabilityCurrent=false);
+      }
     } catch (_) {
       if (mounted) {
         setState(() => _error =
@@ -211,7 +238,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
                       CheckboxListTile(
                         value: choice.contains(item['id']),
                         title: Text('${item['name']}'),
-                        subtitle: Text('${item['questionCount']} questions'),
+                        subtitle: Text('${_scopedCatalog.poolCount({item['id'] as int}, {}, 'available')} unused / ${item['questionCount']} total'),
                         onChanged: (_) => update(() {
                           final id = item['id'] as int;
                           choice.contains(id) ? choice.remove(id) : choice.add(id);
@@ -273,7 +300,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
                       title: Text(group.key),
                       subtitle: Text('${group.value.fold<int>(0,
                         (sum, item) => sum +
-                          (item['questionCount'] as int? ?? 0))} questions'),
+                          (item['questionCount'] as int? ?? 0))} unused questions'),
                       onChanged: (selected) => update(() {
                         for (final item in group.value) {
                           final id = item['id'] as int;
@@ -298,6 +325,8 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
 
   void _select(int tab) {
     setState(() { _tab = tab; _error = null; });
+    if(_pageScroll.hasClients) _pageScroll.jumpTo(0);
+    if(tab==2) unawaited(_refresh());
   }
 
   Future<void> _openSettings() async {
@@ -399,7 +428,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     final label = switch (_access) {
       'owner' => 'Owner workspace',
       'paid' => 'Full QBank access',
-      'trial' => 'Your trial is active',
+      'trial' => accessSummary(_account??{}),
       _ => 'Access awaiting approval',
     };
     return Container(
@@ -462,6 +491,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     return Padding(padding:const EdgeInsets.only(bottom:10),child:InkWell(
       borderRadius:BorderRadius.circular(22),onTap:(){
         setState(() { _subjects={item['id'] as int}; _systems.clear(); _tab=2; });
+        unawaited(_refresh());
       },child:QynxPanel(padding:const EdgeInsets.all(16),child:Row(children:[
         Container(width:46,height:46,decoration:BoxDecoration(
           gradient:LinearGradient(colors:[s.primary.withValues(alpha:.2),s.tertiary.withValues(alpha:.12)]),
@@ -492,19 +522,27 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
           decoration:BoxDecoration(color:s.primary.withValues(alpha:.08),borderRadius:BorderRadius.circular(13),border:Border.all(color:s.primary.withValues(alpha:.2))),
           child:Text('STEP 1',style:TextStyle(color:s.primary,fontSize:11,letterSpacing:1.4,fontWeight:FontWeight.w700))),
       ])),
+      if(_profile!=null) ...[
+        Text('Welcome, ${_profile!['displayName']}',maxLines:2,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height:5),Text('Your goal: ${examLabel(_profile!['examGoal'] as String?)}',style:Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height:10),
+      ],
+      Align(alignment:Alignment.centerLeft,child:Chip(avatar:const Icon(Icons.verified_user_outlined,size:16),label:Text(accessSummary(_account??{})))),
+      const SizedBox(height:12),
       Row(children:[
         Expanded(child:QynxMetric(icon:Icons.quiz_outlined,value:'$total',label:'Questions')),const SizedBox(width:8),
         Expanded(child:QynxMetric(icon:Icons.track_changes_rounded,value:answered==0?'—':'${(100*correct/answered).round()}%',label:'Correct')),const SizedBox(width:8),
-        Expanded(child:QynxMetric(icon:Icons.donut_large_rounded,value:total==0?'0%':'${(100*unique/total).round()}%',label:'Completed')),
+        Expanded(child:QynxMetric(icon:Icons.donut_large_rounded,value:_progress==null?'—':total==0?'0%':'${(100*unique/total).round()}%',label:'Completed')),
       ]),
       const SizedBox(height:18),
       DecoratedBox(decoration:BoxDecoration(borderRadius:BorderRadius.circular(17),
         gradient:const LinearGradient(colors:[Color(0xFF007BAA),Color(0xFF3254CB),Color(0xFF7535CD)]),
         boxShadow:[BoxShadow(color:s.primary.withValues(alpha:.17),blurRadius:20,offset:const Offset(0,6))]),
         child:FilledButton.icon(style:FilledButton.styleFrom(backgroundColor:Colors.transparent,foregroundColor:Colors.white,shadowColor:Colors.transparent),
-          onPressed:()=>_select(2),icon:const Icon(Icons.play_arrow_rounded),label:const Text('Practice questions  →'))),
+          onPressed:()=>_select(2),icon:const Icon(Icons.play_arrow_rounded),label:const Text('Start session  →'))),
       const SizedBox(height:18),
       if(_progress!=null) ProgressOverview(progress:_progress!,total:total),
+      if(_progressUnavailable) const Padding(padding:EdgeInsets.only(top:10),child:Text('Progress could not refresh. Your saved history remains in your account. Pull down to retry.')),
       const SizedBox(height:22),
       Row(children:[Expanded(child:Text('Continue studying',style:Theme.of(context).textTheme.titleLarge)),
         TextButton(onPressed:()=>_select(4),child:const Text('All sessions'))]),
@@ -622,8 +660,19 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
             trailing: const Icon(Icons.chevron_right),
             onTap: _chooseSystems,
           ),
-          Text('$_availableQuestions available questions for these filters',
+          Text(_availabilityCurrent ? '$_availableQuestions unused questions available for these filters'
+            : _busy ? 'Refreshing unused questions…' : 'Unused question counts are unavailable. Refresh to retry.',
             style: TextStyle(color: Theme.of(context).colorScheme.primary)),
+          if(_availabilityCurrent) ...[
+            const SizedBox(height:6),
+            Text('${_scopedCatalog.poolCount(_subjects, _systems, 'answered')} answered · '
+              '${_scopedCatalog.poolCount(_subjects, _systems, 'reserved')} reserved in active sessions · '
+              '${_scopedCatalog.poolCount(_subjects, _systems, 'total')} total'),
+            const SizedBox(height:6),
+            const Text('New sessions exclude answered questions and pending items in open sessions. Reset progress starts a new pass.'),
+          ],
+          if(_availabilityCurrent && _availableQuestions==0) const Padding(
+            padding:EdgeInsets.only(top:8),child:Text('No unused questions match these filters. Resume an open session, choose more categories, or reset progress when you want a new pass.')),
           const Divider(height: 23),
           Text('Questions in this test',
             style: Theme.of(context).textTheme.titleMedium),
@@ -764,32 +813,18 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         : 'Your saved study history follows your QYNX account.'),
       if (_reviewItems.isEmpty && !_busy && _error == null)
         QynxPanel(child: Text('No ${title.toLowerCase()} questions yet.')),
-      for (final entry in _reviewItems)
-        if (entry is Map && entry['blockId'] is String &&
-            entry['position'] is int)
-          Padding(padding: const EdgeInsets.only(bottom: 10),
-            child: QynxPanel(padding: EdgeInsets.zero,
-              child: ListTile(
-                leading: CircleAvatar(child: Text(
-                  '${(entry['position'] as int) + 1}')),
-                title: Text('Question ${(entry['position'] as int) + 1} '
-                  'in this block'),
-                subtitle: Text(
-                  '${entry['correct'] == false ? 'Incorrect' :
-                    entry['correct'] == true ? 'Correct' : 'Not scored'}'
-                  '${entry['hasNote'] == true ? ' · Note' : ''}'
-                  '${entry['bookmarked'] == true ? ' · Marked' : ''}'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => _openBlock(entry['blockId'] as String,
-                  position: entry['position'] as int),
-              ))),
+      ReviewSessions(items:_reviewItems,blocks:_blocks,onOpen:(id,position)=>unawaited(_openBlock(id,position:position))),
     ]);
   }
 
   Widget _accountPage() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _intro('Your account', 'Manage access and sign-in on this device.'),
-      if(widget.api==null) const AccountIdentityPanel(),
+      if(widget.api==null) AccountIdentityPanel(api:_api),
+      if(_profile!=null) QynxPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Text('${_profile!['displayName']}',style:Theme.of(context).textTheme.titleLarge),Text(examLabel(_profile!['examGoal'] as String?)),
+        TextButton.icon(onPressed:() async {await Navigator.of(context).push(MaterialPageRoute<bool>(builder:(_)=>ProfilePage(api:_api,profile:_profile)));if(mounted)await _refresh();},icon:const Icon(Icons.edit_outlined),label:const Text('Edit study profile')),
+      ])),
       const SizedBox(height:15),
       _statusCard(),
       const SizedBox(height: 15),
@@ -856,7 +891,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
           IconButton(tooltip: 'Find question',
             onPressed: _busy ? null : _findQuestion,
             icon: const Icon(Icons.manage_search_rounded)),
-          IconButton(tooltip: 'Create test', onPressed: () => _select(2),
+          IconButton(tooltip: 'Start session', onPressed: _busy?null:() => _select(2),
             icon: const Icon(Icons.add_circle_outline_rounded)),
           IconButton(tooltip: 'Refresh',
             onPressed: _busy ? null : _refresh,
@@ -930,11 +965,11 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         const SizedBox(height: 25),
       ]))),
       bottomNavigationBar: QynxDock(
-        selected: _tab <= 3 ? _tab : 0, onSelect: _select),
+        selected: _tab <= 3 ? _tab : null, onSelect: _select),
       body: QynxBackdrop(child: RefreshIndicator(
         onRefresh: () => _tab == 6 ? _openReview(_reviewKind) : _refresh(),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(19, 0, 19, 116),
+        child: ListView(controller:_pageScroll,
+          padding: const EdgeInsets.fromLTRB(19, 0, 19, 102),
           children: [
             if (_busy) const LinearProgressIndicator(),
             if (_error != null) ...[
@@ -959,7 +994,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       leading: Icon(icon), title: Text(label),
       onTap: () {
         Navigator.pop(context);
-        setState(() { _tab = tab; _error = null; });
+        _select(tab);
       },
     ),
   );
