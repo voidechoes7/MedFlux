@@ -8,11 +8,11 @@ class QynxSettings extends StatelessWidget {
   const QynxSettings({this.onResetProgress, super.key});
   final Future<void> Function()? onResetProgress;
 
-  Widget _paletteCard(BuildContext context,QynxAppearance appearance,NeoPalette palette) {
-    final preview=buildNeoTheme(appearance.mode==ThemeMode.light?Brightness.light:Brightness.dark,palette).colorScheme;
-    final active=appearance.palette==palette;
+  Widget _paletteCard(BuildContext context,QynxAppearance appearance,NeoPalette palette,{required bool night}) {
+    final preview=buildNeoTheme(night?Brightness.dark:Brightness.light,palette).colorScheme;
+    final active=(night?appearance.nightPalette:appearance.dayPalette)==palette;
     return Semantics(selected:active,button:true,label:palette.label,child:InkWell(
-      borderRadius:BorderRadius.circular(20),onTap:()=>appearance.setPalette(palette),
+      borderRadius:BorderRadius.circular(20),onTap:()=>appearance.setPaletteFor(palette,night:night),
       child:Container(width:(MediaQuery.sizeOf(context).width-76)/2,
         constraints:const BoxConstraints(minHeight:124),padding:const EdgeInsets.all(13),
         decoration:BoxDecoration(borderRadius:BorderRadius.circular(20),
@@ -26,7 +26,7 @@ class QynxSettings extends StatelessWidget {
           const SizedBox(height:12),
           Text(palette.label,style:TextStyle(color:preview.onSurface,fontSize:13,fontWeight:FontWeight.w800)),
           const SizedBox(height:5),
-          Text(palette.darkOnly?'Dark signature':'Day + night',style:TextStyle(color:preview.onSurfaceVariant,fontSize:11)),
+          Text(night?'Night palette':'Day palette',style:TextStyle(color:preview.onSurfaceVariant,fontSize:11)),
         ]),
       ),
     ));
@@ -62,25 +62,40 @@ class QynxSettings extends StatelessWidget {
                   onSelectionChanged: (value) => appearance.setMode(value.single),
                 )),
               const SizedBox(height: 12),
-              if (appearance.palette.darkOnly)
-                const Text('This palette uses a dark reading surface.'),
+              const Text('Day and night keep separate palettes. Switching modes preserves both choices.'),
             ],
           )),
           const SizedBox(height: 16),
           QynxPanel(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Color themes', style: Theme.of(context).textTheme.titleLarge),
+              Text('Day themes', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 8),
-              const Text('Preview an accent with the current reading mode.'),
+              const Text('Bright, clear surfaces for daytime study.'),
               const SizedBox(height: 17),
               Wrap(spacing: 10, runSpacing: 10, children: [
-                for (final palette in NeoPalette.featured)
-                  _paletteCard(context,appearance,palette),
+                for (final palette in NeoPalette.featured.where((p)=>!p.darkOnly))
+                  _paletteCard(context,appearance,palette,night:false),
               ]),
             ],
           )),
           const SizedBox(height: 16),
+          QynxPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text('Night themes',style:Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height:8),const Text('Dark surfaces, neon accents and signature palettes.'),
+            const SizedBox(height:17),Wrap(spacing:10,runSpacing:10,children:[
+              for(final palette in NeoPalette.featured) _paletteCard(context,appearance,palette,night:true),
+            ]),
+          ])),
+          const SizedBox(height:16),
+          QynxPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text('QBank interface',style:Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height:8),const Text('Layout changes independently from your color theme.'),
+            for(final style in StudyStyle.values) Padding(padding:const EdgeInsets.only(top:10),child:ListTile(
+              selected:appearance.studyStyle==style,onTap:()=>appearance.setStudyStyle(style),
+              leading:Icon(style.icon),trailing:Icon(appearance.studyStyle==style?Icons.radio_button_checked:Icons.radio_button_off),title:Text(style.label),subtitle:Text(style.description))),
+          ])),
+          const SizedBox(height:16),
           QynxPanel(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

@@ -1,0 +1,83 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:qynx_qbank/src/presentation/qynx_design.dart';
+
+/// Personal identity controls are separate from owner user administration.
+class AccountIdentityPanel extends StatelessWidget {
+  const AccountIdentityPanel({super.key});
+  @override Widget build(BuildContext context) {
+    final user=Supabase.instance.client.auth.currentUser;
+    return QynxPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      Row(children:[Icon(Icons.verified_user_outlined,color:Theme.of(context).colorScheme.primary),
+        const SizedBox(width:10),Text('Sign-in & security',style:Theme.of(context).textTheme.titleLarge)]),
+      const SizedBox(height:18),const Text('Signed in as',style:TextStyle(fontSize:12)),
+      const SizedBox(height:5),SelectableText(user?.email ?? 'No active session',style:const TextStyle(fontWeight:FontWeight.w700)),
+      const SizedBox(height:8),Text(user?.emailConfirmedAt!=null?'Email verified':'Email verification pending'),
+      const SizedBox(height:14),const Text('Your password is never shown. Your account and study history stay linked when the app updates.'),
+      const SizedBox(height:14),OutlinedButton.icon(
+        onPressed:()=>showDialog<void>(context:context,barrierDismissible:false,builder:(_)=>const _PasswordDialog()),
+        icon:const Icon(Icons.password_rounded),label:const Text('Change password')),
+      OutlinedButton.icon(onPressed:() async {
+        final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
+          title:const Text('Sign out on all devices?'),content:const Text('All sign-in sessions will be closed. Your study progress is kept.'),
+          actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),
+            FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Sign out everywhere'))]));
+        if(ok!=true) return;
+        try { await Supabase.instance.client.auth.signOut(scope:SignOutScope.global); }
+        catch (_) { if(context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Could not close all sessions. Check your connection and retry.'))); }
+      },icon:const Icon(Icons.devices_outlined),label:const Text('Sign out on all devices')),
+    ]));
+  }
+}
+
+class _PasswordDialog extends StatefulWidget {
+  const _PasswordDialog();
+  @override State<_PasswordDialog> createState()=>_PasswordDialogState();
+}
+class _PasswordDialogState extends State<_PasswordDialog> {
+  final _form=GlobalKey<FormState>();
+  final _password=TextEditingController(),_confirmation=TextEditingController(),_nonce=TextEditingController();
+  bool _busy=false,_sent=false;
+  String? _message;
+  @override void dispose(){_password.dispose();_confirmation.dispose();_nonce.dispose();super.dispose();}
+  Future<void> _send() async {
+    setState((){_busy=true;_message=null;});
+    try {
+      await Supabase.instance.client.auth.reauthenticate();
+      if(mounted) setState((){_sent=true;_message='Enter the verification code sent to your email.';});
+    } catch (_) {if(mounted) setState(()=>_message='Could not send verification. Sign in again and retry.');}
+    finally {if(mounted) setState(()=>_busy=false);}
+  }
+  Future<void> _save() async {
+    if(!_form.currentState!.validate() || !_sent || _busy) return;
+    setState((){_busy=true;_message=null;});
+    try {
+      await Supabase.instance.client.auth.updateUser(UserAttributes(password:_password.text,nonce:_nonce.text.trim()));
+      _password.clear();_confirmation.clear();_nonce.clear();
+      if(!mounted) return;
+      final messenger=ScaffoldMessenger.of(context);
+      Navigator.pop(context);
+      messenger.showSnackBar(const SnackBar(content:Text('Password updated. Use the new password next time you sign in.')));
+    } on AuthException {if(mounted) setState(()=>_message='Could not update the password. Check the code, use a new strong password, or request a new code.');}
+    catch (_) {if(mounted) setState(()=>_message='Connection unavailable. Your password change was not confirmed.');}
+    finally {if(mounted) setState(()=>_busy=false);}
+  }
+  @override Widget build(BuildContext context)=>PopScope(canPop:!_busy,child:AlertDialog(
+    title:const Text('Change your password'),
+    content:SingleChildScrollView(child:Form(key:_form,child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      const Text('Verify your email before changing your password.'),
+      TextButton.icon(onPressed:_busy?null:_send,icon:const Icon(Icons.mark_email_read_outlined),label:Text(_sent?'Send a new verification code':'Send verification code')),
+      if(_sent) ...[
+        TextFormField(controller:_nonce,keyboardType:TextInputType.number,autofillHints:const [AutofillHints.oneTimeCode],
+          inputFormatters:[FilteringTextInputFormatter.digitsOnly],decoration:const InputDecoration(labelText:'Email verification code'),validator:(v)=>v==null||v.trim().length<6?'Enter the email code.':null),
+        const SizedBox(height:12),TextFormField(controller:_password,obscureText:true,enableSuggestions:false,autocorrect:false,
+          autofillHints:const [AutofillHints.newPassword],decoration:const InputDecoration(labelText:'New password · 12+ characters'),validator:(v)=>v==null||v.length<12?'Use at least 12 characters.':null),
+        const SizedBox(height:12),TextFormField(controller:_confirmation,obscureText:true,enableSuggestions:false,autocorrect:false,
+          decoration:const InputDecoration(labelText:'Confirm new password'),validator:(v)=>v!=_password.text?'Passwords must match.':null),
+      ],
+      if(_message!=null) Padding(padding:const EdgeInsets.only(top:12),child:Text(_message!)),
+      if(_busy) const LinearProgressIndicator(),
+    ]))),actions:[TextButton(onPressed:_busy?null:()=>Navigator.pop(context),child:const Text('Cancel')),
+      FilledButton(onPressed:_busy||!_sent?null:_save,child:const Text('Update password'))]));
+}

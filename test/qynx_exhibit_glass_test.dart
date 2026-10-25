@@ -33,7 +33,7 @@ void main(){
   testWidgets('study glass swipe navigates without submitting the selected answer',(tester) async {
     final api=ExhibitApi();await fixture.open(tester,api);
     await tester.tap(find.text('A'));await tester.pumpAndSettle();
-    expect(find.text('Submit answer'),findsOneWidget);
+    expect(find.text('Submit & next'),findsOneWidget);
     await tester.drag(find.byKey(const ValueKey('study-glass-swipe')),const Offset(-150,0));await tester.pumpAndSettle();
     expect(find.text('Question 4 / 20'),findsOneWidget);expect(api.submissions,0);
     await tester.drag(find.byKey(const ValueKey('study-glass-swipe')),const Offset(150,0));await tester.pumpAndSettle();

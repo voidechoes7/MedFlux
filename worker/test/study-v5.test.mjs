@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handle } from '../src/index.mjs';
+import { handle,tokenFor } from './fixtures/session.mjs';
 const user='11111111-1111-4111-8111-111111111111';
 const block='22222222-2222-4222-8222-222222222222';
 const question='33333333-3333-4333-8333-333333333333';
 const owner='44444444-4444-4444-8444-444444444444';
 const env={SUPABASE_URL:'https://example.supabase.co',SUPABASE_PUBLISHABLE_KEY:'public',SUPABASE_SECRET_KEY:'secret',OWNER_USER_ID:owner,QYNX_RATE:{limit:async()=>({success:true})}};
-const token=(id,aal='aal1')=>`a.${Buffer.from(JSON.stringify({sub:id,aal})).toString('base64url')}.b`;
+const token=tokenFor;
 const req=(path,id=user,aal='aal1',body)=>new Request('https://example.test'+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token(id,aal)},body:body?JSON.stringify(body):undefined});
 function upstream({id=user,blocked=false,sent=[]}={}){return async(input,options)=>{
  const u=new URL(input); sent.push([u.pathname,options.body?JSON.parse(options.body):null]);
