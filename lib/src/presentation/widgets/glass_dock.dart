@@ -39,11 +39,11 @@ class _GlassDockState extends State<GlassDock> {
     final duration=MediaQuery.disableAnimationsOf(context)?Duration.zero:Duration(milliseconds:_pointer==null?240:70);
     return Align(alignment:Alignment.bottomCenter,heightFactor:1,child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:480),
       child:Padding(padding:const EdgeInsets.fromLTRB(18,4,18,8),child:DecoratedBox(
-        decoration:BoxDecoration(borderRadius:BorderRadius.circular(26),boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:dark?.22:.08),blurRadius:18,offset:const Offset(0,6))]),
+        decoration:BoxDecoration(borderRadius:BorderRadius.circular(26),boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:dark ? .22:.08),blurRadius:18,offset:const Offset(0,6))]),
         child:ClipRRect(borderRadius:BorderRadius.circular(26),child:BackdropFilter(filter:ImageFilter.blur(sigmaX:20,sigmaY:20),
           child:DecoratedBox(decoration:BoxDecoration(
-            color:s.surface.withValues(alpha:dark?.76:.73),borderRadius:BorderRadius.circular(26),
-            border:Border.all(color:(dark?Colors.white:s.primary).withValues(alpha:dark?.13:.12),width:.8)),
+            color:s.surface.withValues(alpha:dark ? .76:.73),borderRadius:BorderRadius.circular(26),
+            border:Border.all(color:(dark?Colors.white:s.primary).withValues(alpha:dark ? .13:.12),width:.8)),
             child:LayoutBuilder(builder:(context,box){
               final width=box.maxWidth,tab=width/widget.destinations.length;
               return SizedBox(height:_height,child:Listener(behavior:HitTestBehavior.opaque,
@@ -54,7 +54,7 @@ class _GlassDockState extends State<GlassDock> {
                     left:_pointer==null?tab*active+4:(_fraction*width-tab/2+4).clamp(4,width-tab+4).toDouble(),
                     width:tab-8,top:5,bottom:5,child:IgnorePointer(child:DecoratedBox(decoration:BoxDecoration(
                       borderRadius:BorderRadius.circular(21),
-                      gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[s.primary.withValues(alpha:dark?.16:.12),s.tertiary.withValues(alpha:dark?.08:.05)]),
+                      gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[s.primary.withValues(alpha:dark ? .16:.12),s.tertiary.withValues(alpha:dark ? .08:.05)]),
                       border:Border.all(color:s.primary.withValues(alpha:.14),width:.7))))),
                   Row(children:[for(var i=0;i<widget.destinations.length;i++) Expanded(child:Semantics(
                     button:true,selected:active==i,label:widget.destinations[i].label,onTap:()=>widget.onSelected(i),

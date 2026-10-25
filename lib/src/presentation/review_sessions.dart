@@ -8,8 +8,9 @@ class ReviewSessions extends StatelessWidget {
   @override Widget build(BuildContext context) {
     final groups=<String,List<Map>>{};
     for(final item in items.whereType<Map>()) {
-      if(item['blockId'] is String && item['position'] is int)
+      if(item['blockId'] is String && item['position'] is int) {
         (groups[item['blockId'] as String]??=[]).add(item);
+      }
     }
     final ids=groups.keys.toList();
     Map metadata(String id)=>blocks.whereType<Map>().where((b)=>b['id']==id).firstOrNull??groups[id]!.first;
@@ -35,7 +36,7 @@ class ReviewSessions extends StatelessWidget {
                 subtitle:Text('${row['correct']==false?'Incorrect':row['correct']==true?'Correct':'Not scored'}${row['hasNote']==true?' · Note':''}${row['bookmarked']==true?' · Marked':''}'),
                 trailing:const Icon(Icons.chevron_right_rounded),onTap:()=>onOpen(id,row['position'] as int)),
             ]);
-        })))),
+        }))),
     ]);
   }
 }
