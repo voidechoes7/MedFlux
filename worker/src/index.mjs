@@ -1,3 +1,4 @@
+import {trialInvitation,redeemTrial,recoveryKey,recoverPassword} from './private-auth.mjs';
 import {passwordResetPage} from './password-reset.mjs';
 import {generalBackup,computerBackup} from './general-backup.mjs';
 import { summarizeProgress } from './progress-summary.mjs';
@@ -962,7 +963,7 @@ export async function handle(request, env, fetcher = fetch) {
     const url = new URL(request.url);
     if(url.pathname==='/auth/reset'&&!url.search){if(request.method!=='GET')return json({error:'METHOD_NOT_ALLOWED'},405);return passwordResetPage(env);}
     if (request.method === 'GET' && url.pathname === '/health') {
-      return json({ status: 'ok', apiVersion: 15 });
+      return json({ status: 'ok', apiVersion: 16 });
     }
     if (request.method === 'GET' && url.pathname === '/auth/confirmed') {
       return new Response('<!doctype html><html lang="en"><meta charset="utf-8">' +
@@ -1003,7 +1004,7 @@ export async function handle(request, env, fetcher = fetch) {
       .exec(url.pathname);
     const recoveryRoute=/^\/v1\/admin\/users\/([0-9a-f-]{36})\/recovery$/i.exec(url.pathname);
     const known = ['/v1/me', '/v1/catalog', '/v1/progress', '/v1/blocks',
-      '/v1/progress/reset', '/v1/link-code', '/v1/admin/users', '/v1/admin/access','/v1/profile','/v1/sessions','/v1/admin/backups','/v1/backups/pair','/v1/backups/collect'].includes(url.pathname);
+      '/v1/progress/reset', '/v1/link-code', '/v1/admin/users', '/v1/admin/access','/v1/profile','/v1/sessions','/v1/admin/backups','/v1/backups/pair','/v1/backups/collect','/v1/admin/trials','/v1/trial/redeem','/v1/recovery-key','/v1/auth/recover'].includes(url.pathname);
     if (!known && !item && !mediaItem && !adminLookup && !answerItem &&
         !solutionItem && !blockRoute && !finishRoute && !positionRoute && !deleteRoute && !flagItem &&
         !reviewRoute && !findRoute && !prefetchRoute && !recoveryRoute) {
@@ -1012,11 +1013,11 @@ export async function handle(request, env, fetcher = fetch) {
     if (request.method !== 'GET' &&
         !(request.method === 'POST' && (answerItem || finishRoute || positionRoute || deleteRoute || flagItem || recoveryRoute ||
           ['/v1/blocks', '/v1/link-code',
-            '/v1/progress/reset', '/v1/admin/access','/v1/profile','/v1/sessions','/v1/admin/backups','/v1/backups/pair','/v1/backups/collect'].includes(url.pathname)))) {
+            '/v1/progress/reset', '/v1/admin/access','/v1/profile','/v1/sessions','/v1/admin/backups','/v1/backups/pair','/v1/backups/collect','/v1/admin/trials','/v1/trial/redeem','/v1/recovery-key','/v1/auth/recover'].includes(url.pathname)))) {
       return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
     }
     if (request.method === 'GET' && ['/v1/link-code',
-      '/v1/progress/reset', '/v1/admin/access'].includes(url.pathname)) {
+      '/v1/progress/reset', '/v1/admin/access','/v1/trial/redeem','/v1/auth/recover'].includes(url.pathname)) {
       return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
     }
     if (request.method === 'GET' && (answerItem || finishRoute || positionRoute || deleteRoute || flagItem || recoveryRoute)) {
@@ -1035,10 +1036,22 @@ export async function handle(request, env, fetcher = fetch) {
       const result=await computerBackup(request,url.pathname,env,base,fetcher);
       return json(result,result.error?(result.error==='UNAUTHORIZED'?401:result.error==='BACKUP_RATE_LIMITED'?429:400):200);
     }
+    if(url.pathname==='/v1/auth/recover') {
+      const limited=await env.QYNX_RATE.limit({key:'recovery:'+request.headers.get('CF-Connecting-IP')});
+      if(!limited.success)return json({error:'RATE_LIMITED'},429);
+      const result=await recoverPassword(request,env,base,fetcher);
+      return json(result,result.error?400:200);
+    }
     const userId = await authenticatedUser(request, env, base, fetcher);
     if (!userId) return json({ error: 'UNAUTHORIZED' }, 401);
     const limit = await env.QYNX_RATE.limit({ key: userId });
     if (!limit.success) return json({ error: 'RATE_LIMITED' }, 429);
+    if(url.pathname==='/v1/recovery-key') {
+      const result=await recoveryKey(request,userId,env,base,fetcher);return json(result,result.error?400:200);
+    }
+    if(url.pathname==='/v1/trial/redeem') {
+      const result=await redeemTrial(request,userId,env,base,fetcher);return json(result,result.error?400:200);
+    }
     if(url.pathname==='/v1/profile') return json(await accountProfile(request,userId,env,base,fetcher));
     if(url.pathname==='/v1/sessions') {
       const result=await accountSessions(request,userId,env,base,fetcher);
@@ -1047,9 +1060,12 @@ export async function handle(request, env, fetcher = fetch) {
     if (deleteRoute || url.pathname === '/v1/progress/reset') {
       return await manageStudy(request, userId, env, base, fetcher, deleteRoute?.[1]);
     }
-    if (adminLookup || recoveryRoute || url.pathname === '/v1/admin/backups' || url.pathname === '/v1/admin/access' || url.pathname === '/v1/admin/users') {
+    if (adminLookup || recoveryRoute || url.pathname==='/v1/admin/trials' || url.pathname === '/v1/admin/backups' || url.pathname === '/v1/admin/access' || url.pathname === '/v1/admin/users') {
       if (!await ownerAuthorized(request, userId, env, base, fetcher)) {
         return json({ error: 'FORBIDDEN' }, 403);
+      }
+      if(url.pathname==='/v1/admin/trials') {
+        const result=await trialInvitation(request,userId,env,base,fetcher);return json(result,result.error?400:200);
       }
       if(url.pathname==='/v1/admin/backups') {
         const result=await generalBackup(request,userId,env,base,fetcher);
