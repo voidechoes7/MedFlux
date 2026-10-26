@@ -2,11 +2,11 @@ package __PACKAGE__
 
 import android.app.Activity
 import android.content.Intent
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {
+class MainActivity : FlutterFragmentActivity() {
 __SECURE_ON_CREATE__
     private var pendingRecovery: MethodChannel.Result? = null
     private var pendingBytes: ByteArray? = null

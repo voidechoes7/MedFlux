@@ -1,3 +1,4 @@
+import 'package:qynx_qbank/src/presentation/app_lock_gate.dart';
 import 'package:qynx_qbank/src/presentation/enrollment_gate.dart';
 import 'package:qynx_qbank/src/presentation/key_password_recovery_page.dart';
 import 'package:flutter/material.dart';
@@ -16,6 +17,7 @@ class AccountIdentityPanel extends StatelessWidget {
     return QynxPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Row(children:[Icon(Icons.verified_user_outlined,color:Theme.of(context).colorScheme.primary),
         const SizedBox(width:10),Text('Sign-in & security',style:Theme.of(context).textTheme.titleLarge)]),
+      const SizedBox(height:12),OutlinedButton.icon(onPressed: AppLockScope.maybeOf(context)?.settings, icon:const Icon(Icons.fingerprint), label:const Text('App lock & biometrics')),
       const SizedBox(height:18),const Text('Signed in as',style:TextStyle(fontSize:12)),
       const SizedBox(height:5),SelectableText(user?.email ?? 'No active session',style:const TextStyle(fontWeight:FontWeight.w700)),
       const SizedBox(height:8),const Text('Account email · email confirmation is not required'),

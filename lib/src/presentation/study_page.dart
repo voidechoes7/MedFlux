@@ -1,3 +1,4 @@
+import 'package:qynx_qbank/src/presentation/app_lock_gate.dart';
 import 'package:qynx_qbank/src/presentation/widgets/study_table_viewport.dart';
 import 'dart:io';
 import 'package:qynx_qbank/src/presentation/windows_study_media.dart';
@@ -196,6 +197,14 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
       }
     });
     _loadBlock();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AppLockScope.maybeOf(context)?.notifier?.locked == true) {
+      unawaited(_pauseAndSave());
+    }
   }
 
   @override
@@ -964,6 +973,14 @@ class _StreamMediaState extends State<_StreamMedia> {
       });
     } catch (_) {
       _failed = true;
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AppLockScope.maybeOf(context)?.notifier?.locked == true) {
+      unawaited(_player?.pause());
     }
   }
 

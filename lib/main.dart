@@ -1,3 +1,5 @@
+import 'package:qynx_qbank/src/security/account_entry.dart';
+import 'package:qynx_qbank/src/presentation/app_lock_gate.dart';
 import 'dart:convert';
 import 'package:qynx_qbank/src/presentation/key_password_recovery_page.dart';
 import 'package:qynx_qbank/src/presentation/enrollment_gate.dart';
@@ -63,6 +65,7 @@ class QynxApp extends StatelessWidget {
     theme: buildNeoTheme(Brightness.light, appearance.dayPalette),
     darkTheme: buildNeoTheme(Brightness.dark, appearance.nightPalette),
     themeMode: appearance.mode,
+    builder: (context, child) => configured ? AppLockGate(child: child!) : child!,
     home: configured
       ? const _AccountGate()
       : const Scaffold(body: Center(child: Text(
@@ -163,22 +166,9 @@ class _LoginPageState extends State<_LoginPage> {
     try {
       final auth = Supabase.instance.client.auth;
       final email = _email.text.trim();
-      if (_creating) {
-        final result = await auth.signUp(
-          email: email, password: _password.text);
-        if (mounted && result.session == null) {
-          setState(()=>_message='Registration is temporarily unavailable. Please contact the QYNX owner.');
-        }
-      } else {
-        await auth.signInWithPassword(
-          email: email, password: _password.text);
-      }
+      await enterQynxAccount(auth, email: email, password: _password.text, creating: _creating);
     } on AuthException catch (error) {
-      if(error.code=='email_not_confirmed'&&mounted){setState(()=>_message='This older account needs activation by the QYNX owner.');}
-      else if (mounted) {
-        setState(() => _message =
-          'Check your email and password.');
-      }
+      if (mounted) setState(() => _message = accountEntryError(error));
     } catch (_) {
       if (mounted) setState(() => _message = 'Unable to connect. Try again.');
     } finally {

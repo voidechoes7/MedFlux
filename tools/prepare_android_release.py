@@ -36,6 +36,7 @@ tree = ET.parse(manifest)
 node = tree.getroot()
 if not any(p.get(android + 'name') == 'android.permission.INTERNET' for p in node.findall('uses-permission')):
     node.insert(0, ET.Element('uses-permission', {android + 'name': 'android.permission.INTERNET'}))
+node.insert(0, ET.Element('uses-permission', {android + 'name': 'android.permission.USE_BIOMETRIC'}))
 application = node.find('application')
 application.set(android + 'allowBackup', 'false')
 application.set(android + 'fullBackupContent', 'false')
@@ -63,3 +64,8 @@ adaptive=app/'src/main/res/mipmap-anydpi-v26';adaptive.mkdir(parents=True,exist_
 <foreground android:drawable="@drawable/qynx_icon_foreground"/>
 </adaptive-icon>''')
 print(f'Prepared unsigned release for {package}; screenshots={identity["allowScreenshots"]}')
+
+# BiometricPrompt requires an AppCompat theme on supported Android devices.
+for style_file in (app / 'src/main/res').glob('values*/styles.xml'):
+    text = style_file.read_text().replace('parent="@android:style/Theme.Light.NoTitleBar"', 'parent="Theme.AppCompat.DayNight.NoActionBar"').replace('parent="@android:style/Theme.Black.NoTitleBar"', 'parent="Theme.AppCompat.DayNight.NoActionBar"')
+    style_file.write_text(text)

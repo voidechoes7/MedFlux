@@ -1,3 +1,4 @@
+import 'package:qynx_qbank/src/presentation/app_lock_gate.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
@@ -33,6 +34,12 @@ class _WindowsStudyMediaState extends State<WindowsStudyMedia>{
    _timeout=Timer(const Duration(seconds:30),(){if(!_ready)_fail();});
    unawaited(player.open(Media(widget.uri.toString(),httpHeaders:widget.headers),play:false).catchError((Object _){_fail();}));
   }catch(_){_failed=true;}
+ }
+ @override void didChangeDependencies(){
+  super.didChangeDependencies();
+  if(AppLockScope.maybeOf(context)?.notifier?.locked==true){
+   final player=_player;if(player!=null)unawaited(player.pause().catchError((Object _){}));
+  }
  }
  @override void dispose(){
   _timeout?.cancel();
