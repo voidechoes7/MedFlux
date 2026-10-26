@@ -202,6 +202,7 @@ class AppLockContent extends StatelessWidget {
   final bool locked;
   final Widget child;
   @override Widget build(BuildContext context) => ExcludeSemantics(
-    excluding: locked, child: TickerMode(enabled: !locked,
-      child: Offstage(offstage: locked, child: child)));
+    excluding: locked, child: ExcludeFocus(excluding: locked,
+      child: TickerMode(enabled: !locked,
+        child: Offstage(offstage: locked, child: child))));
 }
