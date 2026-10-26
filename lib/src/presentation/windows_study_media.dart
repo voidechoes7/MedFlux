@@ -1,4 +1,4 @@
-import 'app_lock_gate.dart';
+import 'package:qynx_qbank/src/presentation/app_lock_gate.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';

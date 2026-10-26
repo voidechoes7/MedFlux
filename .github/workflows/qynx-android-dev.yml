@@ -40,6 +40,11 @@ jobs:
           python3 tools/prepare_android_release.py
       - name: Resolve dependencies
         run: flutter pub get
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qynx-dependencies-080
+          path: pubspec.lock
+          retention-days: 7
       - name: Verify private question API
         run: node --test worker/test/*.test.mjs
       - name: Verify exhibit conversion and media roles

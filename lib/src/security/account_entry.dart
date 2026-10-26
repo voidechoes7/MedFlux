@@ -11,7 +11,7 @@ Future<void> enterQynxAccount(GoTrueClient auth, {
       // Handles a stale confirmation setting without claiming a successful login.
     } on AuthException catch (error) {
       if (error.code != 'user_already_exists' &&
-          error.code != 'email_exists' && error.code != 'user_already_registered') rethrow;
+          error.code != 'email_exists' && error.code != 'user_already_registered') { rethrow; }
     }
   }
   await auth.signInWithPassword(email: email, password: password);

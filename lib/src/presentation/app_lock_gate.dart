@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../data/cloud_config.dart';
-import '../security/app_lock_controller.dart';
+import 'package:qynx_qbank/src/data/cloud_config.dart';
+import 'package:qynx_qbank/src/security/app_lock_controller.dart';
 
 class AppLockScope extends InheritedNotifier<AppLockController> {
   const AppLockScope({super.key, required AppLockController controller,

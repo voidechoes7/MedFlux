@@ -1,4 +1,4 @@
-import 'app_lock_gate.dart';
+import 'package:qynx_qbank/src/presentation/app_lock_gate.dart';
 import 'package:qynx_qbank/src/presentation/widgets/study_table_viewport.dart';
 import 'dart:io';
 import 'package:qynx_qbank/src/presentation/windows_study_media.dart';

@@ -1,4 +1,4 @@
-import 'app_lock_gate.dart';
+import 'package:qynx_qbank/src/presentation/app_lock_gate.dart';
 import 'package:qynx_qbank/src/presentation/enrollment_gate.dart';
 import 'package:qynx_qbank/src/presentation/key_password_recovery_page.dart';
 import 'package:flutter/material.dart';

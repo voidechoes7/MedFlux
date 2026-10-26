@@ -1,4 +1,4 @@
-import 'app_lock_gate.dart';
+import 'package:qynx_qbank/src/presentation/app_lock_gate.dart';
 import 'dart:convert';
 import 'package:qynx_qbank/src/domain/access_summary.dart';
 import 'package:qynx_qbank/src/presentation/profile_page.dart';
