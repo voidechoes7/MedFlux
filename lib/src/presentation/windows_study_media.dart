@@ -5,16 +5,18 @@ import 'package:media_kit_video/media_kit_video.dart';
 
 /// Native desktop playback keeps authorization in HTTP headers, never in URLs.
 class WindowsStudyMedia extends StatefulWidget {
- const WindowsStudyMedia({required this.uri,required this.headers,required this.audioOnly,super.key});
+ const WindowsStudyMedia({required this.uri,required this.headers,required this.audioOnly,this.onDiagnostic,super.key});
  final Uri uri;
  final Map<String,String> headers;
  final bool audioOnly;
+ final ValueChanged<String>? onDiagnostic;
  @override State<WindowsStudyMedia> createState()=>_WindowsStudyMediaState();
 }
 class _WindowsStudyMediaState extends State<WindowsStudyMedia>{
  Player? _player;VideoController? _video;
  final _subscriptions=<StreamSubscription<dynamic>>[];
  Timer? _timeout;bool _failed=false,_ready=false;
+ void _markReady(){if(mounted&&!_ready){_timeout?.cancel();setState(()=>_ready=true);}}
  void _changed(){if(mounted)setState((){});}
  void _fail(){if(mounted){_timeout?.cancel();setState(()=>_failed=true);}}
  @override void initState(){
@@ -22,8 +24,10 @@ class _WindowsStudyMediaState extends State<WindowsStudyMedia>{
   try{
    final player=Player(configuration:const PlayerConfiguration(bufferSize:2*1024*1024));_player=player;
    if(!widget.audioOnly)_video=VideoController(player);
-   _subscriptions.add(player.stream.error.listen((_){_fail();}));
-   _subscriptions.add(player.stream.duration.listen((duration){if(duration>Duration.zero&&mounted){_timeout?.cancel();setState(()=>_ready=true);}}));
+   _subscriptions.add(player.stream.error.listen((error){widget.onDiagnostic?.call('Native media: $error');}));
+   _subscriptions.add(player.stream.width.listen((width){widget.onDiagnostic?.call('Width: $width');if(width!=null&&width>0)_markReady();}));
+   _subscriptions.add(player.stream.audioParams.listen((params){if(widget.audioOnly&&params.format!=null)_markReady();}));
+   _subscriptions.add(player.stream.duration.listen((duration){widget.onDiagnostic?.call('Duration: $duration');if(duration>Duration.zero)_markReady();}));
    _subscriptions.add(player.stream.position.listen((_){_changed();}));
    _subscriptions.add(player.stream.playing.listen((_){_changed();}));
    _timeout=Timer(const Duration(seconds:30),(){if(!_ready)_fail();});

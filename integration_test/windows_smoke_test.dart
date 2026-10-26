@@ -52,7 +52,7 @@ void main(){
 
   });
   try{
-   await tester.pumpWidget(MaterialApp(home:Scaffold(body:WindowsStudyMedia(uri:Uri.parse('http://127.0.0.1:${server!.port}/synthetic.mp4'),headers:const {'Authorization':'Bearer synthetic-native-test'},audioOnly:false))));
+   await tester.pumpWidget(MaterialApp(home:Scaffold(body:WindowsStudyMedia(uri:Uri.parse('http://127.0.0.1:${server!.port}/synthetic.mp4'),headers:const {'Authorization':'Bearer synthetic-native-test'},audioOnly:false,onDiagnostic:debugPrint))));
    final clock=Stopwatch()..start();
    while(find.byKey(const Key('qynx-windows-media-ready')).evaluate().isEmpty&&clock.elapsed<const Duration(seconds:35)){
     await tester.pump(const Duration(milliseconds:100));
