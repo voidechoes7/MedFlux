@@ -1,3 +1,4 @@
+import 'package:qynx_qbank/src/presentation/trial_requests_page.dart';
 import 'package:qynx_qbank/src/presentation/general_backup_page.dart';
 import 'dart:convert';
 import 'dart:async';
@@ -24,7 +25,8 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   String _filter='all';
   int _offset=0;
   int _total=0;
-  bool _trialReady=false;
+  int _pendingTrials=0;
+  Set<String>? _knownRequests;
   final AccessClock _clock=AccessClock();
   Timer? _refreshTimer;
   bool _visible=true,_loadingUsers=false;
@@ -185,9 +187,15 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     if(!silent) setState(() { _busy=true; _message=null; });
     try {
       final result=await _api.users(search:_search,offset:_offset);
+      final trials=await _api.trialRequests();
       if(!mounted||!_visible||epoch!=_usersEpoch) return;
       _clock.sync(result['serverTime']);
-      if(mounted) setState(() { _users=result['users'] as List? ?? []; _total=result['total'] as int? ?? 0; _trialReady=result['trialPolicyReady']==true; });
+      if(mounted) setState(() { _users=result['users'] as List? ?? []; _total=result['total'] as int? ?? 0; _pendingTrials=(trials['requests'] as List? ?? []).length; });
+      final ids=(trials['requests'] as List? ?? []).whereType<Map>().map((r)=>'${r['userId']}').toSet();
+      if(_knownRequests!=null&&ids.difference(_knownRequests!).isNotEmpty&&mounted){
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('New trial request. Open Trial requests to review it.')));
+      }
+      _knownRequests=ids;
     } on QynxApiException catch(e) { if(mounted&&!silent) setState(()=>_message=e.message); }
     catch (_) { if(mounted&&!silent) setState(()=>_message='Could not load users. Refresh to retry.'); }
     finally { if(epoch==_usersEpoch) {_loadingUsers=false;if(mounted&&!silent) setState(()=>_busy=false);} }
@@ -268,7 +276,6 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
           Text('Access expires: ${_date(user['expiresAt'])}'),
           const Divider(height:28),
           Text('Registered: ${_date(user['createdAt'])}'),
-          Text('Email confirmed: ${user['confirmed']==true?'Yes':'No'}'),
           Text('Last sign-in: ${_date(user['lastSignIn'])}'),
           Text('Last app activity: ${_date(user['lastSeen'])}'),
           Text('Sign-in sessions: ${user['sessionCount'] ?? 0}'),
@@ -283,6 +290,8 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
           FilledButton.icon(onPressed:()=>Navigator.pop(sheet,'recovery:0'),icon:const Icon(Icons.restore_outlined),label:const Text('Study progress & recovery')),
           const SizedBox(height:12),
           if(user['access']!='owner') ...[
+            OutlinedButton.icon(onPressed:()=>Navigator.pop(sheet,'invite:0'),icon:const Icon(Icons.key_outlined),label:const Text('Generate personal trial code')),
+            const SizedBox(height:12),
             FilledButton.icon(onPressed:()=>Navigator.pop(sheet,'timed:0'),icon:const Icon(Icons.timer_outlined),label:const Text('Set custom access · replace expiry')),
             const SizedBox(height:12),
             const Text('Manual subscription',style:TextStyle(fontWeight:FontWeight.w700)),
@@ -298,7 +307,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     if(action!=null && mounted) {
       if(action=='recovery:0') {
         await Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>OwnerRecoveryPage(api:_api,userId:user['userId'] as String,label:'${user['email']}')));
-      } else if(action=='timed:0') { await _timedAccess(user); } else { final parts=action.split(':'); await _change(user,parts[0],int.parse(parts[1])); }
+      } else if(action=='invite:0') { await issueTrialCode(context,_api,user['userId'] as String,'${user['email']}'); } else if(action=='timed:0') { await _timedAccess(user); } else { final parts=action.split(':'); await _change(user,parts[0],int.parse(parts[1])); }
     }
   }
 
@@ -330,7 +339,9 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
           const SizedBox(height:16),
           Text('$_total registered users',style:Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height:8),
-          Text(_trialReady?'New accounts receive one automatic three-day trial on their first sign-in, with no block quota. Access expires automatically. Use Set custom access to replace the remaining time in minutes, hours, days or calendar months. Your owner access does not expire.':'Three-day automatic trials are prepared but await activation of the new trial policy. Manual paid plans and owner study access are available.'),
+          const Text('New accounts await your approval. Generate a personal trial code; the student’s 72 hours start when they redeem it. Existing access and your owner access remain active.'),
+          const SizedBox(height:12),
+          FilledButton.icon(onPressed:_busy?null:()async{await Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>TrialRequestsPage(api:_api)));if(mounted)await _loadUsers();},icon:const Icon(Icons.notifications_active_outlined),label:Text('Trial requests · $_pendingTrials')),
           const SizedBox(height:16),
           TextField(onChanged:(v)=>_search=v,onSubmitted:(_){_offset=0;_loadUsers();},
             decoration:InputDecoration(labelText:'Search by email',prefixIcon:const Icon(Icons.search),

@@ -100,6 +100,14 @@ class QynxApi {
     defaultValue: 'https://qynx-medical-qbank.voidrunner-812.workers.dev',
   );
 
+  Future<Map<String,dynamic>> trialRequests()=>_get('/v1/admin/trials');
+  Future<Map<String,dynamic>> trialInvitation(String userId,String action)=>_request('POST','/v1/admin/trials',{'userId':userId,'action':action});
+  Future<Map<String,dynamic>> redeemTrial(String code)=>_request('POST','/v1/trial/redeem',{'code':code});
+  Future<Map<String,dynamic>> recoveryKeyStatus()=>_get('/v1/recovery-key');
+  Future<Map<String,dynamic>> issueRecoveryKey(String password)=>_request('POST','/v1/recovery-key',{'action':'issue','password':password});
+  Future<Map<String,dynamic>> acknowledgeRecoveryKey(String key)=>_request('POST','/v1/recovery-key',{'action':'ack','key':key});
+  Future<Map<String,dynamic>> recoverPassword(String email,String key,String password)=>_request('POST','/v1/auth/recover',{'email':email,'key':key,'password':password},false);
+
   Future<Map<String, dynamic>> me() => _get('/v1/me');
   Future<Map<String,dynamic>> backupStatus()=>_get('/v1/admin/backups');
   Future<Map<String,dynamic>> generalBackup(String action)=>_request('POST','/v1/admin/backups',{'action':action,'confirmation':'OWNER_BACKUP'});
@@ -250,9 +258,9 @@ class QynxApi {
   }
 
   Future<Map<String, dynamic>> _request(
-    String method, String path, [Map<String, dynamic>? payload]
+    String method, String path, [Map<String, dynamic>? payload,bool authenticated=true]
   ) async {
-    final session = await _authorizedSession();
+    final session = authenticated ? await _authorizedSession() : null;
     final uri = Uri.parse(workerUrl).resolve(path);
     if (uri.scheme != 'https') {
       throw const QynxApiException('The QYNX server address is invalid.');
@@ -262,8 +270,9 @@ class QynxApi {
     String body;
     try {
       final request = await client.openUrl(method, uri);
-      request.headers.set(HttpHeaders.authorizationHeader,
-          'Bearer ${session.accessToken}');
+      if(session!=null) {
+        request.headers.set(HttpHeaders.authorizationHeader,'Bearer ${session.accessToken}');
+      }
       request.headers.set(HttpHeaders.acceptHeader, 'application/json');
       request.headers.set('X-Qynx-Platform',Platform.operatingSystem);
       if (payload != null) {
@@ -276,6 +285,20 @@ class QynxApi {
           const Duration(seconds: 15));
     } finally {
       // Reuse authenticated HTTPS connections; no HTTP disk cache is used.
+    }
+    if(status==400) {
+      final String error;
+      try {error='${(jsonDecode(body) as Map)['error']}';}catch(_){throw const QynxApiException('The request could not be completed.');}
+      throw QynxApiException(switch(error){
+        'INVALID_TRIAL_CODE'=>'This trial code is invalid, expired, already used, or belongs to another account.',
+        'TRIAL_UNAVAILABLE'=>'This account is not eligible for a new trial.',
+        'INVALID_RECOVERY_KEY'=>'Check the email and recovery key. If a recovery was interrupted, wait five minutes before retrying.',
+        'INVALID_PASSWORD'=>'Use at least 12 characters. If the password is very long, shorten it.',
+        'PASSWORD_REJECTED'=>'Your current password was not accepted.',
+        'RECOVERY_UNAVAILABLE'=>'This account uses a separate recovery method.',
+        'RECOVERY_IN_PROGRESS'=>'A recovery is in progress. Wait five minutes and retry with your recovery key.',
+        _=>'The request could not be completed. Refresh and retry.',
+      });
     }
     if (status == 401) {
       clearStudyMemory();

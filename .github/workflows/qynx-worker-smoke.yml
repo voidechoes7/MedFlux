@@ -28,6 +28,7 @@ jobs:
               -o /tmp/qynx-denied -w '%{http_code}' "$base/v1/review/marked" || true)
             if [ "$health" = "200" ] && [ "$denied" = "401" ] \
                 && grep -q '"status":"ok"' /tmp/qynx-health \
+                && grep -q '"apiVersion":16' /tmp/qynx-health \
                 && grep -q 'UNAUTHORIZED' /tmp/qynx-denied; then
               echo "QYNX Worker is live; anonymous review is denied."
               exit 0
@@ -37,3 +38,4 @@ jobs:
           done
           echo "::error::QYNX Worker revision was not confirmed."
           exit 1
+
