@@ -503,7 +503,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
           if(answered>0) ...[const SizedBox(height:8),ClipRRect(borderRadius:BorderRadius.circular(5),
             child:LinearProgressIndicator(value:correct/answered,minHeight:4,color:s.primary,backgroundColor:s.primary.withValues(alpha:.1)))],
         ])),const SizedBox(width:10),
-        if(answered>0) Text('${(100*correct/answered).round()}%',style:TextStyle(color:s.primary,fontWeight:FontWeight.w700)),
+        if(answered>0) Column(crossAxisAlignment:CrossAxisAlignment.end,children:[Text('${(100*correct/answered).round()}%',style:TextStyle(color:s.primary,fontWeight:FontWeight.w700)),Text('Accuracy · $answered scored',style:Theme.of(context).textTheme.labelSmall)]),
         const SizedBox(width:5),Icon(Icons.chevron_right_rounded,color:s.onSurfaceVariant),
       ]))));
   }
@@ -579,6 +579,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         label: const Text('Create test')),
       const SizedBox(height: 21),
       Text('Subjects', style: Theme.of(context).textTheme.titleLarge),
+      const Text('Accuracy shows correct answers among scored responses, not bank completion.'),
       const SizedBox(height: 10),
       for(final item in _subjectRows) if(item is Map) _subjectCard(item),
     ]);

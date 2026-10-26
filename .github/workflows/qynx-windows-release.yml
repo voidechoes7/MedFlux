@@ -53,9 +53,23 @@ jobs:
           Copy-Item pubspec.lock (Join-Path $release 'dependency-lock.txt')
       - uses: actions/upload-artifact@v4
         with:
-          name: qynx-qbank-windows-0.7.7
+          name: qynx-qbank-windows-0.7.8
           path: build/windows/x64/runner/Release/
           retention-days: 7
+          if-no-files-found: error
+      - name: Build stable per-user Windows installer
+        shell: pwsh
+        env:
+          QYNX_VERSION: '0.7.8'
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $compiler)) { throw 'Official Inno Setup compiler missing on runner.' }
+          & $compiler installer/qynx.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed.' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qynx-windows-installer-0.7.8
+          path: build/windows-installer/*.exe
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
