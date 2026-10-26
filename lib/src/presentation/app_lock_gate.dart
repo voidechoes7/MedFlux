@@ -54,11 +54,13 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     if (user == null) return;
     try {
       final enabled = await _storage.read(key: _preferenceKey) == 'true';
+      final manuallyLocked = await _storage.read(key: '$_preferenceKey.manual') == 'true';
       final available = Platform.isWindows ? await _local.isDeviceSupported()
         : (await _local.getAvailableBiometrics()).isNotEmpty;
       if (!mounted || ticket != _controller.generation) return;
       _localAvailable = available;
       _controller.loaded(ticket, enabled);
+      if (manuallyLocked) _controller.lock();
     } catch (_) {
       // A missing biometric device must not prevent password unlock.
       if (mounted) _controller.loaded(ticket, true);
@@ -104,6 +106,9 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
       }
       if (!mounted || ticket != _controller.generation) return false;
       if (ok && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        await _storage.delete(key: 'qynx.lock.v1.$id.manual');
+        if (!mounted || ticket != _controller.generation ||
+            WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return false;
         _controller.unlock(ticket);
         return true;
       }
@@ -116,9 +121,14 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     return false;
   }
 
-  void _settings() {
-    // Toggle is inside the lock screen: enabling requires a fresh unlock first.
+  Future<void> _settings() async {
+    // Persist manual locks as well: restarting the app must not bypass them.
     _controller.lock();
+    try {
+      await _storage.write(key: '$_preferenceKey.manual', value: 'true');
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Unable to save the lock. Keep QYNX open or sign out to protect this session.');
+    }
   }
 
   Future<void> _setEnabled(bool value) async {
