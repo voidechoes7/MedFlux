@@ -962,7 +962,7 @@ export async function handle(request, env, fetcher = fetch) {
     const url = new URL(request.url);
     if(url.pathname==='/auth/reset'&&!url.search){if(request.method!=='GET')return json({error:'METHOD_NOT_ALLOWED'},405);return passwordResetPage(env);}
     if (request.method === 'GET' && url.pathname === '/health') {
-      return json({ status: 'ok', apiVersion: 14 });
+      return json({ status: 'ok', apiVersion: 15 });
     }
     if (request.method === 'GET' && url.pathname === '/auth/confirmed') {
       return new Response('<!doctype html><html lang="en"><meta charset="utf-8">' +

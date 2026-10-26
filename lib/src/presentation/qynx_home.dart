@@ -500,10 +500,11 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         const SizedBox(width:14),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text('${item['name']}',style:Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight:FontWeight.w700)),
           const SizedBox(height:5),Text('${item['questionCount']} questions',style:Theme.of(context).textTheme.labelMedium?.copyWith(color:s.onSurfaceVariant)),
+          if(answered>0) Text('Accuracy · $answered scored',style:Theme.of(context).textTheme.labelSmall),
           if(answered>0) ...[const SizedBox(height:8),ClipRRect(borderRadius:BorderRadius.circular(5),
             child:LinearProgressIndicator(value:correct/answered,minHeight:4,color:s.primary,backgroundColor:s.primary.withValues(alpha:.1)))],
         ])),const SizedBox(width:10),
-        if(answered>0) Column(crossAxisAlignment:CrossAxisAlignment.end,children:[Text('${(100*correct/answered).round()}%',style:TextStyle(color:s.primary,fontWeight:FontWeight.w700)),Text('Accuracy · $answered scored',style:Theme.of(context).textTheme.labelSmall)]),
+        if(answered>0) Text('${(100*correct/answered).round()}%',style:TextStyle(color:s.primary,fontWeight:FontWeight.w700)),
         const SizedBox(width:5),Icon(Icons.chevron_right_rounded,color:s.onSurfaceVariant),
       ]))));
   }
