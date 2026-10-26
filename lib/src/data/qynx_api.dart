@@ -270,8 +270,9 @@ class QynxApi {
     String body;
     try {
       final request = await client.openUrl(method, uri);
-      if(session!=null) request.headers.set(HttpHeaders.authorizationHeader,
-          'Bearer ${session.accessToken}');
+      if(session!=null) {
+        request.headers.set(HttpHeaders.authorizationHeader,'Bearer ${session.accessToken}');
+      }
       request.headers.set(HttpHeaders.acceptHeader, 'application/json');
       request.headers.set('X-Qynx-Platform',Platform.operatingSystem);
       if (payload != null) {
