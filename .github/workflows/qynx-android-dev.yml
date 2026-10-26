@@ -6,6 +6,9 @@ on:
     paths:
       - 'android-release.json'
       - 'pubspec.yaml'
+      - 'test/qynx_lock_080_test.dart'
+      - 'lib/src/security/**'
+      - 'lib/src/presentation/app_lock_gate.dart'
       - 'tools/prepare_android_release.py'
       - 'tools/android_recovery_bridge.kt'
       - 'tools/sign_android_release.py'
