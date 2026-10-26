@@ -1,3 +1,4 @@
+import {passwordResetPage} from './password-reset.mjs';
 import {generalBackup,computerBackup} from './general-backup.mjs';
 import { summarizeProgress } from './progress-summary.mjs';
 import { withCaseContext, CaseContextError } from './case-context.mjs';
@@ -959,6 +960,7 @@ async function prefetchBlock(userId,env,base,fetcher,blockId) {
 export async function handle(request, env, fetcher = fetch) {
   try {
     const url = new URL(request.url);
+    if(url.pathname==='/auth/reset'&&!url.search){if(request.method!=='GET')return json({error:'METHOD_NOT_ALLOWED'},405);return passwordResetPage(env);}
     if (request.method === 'GET' && url.pathname === '/health') {
       return json({ status: 'ok', apiVersion: 14 });
     }

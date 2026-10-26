@@ -1,3 +1,4 @@
+import 'package:qynx_qbank/src/presentation/forgot_password_page.dart';
 import 'package:qynx_qbank/src/presentation/email_verification_page.dart';
 import 'dart:io';
 import 'package:media_kit/media_kit.dart';
@@ -260,6 +261,7 @@ class _LoginPageState extends State<_LoginPage> {
                       child: Text(_busy ? 'Please wait…'
                         : _creating ? 'Create account' : 'Sign in'),
                     ),
+                    if(!_creating) TextButton(onPressed:_busy?null:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>ForgotPasswordPage(initialEmail:_email.text.trim(),send:(email)=>Supabase.instance.client.auth.resetPasswordForEmail(email)))),child:const Text('Forgot password?')),
                     TextButton(
                       onPressed: _busy ? null : () => setState(() {
                         _creating = !_creating; _message = null;

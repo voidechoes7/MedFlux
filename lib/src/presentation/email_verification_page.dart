@@ -16,7 +16,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage>{
  Future<void> _run(bool resend) async{
   if(_busy)return;
   if(resend&&DateTime.now().isBefore(_nextResend)){setState(()=>_message='Please wait a minute before requesting another code.');return;}
-  if(!resend&&!RegExp(r'^\d{6,10}$').hasMatch(_code.text.trim())){setState(()=>_message='Enter the verification code from your email.');return;}
+  if(!resend&&!RegExp(r'^\d{6}$').hasMatch(_code.text.trim())){setState(()=>_message='Enter the verification code from your email.');return;}
   setState((){_busy=true;_message=null;});
   try{
    if(resend){await widget.resend();_nextResend=DateTime.now().add(const Duration(seconds:60));if(mounted)setState(()=>_message='A new verification email was requested. Check your inbox and spam folder.');}
@@ -28,7 +28,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage>{
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Verify your email')),body:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(24),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:440),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
   Text('Check ${widget.email}',style:Theme.of(context).textTheme.titleLarge),const SizedBox(height:14),
   const Text('Enter the code from your QYNX confirmation email here. Keep this page open; verification happens inside the app.'),const SizedBox(height:20),
-  TextField(controller:_code,enabled:!_busy,keyboardType:TextInputType.number,autofillHints:const [AutofillHints.oneTimeCode],inputFormatters:[FilteringTextInputFormatter.digitsOnly,LengthLimitingTextInputFormatter(10)],decoration:const InputDecoration(labelText:'Verification code'),onSubmitted:(_)=>_run(false)),
+  TextField(controller:_code,enabled:!_busy,keyboardType:TextInputType.number,autofillHints:const [AutofillHints.oneTimeCode],inputFormatters:[FilteringTextInputFormatter.digitsOnly,LengthLimitingTextInputFormatter(6)],decoration:const InputDecoration(labelText:'6-digit verification code'),onSubmitted:(_)=>_run(false)),
   const SizedBox(height:16),FilledButton(onPressed:_busy?null:()=>_run(false),child:Text(_busy?'Please wait…':'Verify email')),
   TextButton(onPressed:_busy?null:()=>_run(true),child:const Text('Resend verification code')),
   if(_message!=null)Text(_message!),
