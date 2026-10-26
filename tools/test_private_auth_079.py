@@ -9,7 +9,7 @@ owner='11111111-1111-4111-8111-111111111111';u='44444444-4444-4444-8444-44444444
 lease='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';lease2='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 with psycopg.connect(URL,autocommit=True) as c:
  c.execute('alter table auth.users add column email text;create table auth.mfa_factors(user_id uuid,status text);')
- c.execute((ROOT/'tools/migrations/private_auth_079.sql').read_text())
+ c.execute((ROOT/'supabase/migrations/20261026143056_private_trial_invitations_and_recovery_079.sql').read_text())
  c.execute('insert into auth.users(id,email) values(%s,%s),(%s,%s)',(u,'student@example.invalid',other,'other@example.invalid'))
  c.execute('insert into auth.sessions(id,user_id) values(%s,%s)',(sess,u))
  c.execute('set role service_role')

@@ -276,7 +276,6 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
           Text('Access expires: ${_date(user['expiresAt'])}'),
           const Divider(height:28),
           Text('Registered: ${_date(user['createdAt'])}'),
-          Text('Email confirmed: ${user['confirmed']==true?'Yes':'No'}'),
           Text('Last sign-in: ${_date(user['lastSignIn'])}'),
           Text('Last app activity: ${_date(user['lastSeen'])}'),
           Text('Sign-in sessions: ${user['sessionCount'] ?? 0}'),

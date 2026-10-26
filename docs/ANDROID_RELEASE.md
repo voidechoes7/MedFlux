@@ -8,7 +8,7 @@ The canonical application is `com.qynx.qbank`, label `QYNX QBank`.
 Its first permanent release is 0.7.0, versionCode 10. The certificate is pinned
 in `android-release.json`. Increase versionCode for every subsequent release;
 keep the application ID and certificate unchanged. No per-version activities
-or launcher aliases are generated. Screenshots are enabled for owner testing.
+or launcher aliases are generated. Screenshots and supported screen recording are blocked with FLAG_SECURE from 0.7.9 onward, including owner screens.
 
 ## Signing and recovery
 
