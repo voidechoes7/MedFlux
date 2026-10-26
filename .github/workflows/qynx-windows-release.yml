@@ -10,7 +10,8 @@ permissions:
   contents: read
 jobs:
   windows-qbank:
-    runs-on: windows-latest
+    # local_auth_windows 2.0.2 uses the supported VS2022 coroutine toolchain.
+    runs-on: windows-2022
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
