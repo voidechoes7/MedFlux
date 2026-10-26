@@ -18,7 +18,7 @@ with tempfile.TemporaryDirectory() as d:
  p=Path(d)/'source.db';s.download_file(bucket,'Incoming/db.db',str(p));assert hashlib.sha256(p.read_bytes()).hexdigest()==m['sourceSha256']
  c=sqlite3.connect('file:'+str(p)+'?mode=ro',uri=True);row=c.execute('select explanation,mediaName,otherMedias from Questions where id=1310').fetchone();assert row
  obj=json.loads(s.get_object(Bucket=bucket,Key='private/v1/questions/'+qid+'.json')['Body'].read())
- report={'sourceId':1310,'source':Shape().report(row[0]),'converted':Shape().report(obj['explanationHtml']),'attached':row[1:],'exhibits':[],'mutations':0}
+ report={'sourceId':1310,'source':Shape().report(row[0]),'converted':Shape().report(obj['explanationHtml']),'tableShape':re.sub(r'>[^<]+<',lambda match:'>Cell<' if match[0][1:-1].strip() else match[0],re.search(r'<table.*?</table>',row[0],re.S).group(0)),'attached':row[1:],'exhibits':[],'mutations':0}
  for media in obj.get('media',[]):
   h=s.head_object(Bucket=bucket,Key=media['key']);report['exhibits'].append({'id':media['id'],'bytes':h['ContentLength'],'mime':h.get('ContentType')})
  print(json.dumps(report,indent=2))
