@@ -108,7 +108,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
       if (ok && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
         await _storage.delete(key: 'qynx.lock.v1.$id.manual');
         if (!mounted || ticket != _controller.generation ||
-            WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return false;
+            WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) { return false; }
         _controller.unlock(ticket);
         return true;
       }
