@@ -1,5 +1,5 @@
-import 'package:qynx_qbank/src/presentation/forgot_password_page.dart';
-import 'package:qynx_qbank/src/presentation/email_verification_page.dart';
+import 'package:qynx_qbank/src/presentation/key_password_recovery_page.dart';
+import 'package:qynx_qbank/src/presentation/enrollment_gate.dart';
 import 'dart:io';
 import 'package:media_kit/media_kit.dart';
 import 'dart:async';
@@ -129,9 +129,10 @@ class _AccountGateState extends State<_AccountGate> {
           ? const _LoginPage() : const Scaffold(body:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[
             Text('Subscription required · Approval needed'),SizedBox(height:16),CircularProgressIndicator(),
           ])))) : const _LoginPage()
-      : AccessSessionGuard(key:ValueKey('guard-${_session!.user.id}'),api:_guardApi,
+      : EnrollmentGate(key:ValueKey('enrollment-${_session!.user.id}'),api:_guardApi,email:_session!.user.email??'',onSignOut:()=>_leaveAccount('session_closed'),
+        child:AccessSessionGuard(key:ValueKey('guard-${_session!.user.id}'),api:_guardApi,
           onExpired:()=>_leaveAccount('access_required'),onEnded:_leaveAccount,
-          child:ProfileGate(key:ValueKey('profile-${_session!.user.id}'),api:_guardApi,child:QynxHome(key:ValueKey(_session!.user.id))));
+          child:ProfileGate(key:ValueKey('profile-${_session!.user.id}'),api:_guardApi,child:QynxHome(key:ValueKey(_session!.user.id)))));
 }
 
 class _LoginPage extends StatefulWidget {
@@ -165,29 +166,23 @@ class _LoginPageState extends State<_LoginPage> {
         final result = await auth.signUp(
           email: email, password: _password.text);
         if (mounted && result.session == null) {
-          await _verifyEmail(email);
+          setState(()=>_message='Registration is temporarily unavailable. Please contact the QYNX owner.');
         }
       } else {
         await auth.signInWithPassword(
           email: email, password: _password.text);
       }
     } on AuthException catch (error) {
-      if(error.code=='email_not_confirmed'&&mounted){await _verifyEmail(_email.text.trim());}
+      if(error.code=='email_not_confirmed'&&mounted){setState(()=>_message='This older account needs activation by the QYNX owner.');}
       else if (mounted) {
         setState(() => _message =
-          'Check your email, password, and confirmation status.');
+          'Check your email and password.');
       }
     } catch (_) {
       if (mounted) setState(() => _message = 'Unable to connect. Try again.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-  }
-
-  Future<void> _verifyEmail(String email) async {
-    await Navigator.of(context).push<bool>(MaterialPageRoute(builder:(_)=>EmailVerificationPage(email:email,
-      verify:(code)async{final result=await Supabase.instance.client.auth.verifyOTP(email:email,token:code,type:OtpType.email);if(result.session==null)throw const AuthException('Verification did not produce a session.');},
-      resend:()async{await Supabase.instance.client.auth.resend(email:email,type:OtpType.signup);}))); 
   }
 
   @override
@@ -225,7 +220,7 @@ class _LoginPageState extends State<_LoginPage> {
                       style: Theme.of(context).textTheme.headlineSmall),
                     const SizedBox(height: 5),
                     Text(_creating
-                      ? 'Your study history follows your QYNX account.'
+                      ? 'Register, save your recovery key, then request a trial code from the owner.'
                       : 'Continue your question practice.',
                       style: const TextStyle(color: Color(0xFF5E7685))),
                     const SizedBox(height: 23),
@@ -261,7 +256,7 @@ class _LoginPageState extends State<_LoginPage> {
                       child: Text(_busy ? 'Please wait…'
                         : _creating ? 'Create account' : 'Sign in'),
                     ),
-                    if(!_creating) TextButton(onPressed:_busy?null:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>ForgotPasswordPage(initialEmail:_email.text.trim(),send:(email)=>Supabase.instance.client.auth.resetPasswordForEmail(email)))),child:const Text('Forgot password?')),
+                    if(!_creating) TextButton(onPressed:_busy?null:()async{final api=QynxApi(Supabase.instance.client);try{if(mounted)await Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>KeyPasswordRecoveryPage(initialEmail:_email.text.trim(),api:api)));}finally{api.close();}},child:const Text('Forgot password?')),
                     TextButton(
                       onPressed: _busy ? null : () => setState(() {
                         _creating = !_creating; _message = null;

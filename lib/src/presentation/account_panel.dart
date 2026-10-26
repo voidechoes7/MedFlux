@@ -1,3 +1,5 @@
+import 'package:qynx_qbank/src/presentation/enrollment_gate.dart';
+import 'package:qynx_qbank/src/presentation/key_password_recovery_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -16,12 +18,26 @@ class AccountIdentityPanel extends StatelessWidget {
         const SizedBox(width:10),Text('Sign-in & security',style:Theme.of(context).textTheme.titleLarge)]),
       const SizedBox(height:18),const Text('Signed in as',style:TextStyle(fontSize:12)),
       const SizedBox(height:5),SelectableText(user?.email ?? 'No active session',style:const TextStyle(fontWeight:FontWeight.w700)),
-      const SizedBox(height:8),Text(user?.emailConfirmedAt!=null?'Email verified':'Email verification pending'),
+      const SizedBox(height:8),const Text('Account email · email confirmation is not required'),
       const SizedBox(height:14),const Text('Your password is never shown. Your account and study history stay linked when the app updates.'),
       OutlinedButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>DeviceSessionsPage(api:api))),icon:const Icon(Icons.devices_outlined),label:const Text('Devices & sessions')),
       const SizedBox(height:14),OutlinedButton.icon(
-        onPressed:()=>showDialog<void>(context:context,barrierDismissible:false,builder:(_)=>const _PasswordDialog()),
+        onPressed:()async{
+          final transport=QynxApi(Supabase.instance.client);
+          try{
+            final status=await transport.recoveryKeyStatus();
+            if(!context.mounted)return;
+            if(status['exempt']==true){await showDialog<void>(context:context,barrierDismissible:false,builder:(_)=>const _PasswordDialog());}
+            else{await Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>KeyPasswordRecoveryPage(api:transport,initialEmail:user?.email??'')));}
+          }catch(_){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Unable to check recovery. Reconnect and retry.')));}
+          finally{transport.close();}
+        },
         icon:const Icon(Icons.password_rounded),label:const Text('Change password')),
+      OutlinedButton.icon(onPressed:()async{
+        final transport=QynxApi(Supabase.instance.client);
+        try{if(context.mounted)await Navigator.of(context).push(MaterialPageRoute<void>(builder:(page)=>Scaffold(appBar:AppBar(title:const Text('Recovery key')),body:SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.all(20),child:RecoveryKeySetup(api:transport,onReady:()async{Navigator.of(page).pop();}))))));}
+        finally{transport.close();}
+      },icon:const Icon(Icons.key_outlined),label:const Text('Manage student recovery key')),
       OutlinedButton.icon(onPressed:() async {
         final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
           title:const Text('Sign out on all devices?'),content:const Text('All sign-in sessions will be closed. Your study progress is kept.'),
