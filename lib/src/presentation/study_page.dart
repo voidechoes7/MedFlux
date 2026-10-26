@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:qynx_qbank/src/presentation/windows_study_media.dart';
 import 'dart:async';
 import 'package:qynx_qbank/src/presentation/session_results.dart';
 import 'dart:convert';
@@ -946,6 +948,7 @@ class _StreamMediaState extends State<_StreamMedia> {
   @override
   void initState() {
     super.initState();
+    if(Platform.isWindows)return;
     try {
       final player = VideoPlayerController.networkUrl(
         widget.api.mediaUri(widget.blockId, widget.position, widget.mediaId),
@@ -977,6 +980,7 @@ class _StreamMediaState extends State<_StreamMedia> {
 
   @override
   Widget build(BuildContext context) {
+    if(Platform.isWindows)return WindowsStudyMedia(uri:widget.api.mediaUri(widget.blockId,widget.position,widget.mediaId),headers:widget.api.mediaHeaders(),audioOnly:widget.audioOnly);
     if (_failed) return const Text('Media playback unavailable.');
     final player = _player;
     if (!_ready || player == null) return const LinearProgressIndicator();

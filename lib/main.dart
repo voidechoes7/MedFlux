@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:media_kit/media_kit.dart';
 import 'dart:async';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
 import 'package:qynx_qbank/src/presentation/access_session_guard.dart';
@@ -21,6 +23,7 @@ Future<void>? _accessLogout;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if(Platform.isWindows) MediaKit.ensureInitialized();
   final configured = CloudConfig.supabaseUrl.startsWith('https://') &&
       !CloudConfig.supabaseUrl.contains('example.supabase.co') &&
       CloudConfig.publishableKey.startsWith('sb_publishable_') &&
