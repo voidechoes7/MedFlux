@@ -1,0 +1,13 @@
+name: QYNX production Worker regression
+on:
+  pull_request:
+    paths: ['worker/**', '.github/workflows/qynx-worker-production.yml']
+permissions:
+  contents: read
+jobs:
+  worker-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test worker/test/*.test.mjs
