@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+import 'package:qynx_qbank/src/presentation/app_lock_gate.dart';
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -7,6 +9,27 @@ import 'package:qynx_qbank/src/security/app_lock_controller.dart';
 import 'package:qynx_qbank/src/security/account_entry.dart';
 
 void main() {
+  testWidgets('lock hides a nested route and retains its state after unlock', (tester) async {
+    final navigator = GlobalKey<NavigatorState>();
+    final locked = ValueNotifier<bool>(false);
+    await tester.pumpWidget(MaterialApp(home: ValueListenableBuilder<bool>(
+      valueListenable: locked, builder: (_, value, child) => AppLockContent(
+        locked: value, child: child!), child: Navigator(key: navigator,
+          onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => const Text('Home'))))));
+    navigator.currentState!.push(MaterialPageRoute<void>(builder: (_) => const Scaffold(
+      body: TextField(decoration: InputDecoration(labelText: 'Private note')))));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Retain this note');
+    locked.value = true;
+    await tester.pumpAndSettle();
+    expect(find.text('Private note'), findsNothing);
+    expect(find.text('Retain this note'), findsNothing);
+    locked.value = false;
+    await tester.pumpAndSettle();
+    expect(find.text('Retain this note'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    locked.dispose();
+  });
   test('cold start fails closed; background locks only for enabled account', () {
     final lock = AppLockController();
     final first = lock.beginAccount('student');

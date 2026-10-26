@@ -47,6 +47,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   void _changed() { if (mounted) setState(() {}); }
   Future<void> _account(User? user) async {
     _email = user?.email;
+    _localAvailable = false;
     _password.clear();
     _error = null;
     final ticket = _controller.beginAccount(user?.id);
@@ -145,8 +146,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     final locked = _controller.locked;
     return AppLockScope(controller: _controller, settings: _settings,
       child: Stack(fit: StackFit.expand, children: [
-        ExcludeSemantics(excluding: locked, child: TickerMode(enabled: !locked,
-          child: Offstage(offstage: locked, child: widget.child))),
+        AppLockContent(locked: locked, child: widget.child),
         if (locked) PopScope(canPop: false, child: Scaffold(body: SafeArea(child: Center(
           child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420), child: Column(
@@ -182,4 +182,15 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
               ]))))))),
       ]));
   }
+}
+
+/// Keep navigation and study state mounted while removing private paint,
+/// interaction, animation and accessibility output from a locked app.
+class AppLockContent extends StatelessWidget {
+  const AppLockContent({super.key, required this.locked, required this.child});
+  final bool locked;
+  final Widget child;
+  @override Widget build(BuildContext context) => ExcludeSemantics(
+    excluding: locked, child: TickerMode(enabled: !locked,
+      child: Offstage(offstage: locked, child: child)));
 }
