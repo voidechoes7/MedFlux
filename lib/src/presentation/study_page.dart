@@ -204,7 +204,6 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     super.didChangeDependencies();
     if (AppLockScope.maybeOf(context)?.notifier?.locked == true) {
       unawaited(_pauseAndSave());
-      _player?.pause();
     }
   }
 
@@ -974,6 +973,14 @@ class _StreamMediaState extends State<_StreamMedia> {
       });
     } catch (_) {
       _failed = true;
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AppLockScope.maybeOf(context)?.notifier?.locked == true) {
+      unawaited(_player?.pause());
     }
   }
 
