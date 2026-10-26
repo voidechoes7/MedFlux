@@ -1,3 +1,4 @@
+import 'package:qynx_qbank/src/presentation/widgets/study_table_viewport.dart';
 import 'dart:io';
 import 'package:qynx_qbank/src/presentation/windows_study_media.dart';
 import 'dart:async';
@@ -523,14 +524,14 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
   }
 
   Widget _html(String value) => Html(
-    data: value,
+    data: normalizeStudyTables(value),
     onLinkTap:(url,attributes,element)=>_showExhibit(url),
     style:{'body':Style(fontSize:FontSize(16),lineHeight:LineHeight(1.48),color:Theme.of(context).colorScheme.onSurface),
       'a':Style(color:Theme.of(context).colorScheme.primary,textDecoration:TextDecoration.underline),
       '.case-history':Style(backgroundColor:Theme.of(context).colorScheme.surfaceContainerLow,padding:HtmlPaddings.all(12),border:Border(left:BorderSide(color:Theme.of(context).colorScheme.primary,width:3))),
       'h3':Style(fontSize:FontSize(18),fontWeight:FontWeight.w700)},
     extensions: [
-      TagWrapExtension(tagsToWrap:{'table'},builder:(child)=>SingleChildScrollView(scrollDirection:Axis.horizontal,child:child)),
+      TagWrapExtension(tagsToWrap:{'table'},builder:(child)=>StudyTableViewport(child:child)),
       TableHtmlExtension(),
       TagExtension(tagsToExtend: {'img'}, builder: (context) {
         final src = context.attributes['src'] ?? '';

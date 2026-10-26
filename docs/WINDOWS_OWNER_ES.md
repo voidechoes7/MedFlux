@@ -1,17 +1,19 @@
-# QYNX QBank — Windows 0.7.7
+# QYNX QBank — Windows 0.7.8
 
-1. Extrae TODO el ZIP en una carpeta privada y conserva juntos QYNXQBank.exe, las DLL y la carpeta data.
-2. Abre QYNXQBank.exe e inicia sesión con el MISMO correo y contraseña de Android. No crees otra cuenta para migrar.
-3. Tu historial, sesiones, respuestas, notas y marcadores sincronizados pertenecen a tu cuenta. Requiere internet; el banco no viene en el instalador.
-4. Los alumnos tienen solo sus herramientas de estudio. El panel Users · Owner workspace exige tu cuenta de propietario y tu autenticador; el servidor vuelve a comprobar los permisos.
-5. Account → Devices & sessions permite ver sesiones por plataforma y cerrar una, las demás o todas. Cerrar sesión no borra progreso.
-6. Owner workspace → My study progress & recovery recupera tu propio historial. Selecciona una cuenta en Users para recuperar el historial de un alumno.
-7. Owner workspace → Encrypted general backup genera un archivo cifrado con tu verificación MFA reciente. Guárdalo con el selector de archivos. Para abrirlo en una recuperación se necesita tu clave privada protegida y su contraseña entregadas por separado.
+1. Cierra QYNX y ejecuta el instalador QYNX-QBank-0.7.8-Windows-Setup.exe. No requiere privilegios de administrador de Windows.
+2. Abre QYNX QBank desde el acceso directo nuevo. Inicia sesión con el mismo correo y contraseña de Android: tu historial sincronizado pertenece a esa cuenta.
+3. Las próximas versiones del instalador actualizan la misma aplicación. El primer instalador no elimina tu carpeta portátil anterior; deja de abrir esa copia para evitar confundir versiones.
+4. Si QYNXBackup ya está emparejado en esta computadora y cuenta de Windows, no vuelvas a configurarlo. Conserva su carpeta, su emparejamiento y la tarea semanal. El instalador de QBank no los modifica.
+5. Cambiar de computadora, reinstalar Windows, usar otra cuenta de Windows o revocar el emparejamiento sí puede requerir configurar de nuevo la utilidad de respaldos.
+6. Los alumnos usan únicamente su cuenta QYNX. Owner workspace exige tu identidad de propietario y autenticador; el servidor comprueba los permisos otra vez.
+7. Forgot password? solicita un enlace al correo. El registro verifica el código de seis dígitos dentro de QYNX. Ambos flujos requieren las plantillas de correo configuradas por el propietario una sola vez.
+8. Los porcentajes de Study Library indican Accuracy: respuestas correctas entre las calificadas de esa materia. No son el porcentaje del banco completado; ahora la interfaz lo aclara.
 
-QYNXBackup.exe es una utilidad DIFERENTE y exclusiva del propietario para guardar una copia semanal cifrada en Windows. No es el cliente QBank para alumnos. Lee INSTRUCCIONES.txt de ese paquete para emparejarla una vez. La copia semanal requiere Windows encendido, conectado y tu usuario con sesión abierta.
+Account → Devices & sessions permite cerrar sesiones sin borrar el progreso.
+Owner workspace → My study progress & recovery sirve para tu historial; Users permite seleccionar un alumno para su recuperación individual.
+Encrypted general backup conserva el requisito de MFA reciente y cifra para tu clave pública. Guarda la clave privada y su contraseña por separado.
 
-La sesión se conserva mediante el almacenamiento seguro nativo de Windows, separado de las preferencias de apariencia. No hay claves administrativas, claves privadas de respaldo ni bases de preguntas en la distribución. Windows usa un backend nativo de video/audio que envía la autorización al mismo servidor privado.
+La utilidad QYNXBackup.exe es exclusiva del propietario y es distinta del cliente QBank. El respaldo semanal requiere Windows encendido, internet y tu usuario con sesión abierta.
+El instalador conserva las ubicaciones de datos y credenciales de la app. Requiere internet; no distribuye el banco de preguntas ni claves administrativas o privadas.
 
-No borres ni reinicies el progreso al cambiar de plataforma. Guarda/sal de un bloque antes de retomarlo en otro dispositivo y actualiza el dashboard. Evita responder simultáneamente el mismo bloque en dos dispositivos: el servidor conserva una respuesta confirmada por pregunta.
-
-Esta distribución portátil no lleva un certificado comercial de firma Authenticode. Verifica que procede de tu entrega privada de QYNX y conserva el checksum. Las pruebas automatizadas nativas no sustituyen la aceptación con tus cuentas reales en dos dispositivos.
+Esta entrega no cuenta con certificado comercial Authenticode. Recíbela exclusivamente desde tu entrega privada QYNX y conserva el checksum. Las pruebas automatizadas no sustituyen la comprobación de correo real y de sincronización con tus cuentas en dos dispositivos.

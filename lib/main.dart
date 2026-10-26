@@ -1,3 +1,5 @@
+import 'package:qynx_qbank/src/presentation/forgot_password_page.dart';
+import 'package:qynx_qbank/src/presentation/email_verification_page.dart';
 import 'dart:io';
 import 'package:media_kit/media_kit.dart';
 import 'dart:async';
@@ -163,15 +165,15 @@ class _LoginPageState extends State<_LoginPage> {
         final result = await auth.signUp(
           email: email, password: _password.text);
         if (mounted && result.session == null) {
-          setState(() => _message =
-            'Check your email to confirm your account. Return here to sign in.');
+          await _verifyEmail(email);
         }
       } else {
         await auth.signInWithPassword(
           email: email, password: _password.text);
       }
-    } on AuthException {
-      if (mounted) {
+    } on AuthException catch (error) {
+      if(error.code=='email_not_confirmed'&&mounted){await _verifyEmail(_email.text.trim());}
+      else if (mounted) {
         setState(() => _message =
           'Check your email, password, and confirmation status.');
       }
@@ -180,6 +182,12 @@ class _LoginPageState extends State<_LoginPage> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _verifyEmail(String email) async {
+    await Navigator.of(context).push<bool>(MaterialPageRoute(builder:(_)=>EmailVerificationPage(email:email,
+      verify:(code)async{final result=await Supabase.instance.client.auth.verifyOTP(email:email,token:code,type:OtpType.email);if(result.session==null)throw const AuthException('Verification did not produce a session.');},
+      resend:()async{await Supabase.instance.client.auth.resend(email:email,type:OtpType.signup);}))); 
   }
 
   @override
@@ -253,6 +261,7 @@ class _LoginPageState extends State<_LoginPage> {
                       child: Text(_busy ? 'Please wait…'
                         : _creating ? 'Create account' : 'Sign in'),
                     ),
+                    if(!_creating) TextButton(onPressed:_busy?null:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>ForgotPasswordPage(initialEmail:_email.text.trim(),send:(email)=>Supabase.instance.client.auth.resetPasswordForEmail(email)))),child:const Text('Forgot password?')),
                     TextButton(
                       onPressed: _busy ? null : () => setState(() {
                         _creating = !_creating; _message = null;

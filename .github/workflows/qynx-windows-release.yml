@@ -53,9 +53,42 @@ jobs:
           Copy-Item pubspec.lock (Join-Path $release 'dependency-lock.txt')
       - uses: actions/upload-artifact@v4
         with:
-          name: qynx-qbank-windows-0.7.7
+          name: qynx-qbank-windows-0.7.8
           path: build/windows/x64/runner/Release/
           retention-days: 7
+          if-no-files-found: error
+      - name: Build stable per-user Windows installer
+        shell: pwsh
+        env:
+          QYNX_VERSION: '0.7.8'
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $compiler)) { throw 'Official Inno Setup compiler missing on runner.' }
+          & $compiler installer/qynx.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed.' }
+      - name: Verify installer upgrades the same installation and preserves independent backups
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = (Get-ChildItem build/windows-installer/*.exe | Select-Object -First 1).FullName
+          $backup = Join-Path $env:LOCALAPPDATA 'QYNXBackup'
+          New-Item -ItemType Directory -Force $backup | Out-Null
+          $sentinel = Join-Path $backup 'synthetic-ci-preserve.txt'
+          Set-Content $sentinel 'synthetic pairing marker'
+          foreach ($iteration in 1..2) {
+            $process = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
+            if ($process.ExitCode -ne 0) { throw 'Installer failed.' }
+          }
+          $installed = Join-Path $env:LOCALAPPDATA 'Programs/QYNXQBank/QYNXQBank.exe'
+          if (!(Test-Path $installed)) { throw 'Stable application location missing.' }
+          if ((Get-FileHash $installed).Hash -ne (Get-FileHash 'build/windows/x64/runner/Release/QYNXQBank.exe').Hash) { throw 'Installed binary differs from release.' }
+          $entries = @(Get-ChildItem 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall' | Where-Object { $_.PSChildName -eq 'QYNX.QBank.Desktop_is1' })
+          if ($entries.Count -ne 1) { throw 'Expected one stable uninstall identity.' }
+          if ((Get-Content $sentinel) -ne 'synthetic pairing marker') { throw 'Independent backup settings changed.' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qynx-windows-installer-0.7.8
+          path: build/windows-installer/*.exe
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
