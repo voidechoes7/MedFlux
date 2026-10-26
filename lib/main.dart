@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:qynx_qbank/src/presentation/key_password_recovery_page.dart';
 import 'package:qynx_qbank/src/presentation/enrollment_gate.dart';
 import 'dart:io';
@@ -244,7 +245,8 @@ class _LoginPageState extends State<_LoginPage> {
                         prefixIcon: Icon(Icons.lock_outline_rounded)),
                       validator: (v) => v == null || v.isEmpty
                         ? 'Enter your password.' : _creating && v.length<12
-                        ? 'Use at least 12 characters.' : null,
+                        ? 'Use at least 12 characters.' : _creating && utf8.encode(v).length>72
+                        ? 'This password is too long. Use a shorter one.' : null,
                     ),
                     if (_message != null) ...[
                       const SizedBox(height: 15),

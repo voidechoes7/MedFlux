@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
 import 'package:qynx_qbank/src/presentation/enrollment_gate.dart';
@@ -30,7 +31,7 @@ class _KeyPasswordRecoveryPageState extends State<KeyPasswordRecoveryPage> with 
         const Text('Enter the email you registered with and your private recovery key. Your owner approval, study history and trial dates will stay the same. Recovery signs out your other QYNX sessions.'),const SizedBox(height:18),
         TextFormField(controller:_email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Account email'),validator:(v)=>v?.contains('@')==true?null:'Enter your account email.'),const SizedBox(height:12),
         TextFormField(controller:_key,obscureText:true,autocorrect:false,enableSuggestions:false,decoration:const InputDecoration(labelText:'Recovery key'),validator:(v)=>v==null||v.trim().isEmpty?'Enter your saved key.':null),const SizedBox(height:12),
-        TextFormField(controller:_password,obscureText:true,autofillHints:const [AutofillHints.newPassword],decoration:const InputDecoration(labelText:'New password'),validator:(v)=>v!=null&&v.length>=12&&v.length<=256?null:'Use 12 to 256 characters.'),const SizedBox(height:12),
+        TextFormField(controller:_password,obscureText:true,autofillHints:const [AutofillHints.newPassword],decoration:const InputDecoration(labelText:'New password'),validator:(v)=>v!=null&&v.length>=12&&utf8.encode(v).length<=72?null:'Use at least 12 characters. Shorten very long passwords.'),const SizedBox(height:12),
         TextFormField(controller:_confirm,obscureText:true,decoration:const InputDecoration(labelText:'Confirm new password'),validator:(v)=>v==_password.text?null:'Passwords do not match.'),const SizedBox(height:18),
         FilledButton(onPressed:_busy?null:_recover,child:Text(_busy?'Recovering…':'Set new password')),
         const SizedBox(height:12),const Text('This recovery method is for student accounts. Owner accounts retain their separate recovery and authenticator protection.'),

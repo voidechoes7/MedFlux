@@ -293,7 +293,7 @@ class QynxApi {
         'INVALID_TRIAL_CODE'=>'This trial code is invalid, expired, already used, or belongs to another account.',
         'TRIAL_UNAVAILABLE'=>'This account is not eligible for a new trial.',
         'INVALID_RECOVERY_KEY'=>'Check the email and recovery key. If a recovery was interrupted, wait five minutes before retrying.',
-        'INVALID_PASSWORD'=>'Use a password between 12 and 256 characters.',
+        'INVALID_PASSWORD'=>'Use at least 12 characters. If the password is very long, shorten it.',
         'PASSWORD_REJECTED'=>'Your current password was not accepted.',
         'RECOVERY_UNAVAILABLE'=>'This account uses a separate recovery method.',
         'RECOVERY_IN_PROGRESS'=>'A recovery is in progress. Wait five minutes and retry with your recovery key.',

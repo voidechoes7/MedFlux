@@ -64,7 +64,7 @@ export async function recoveryKey(request,user,env,base,fetcher){
 export async function recoverPassword(request,env,base,fetcher){
  const d=await body(request),key=normalizeSecret(d.key,52);
  if(typeof d.email!=='string'||d.email.length>254||!d.email.includes('@')||!key)return {error:'INVALID_RECOVERY_KEY'};
- if(typeof d.password!=='string'||d.password.length<12||d.password.length>256)return {error:'INVALID_PASSWORD'};
+ if(typeof d.password!=='string'||d.password.length<12||new TextEncoder().encode(d.password).length>72)return {error:'INVALID_PASSWORD'};
  const lease=crypto.randomUUID();
  const claim=await rpc('qynx_claim_recovery',{p_email:d.email.trim(),p_hash:await hashSecret('recovery',key),p_owner:env.OWNER_USER_ID,p_lease:lease},env,base,fetcher);
  if(claim.error||!UUID.test(claim.userId??''))return {error:'INVALID_RECOVERY_KEY'};

@@ -70,3 +70,10 @@ test('recovery normalization accepts separators but rejects short codes and requ
  assert.equal(normalizeSecret('a'.repeat(26)+'-'+ 'a'.repeat(26),52),'A'.repeat(52));assert.equal(normalizeSecret('123456',52),null);
  const r=await handle(req('/v1/auth/recover',null,{key:'A'.repeat(5000)}),env,()=>{throw Error('not called');});assert.equal(r.status,400);
 });
+
+test('passwords above Supabase byte limit are rejected before consuming a recovery lease',async()=>{
+ for(const password of ['A'.repeat(73),'é'.repeat(37)]){
+  const calls=[],r=await handle(req('/v1/auth/recover',null,{email:'student@example.invalid',key:'A'.repeat(52),password}),env,upstream(student,calls));
+  assert.equal(r.status,400);assert.deepEqual(await r.json(),{error:'INVALID_PASSWORD'});assert.equal(calls.length,0);
+ }
+});
