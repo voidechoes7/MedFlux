@@ -1,3 +1,4 @@
+import 'app_lock_gate.dart';
 import 'dart:convert';
 import 'package:qynx_qbank/src/domain/access_summary.dart';
 import 'package:qynx_qbank/src/presentation/profile_page.dart';
@@ -890,6 +891,8 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       appBar: AppBar(
         title: Text(titles[_tab]),
         actions: [
+          IconButton(tooltip: 'Lock app', onPressed: AppLockScope.maybeOf(context)?.settings,
+            icon: const Icon(Icons.lock_outline_rounded)),
           IconButton(tooltip: 'Find question',
             onPressed: _busy ? null : _findQuestion,
             icon: const Icon(Icons.manage_search_rounded)),
