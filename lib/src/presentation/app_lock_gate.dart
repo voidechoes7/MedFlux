@@ -171,6 +171,17 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
                     child: Text(_busy ? 'Checking…' : 'Unlock with password')),
                   if (_error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Text(_error!, semanticsLabel: _error, style: TextStyle(color: Theme.of(context).colorScheme.error))),
+                  TextButton(onPressed: _busy ? null : () async {
+                    setState(() { _busy = true; _error = null; });
+                    _password.clear();
+                    try {
+                      await Supabase.instance.client.auth.signOut(scope: SignOutScope.local);
+                    } catch (_) {
+                      if (mounted) setState(() => _error = 'Unable to sign out. Please try again.');
+                    } finally {
+                      if (mounted) setState(() => _busy = false);
+                    }
+                  }, child: const Text('Sign out / recover password')),
                   SwitchListTile(contentPadding: EdgeInsets.zero, value: _controller.enabled,
                     title: const Text('Lock automatically when leaving QYNX'),
                     subtitle: const Text('Applies on this device, including the next app launch.'),
