@@ -18,16 +18,18 @@ class AppLockScope extends InheritedNotifier<AppLockController> {
 
 /// Above the Navigator so dialogs, media and nested routes cannot cover the lock.
 class AppLockGate extends StatefulWidget {
-  const AppLockGate({super.key, required this.child, required this.navigatorKey, this.authentication, this.storage});
+  const AppLockGate({super.key, required this.child, required this.navigatorKey, this.authentication, this.storage, this.client});
   final Widget child;
   final GlobalKey<NavigatorState> navigatorKey;
   final LocalAuthentication? authentication;
   final FlutterSecureStorage? storage;
+  final SupabaseClient? client;
   @override State<AppLockGate> createState() => _AppLockGateState();
 }
 
 class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   final _controller = AppLockController();
+  SupabaseClient get _client => widget.client ?? Supabase.instance.client;
   late final _storage = widget.storage ?? const FlutterSecureStorage();
   late final _local = widget.authentication ?? LocalAuthentication();
   final _password = TextEditingController();
@@ -44,8 +46,8 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _controller.addListener(_changed);
-    _account(Supabase.instance.client.auth.currentUser);
-    _subscription = Supabase.instance.client.auth.onAuthStateChange.listen((event) {
+    _account(_client.auth.currentUser);
+    _subscription = _client.auth.onAuthStateChange.listen((event) {
       if (event.session?.user.id != _controller.userId) _account(event.session?.user);
     }, onError: (Object _) {});
   }
@@ -252,7 +254,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
                     setState(() { _busy = true; _error = null; });
                     _password.clear();
                     try {
-                      await Supabase.instance.client.auth.signOut(scope: SignOutScope.local);
+                      await _client.auth.signOut(scope: SignOutScope.local);
                     } catch (_) {
                       if (mounted) setState(() => _error = 'Unable to sign out. Please try again.');
                     } finally {

@@ -1,4 +1,3 @@
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:flutter/services.dart';
@@ -30,21 +29,20 @@ class TestLocalAuthentication extends LocalAuthentication {
 void main() {
   testWidgets('settings do not lock; lock input survives inactive and can paste', (tester) async {
     FlutterSecureStorage.setMockInitialValues({});
-    SharedPreferences.setMockInitialValues({});
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await Supabase.initialize(url:'https://example.invalid',publishableKey:'public-test-key',
-      authOptions: const FlutterAuthClientOptions(autoRefreshToken:false),
+    final client = SupabaseClient('https://example.invalid','public-test-key',
+      authOptions: const AuthClientOptions(autoRefreshToken:false),
       httpClient: MockClient((request) async => http.Response(jsonEncode({
         'access_token':'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJzdHVkZW50IiwiZXhwIjo0MTAyNDQ0ODAwfQ.test-signature',
         'refresh_token':'test-refresh','token_type':'bearer','expires_in':3600,
         'user':{'id':'student','aud':'authenticated','email':'student@example.invalid','created_at':'2026-10-26T00:00:00Z'},
       }),200)));
-    await Supabase.instance.client.auth.signInWithPassword(email:'student@example.invalid',password:'correct-password');
+    await client.auth.signInWithPassword(email:'student@example.invalid',password:'correct-password');
     final navigator = GlobalKey<NavigatorState>();
     final local = TestLocalAuthentication();
     debugPrint('lock-regression: mount');
     await tester.pumpWidget(MaterialApp(navigatorKey:navigator,
-      builder:(_,child)=>AppLockGate(navigatorKey:navigator,authentication:local,child:child!),
+      builder:(_,child)=>AppLockGate(navigatorKey:navigator,authentication:local,client:client,child:child!),
       home:Builder(builder:(context)=>Scaffold(body:Column(children:[
         TextButton(onPressed:AppLockScope.maybeOf(context)?.settings,child:const Text('Settings')),
         TextButton(onPressed:AppLockScope.maybeOf(context)?.lock,child:const Text('Lock now')),
@@ -81,7 +79,7 @@ void main() {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null);
     await tester.pumpWidget(const SizedBox.shrink());
     debugPrint('lock-regression: dispose');
-    await tester.runAsync(() => Supabase.instance.dispose());
+    await tester.runAsync(client.dispose);
   }, timeout: const Timeout(Duration(seconds:90)));
   testWidgets('lock hides a nested route and retains its state after unlock', (tester) async {
     final navigator = GlobalKey<NavigatorState>();
