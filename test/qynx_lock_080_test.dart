@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:flutter/services.dart';
@@ -79,7 +80,10 @@ void main() {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null);
     await tester.pumpWidget(const SizedBox.shrink());
     debugPrint('lock-regression: dispose');
-    await tester.runAsync(client.dispose);
+    // This pinned SDK awaits a root-zone broadcast cancellation in dispose.
+    // Do not await its completion from a widget test's fake async zone.
+    // All UI assertions above have completed and the widget is unmounted.
+    unawaited(client.dispose());
   }, timeout: const Timeout(Duration(seconds:90)));
   testWidgets('lock hides a nested route and retains its state after unlock', (tester) async {
     final navigator = GlobalKey<NavigatorState>();
