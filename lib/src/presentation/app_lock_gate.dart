@@ -221,7 +221,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     return AppLockScope(controller: _controller, settings: _settings, lock: _lock,
       child: Stack(fit: StackFit.expand, children: [
         AppLockContent(locked: locked, child: widget.child),
-        if (locked) Navigator(pages: [MaterialPage(child: PopScope(canPop: false, child: Scaffold(body: SafeArea(child: Center(
+        if (locked) HeroControllerScope.none(child: Navigator(pages: [MaterialPage(child: PopScope(canPop: false, child: Scaffold(body: SafeArea(child: Center(
           child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420), child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -259,7 +259,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
                     }
                   }, child: const Text('Sign out / recover password')),
                 ],
-              ]))))))))], onDidRemovePage: (_) {}),
+              ]))))))))], onDidRemovePage: (_) {})),
       ]));
   }
 }
