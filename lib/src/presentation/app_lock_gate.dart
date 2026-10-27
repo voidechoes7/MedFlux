@@ -76,7 +76,8 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     if (kIsWeb) { return; }
     try {
       final supported = await _local.isDeviceSupported();
-      final enrolled = await _local.getAvailableBiometrics();
+      final enrolled = defaultTargetPlatform == TargetPlatform.windows
+          ? const <BiometricType>[] : await _local.getAvailableBiometrics();
       if (mounted) { setState(() {
         _localAvailable = defaultTargetPlatform == TargetPlatform.windows ? supported : enrolled.isNotEmpty;
         _biometricNotice = _localAvailable ? null : 'Set up fingerprint or device authentication in your device Settings, then retry.';
