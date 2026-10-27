@@ -81,7 +81,7 @@ void main() {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null);
     await tester.pumpWidget(const SizedBox.shrink());
     debugPrint('lock-regression: dispose');
-    await Supabase.instance.dispose();
+    await tester.runAsync(() => Supabase.instance.dispose());
   }, timeout: const Timeout(Duration(seconds:90)));
   testWidgets('lock hides a nested route and retains its state after unlock', (tester) async {
     final navigator = GlobalKey<NavigatorState>();
