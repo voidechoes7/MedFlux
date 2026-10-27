@@ -77,10 +77,10 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     try {
       final supported = await _local.isDeviceSupported();
       final enrolled = await _local.getAvailableBiometrics();
-      if (mounted) setState(() {
+      if (mounted) { setState(() {
         _localAvailable = supported || enrolled.isNotEmpty;
         _biometricNotice = _localAvailable ? null : 'Set up fingerprint or device authentication in your device Settings, then retry.';
-      });
+      }); }
     } catch (_) {
       if (mounted) setState(() => _biometricNotice = 'Device authentication could not be checked. You can retry or use your QYNX password.');
     }

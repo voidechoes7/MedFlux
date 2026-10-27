@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:flutter/services.dart';
@@ -29,6 +30,7 @@ class TestLocalAuthentication extends LocalAuthentication {
 void main() {
   testWidgets('settings do not lock; lock input survives inactive and can paste', (tester) async {
     FlutterSecureStorage.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({});
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await Supabase.initialize(url:'https://example.invalid',publishableKey:'public-test-key',
       authOptions: const FlutterAuthClientOptions(autoRefreshToken:false),
