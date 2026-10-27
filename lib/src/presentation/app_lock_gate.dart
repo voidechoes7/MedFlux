@@ -209,7 +209,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   @override void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _subscription?.cancel();
-    unawaited(_local.stopAuthentication());
+    if (!kIsWeb) unawaited(_local.stopAuthentication().catchError((Object _) => false));
     _controller.removeListener(_changed);
     _controller.dispose();
     _password.dispose();
