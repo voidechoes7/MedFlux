@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:async';
-import 'dart:io';
+import 'package:http/http.dart' as http;
+import 'package:flutter/foundation.dart';
 import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -10,9 +11,7 @@ class QynxApi {
   QynxApi(this._client);
 
   final SupabaseClient _client;
-  final HttpClient _http = HttpClient()
-    ..connectionTimeout = const Duration(seconds: 15)
-    ..idleTimeout = const Duration(seconds: 30);
+  final http.Client _http = http.Client();
   final _questions = <String, Map<String,dynamic>>{};
   final _images = <String,Uint8List>{};
   DateTime? _leaseUntil;
@@ -47,7 +46,7 @@ class QynxApi {
     _generation++;
     _questions.clear(); _images.clear(); _imageBytes=0; _leaseUntil=null;
   }
-  void close() { clearStudyMemory(); _http.close(force:true); }
+  void close() { clearStudyMemory(); _http.close(); }
   bool get _memoryLive {
     final user=_client.auth.currentUser?.id;
     if(user==null || user!=_memoryUser || _leaseUntil==null || !DateTime.now().isBefore(_leaseUntil!)) {
@@ -187,19 +186,18 @@ class QynxApi {
     final uri = mediaUri(blockId, position, mediaId);
     final client = _http;
     try {
-      final request = await client.getUrl(uri);
-      request.headers.set(HttpHeaders.authorizationHeader,
-          'Bearer ${session.accessToken}');
+      final request = http.Request('GET', uri);
+      request.headers['Authorization'] = 'Bearer ${session.accessToken}';
       if (start != null) {
-        request.headers.set(HttpHeaders.rangeHeader, 'bytes=$start-');
+        request.headers['Range'] = 'bytes=$start-';
       }
-      final response = await request.close().timeout(
+      final response = await client.send(request).timeout(
         const Duration(seconds: 20));
       if (response.statusCode != 200 && response.statusCode != 206) {
         throw const QynxApiException('The media is not available.');
       }
       final bytes = BytesBuilder(copy: false);
-      await for (final chunk in response.timeout(const Duration(seconds: 30))) {
+      await for (final chunk in response.stream.timeout(const Duration(seconds: 30))) {
         bytes.add(chunk);
         if (bytes.length > 5000000) {
           throw const QynxApiException('The media response is too large.');
@@ -251,7 +249,7 @@ class QynxApi {
       try { return await _request('GET',path); }
       on QynxApiException catch(error) {
         if(!error.retryable || attempt>=1) rethrow;
-      } on SocketException { if(attempt>=1) rethrow; }
+      } on http.ClientException { if(attempt>=1) rethrow; }
       on TimeoutException { if(attempt>=1) rethrow; }
       await Future<void>.delayed(const Duration(milliseconds:350));
     }
@@ -269,19 +267,19 @@ class QynxApi {
     int status;
     String body;
     try {
-      final request = await client.openUrl(method, uri);
+      final request = http.Request(method, uri);
       if(session!=null) {
-        request.headers.set(HttpHeaders.authorizationHeader,'Bearer ${session.accessToken}');
+        request.headers['Authorization'] = 'Bearer ${session.accessToken}';
       }
-      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-      request.headers.set('X-Qynx-Platform',Platform.operatingSystem);
+      request.headers['Accept'] = 'application/json';
+      request.headers['X-Qynx-Platform'] = kIsWeb ? 'web' : defaultTargetPlatform.name;
       if (payload != null) {
-        request.headers.contentType = ContentType.json;
-        request.write(jsonEncode(payload));
+        request.headers['Content-Type'] = 'application/json';
+        request.body = jsonEncode(payload);
       }
-      final response = await request.close().timeout(const Duration(seconds: 15));
+      final response = await client.send(request).timeout(const Duration(seconds: 15));
       status = response.statusCode;
-      body = await utf8.decoder.bind(response).join().timeout(
+      body = await utf8.decoder.bind(response.stream).join().timeout(
           const Duration(seconds: 15));
     } finally {
       // Reuse authenticated HTTPS connections; no HTTP disk cache is used.

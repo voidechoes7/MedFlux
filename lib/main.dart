@@ -3,7 +3,7 @@ import 'package:qynx_qbank/src/presentation/app_lock_gate.dart';
 import 'dart:convert';
 import 'package:qynx_qbank/src/presentation/key_password_recovery_page.dart';
 import 'package:qynx_qbank/src/presentation/enrollment_gate.dart';
-import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 import 'dart:async';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
@@ -22,13 +22,14 @@ import 'package:qynx_qbank/src/presentation/qynx_home.dart';
 import 'package:qynx_qbank/src/presentation/theme.dart';
 import 'package:qynx_qbank/src/presentation/widgets/account_navigation.dart';
 
+final _qynxNavigatorKey = GlobalKey<NavigatorState>();
 bool _accessNotice=false;
 String _accessReason='access_required';
 Future<void>? _accessLogout;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  if(Platform.isWindows) MediaKit.ensureInitialized();
+  if(!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) MediaKit.ensureInitialized();
   final configured = CloudConfig.supabaseUrl.startsWith('https://') &&
       !CloudConfig.supabaseUrl.contains('example.supabase.co') &&
       CloudConfig.publishableKey.startsWith('sb_publishable_') &&
@@ -61,11 +62,12 @@ class QynxApp extends StatelessWidget {
     animation: appearance,
     builder: (context, _) => MaterialApp(
     title: 'QYNX QBank',
+    navigatorKey: _qynxNavigatorKey,
     debugShowCheckedModeBanner: false,
     theme: buildNeoTheme(Brightness.light, appearance.dayPalette),
     darkTheme: buildNeoTheme(Brightness.dark, appearance.nightPalette),
     themeMode: appearance.mode,
-    builder: (context, child) => configured ? AppLockGate(child: child!) : child!,
+    builder: (context, child) => configured ? AppLockGate(navigatorKey: _qynxNavigatorKey, child: child!) : child!,
     home: configured
       ? const _AccountGate()
       : const Scaffold(body: Center(child: Text(
@@ -163,10 +165,12 @@ class _LoginPageState extends State<_LoginPage> {
   Future<void> _submit() async {
     if (!_form.currentState!.validate() || _busy) return;
     setState(() { _busy = true; _message = null; });
+    final localLock = AppLockScope.maybeOf(context);
     try {
       final auth = Supabase.instance.client.auth;
       final email = _email.text.trim();
       await enterQynxAccount(auth, email: email, password: _password.text, creating: _creating);
+      await localLock?.authenticated();
     } on AuthException catch (error) {
       if (mounted) setState(() => _message = accountEntryError(error));
     } catch (_) {
