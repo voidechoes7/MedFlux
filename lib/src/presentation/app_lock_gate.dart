@@ -1,13 +1,11 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:qynx_qbank/src/data/cloud_config.dart';
 import 'package:qynx_qbank/src/security/app_lock_controller.dart';
-import 'package:qynx_qbank/src/security/device_auth_notice.dart';
 
 class AppLockScope extends InheritedNotifier<AppLockController> {
   const AppLockScope({super.key, required AppLockController controller,
@@ -39,12 +37,6 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   StreamSubscription<AuthState>? _subscription;
   bool _busy = false;
   bool _localAvailable = false;
-  bool _deviceAvailable = false;
-  bool _settingsOpen = false;
-  DialogRoute<void>? _settingsRoute;
-  int _manualLockRevision = 0;
-  final _dialogRevision = ValueNotifier<int>(0);
-  String? _deviceSuccess;
   String? _biometricNotice;
   GlobalKey<NavigatorState> get _rootNavigator => widget.navigatorKey;
   String? _error;
@@ -62,25 +54,10 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     }, onError: (Object _) {});
   }
 
-  void _update(VoidCallback change) {
-    if (!mounted) return;
-    setState(change);
-    _dialogRevision.value++;
-  }
-  void _changed() { _update(() {}); }
+  void _changed() { if (mounted) setState(() {}); }
   Future<void> _account(User? user) async {
-    final previousSettings = _settingsRoute;
-    _settingsRoute = null;
-    _settingsOpen = false;
-    if (previousSettings != null && previousSettings.isActive) {
-      _rootNavigator.currentState?.removeRoute(previousSettings);
-    }
     _email = user?.email;
     _localAvailable = false;
-    _deviceAvailable = false;
-    _biometricNotice = null;
-    _deviceSuccess = null;
-    if (_busy && !kIsWeb) unawaited(_local.stopAuthentication().catchError((Object _) => false));
     _password.clear();
     _error = null;
     final ticket = _controller.beginAccount(user?.id);
@@ -121,22 +98,16 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
 
   Future<void> _checkBiometrics() async {
     if (kIsWeb) { return; }
-    final ticket = _controller.generation;
     try {
       final supported = await _local.isDeviceSupported();
       final enrolled = defaultTargetPlatform == TargetPlatform.windows
           ? const <BiometricType>[] : await _local.getAvailableBiometrics();
-      if (mounted && ticket == _controller.generation) { _update(() {
-        _deviceAvailable = supported;
+      if (mounted) { setState(() {
         _localAvailable = defaultTargetPlatform == TargetPlatform.windows ? supported : enrolled.isNotEmpty;
-        _biometricNotice = _localAvailable ? null : supported
-          ? 'No enrolled biometrics are currently available. You can use your device screen lock or your QYNX password.'
-          : 'Set up a fingerprint or screen lock in your device Settings, then retry. Your QYNX password remains available.';
+        _biometricNotice = _localAvailable ? null : 'Set up fingerprint or device authentication in your device Settings, then retry.';
       }); }
-    } on LocalAuthException catch (error) {
-      if (ticket == _controller.generation) _update(() => _biometricNotice = deviceAuthNotice(error.code));
     } catch (_) {
-      if (ticket == _controller.generation) _update(() => _biometricNotice = 'Device authentication could not be checked. You can retry or use your QYNX password.');
+      if (mounted) setState(() => _biometricNotice = 'Device authentication could not be checked. You can retry or use your QYNX password.');
     }
   }
 
@@ -150,12 +121,12 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     }
   }
 
-  Future<bool> _foregroundAfterDialog({bool waitForResume = false}) async {
-    for (var attempt = 0; attempt < 60; attempt++) {
+  Future<bool> _foregroundAfterDialog() async {
+    for (var attempt = 0; attempt < 20; attempt++) {
       if (!mounted) return false;
       final state = WidgetsBinding.instance.lifecycleState;
       if (state == AppLifecycleState.resumed) return true;
-      if (!waitForResume && (state == AppLifecycleState.hidden || state == AppLifecycleState.paused || state == AppLifecycleState.detached)) return false;
+      if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused || state == AppLifecycleState.detached) return false;
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
     return false;
@@ -174,61 +145,43 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     }
   }
 
-  Future<bool> _authenticate({required bool local, bool unlock = true, bool deviceCredential = false}) async {
+  Future<bool> _authenticate({required bool local}) async {
     if (_busy || !_controller.ready) return false;
     final ticket = _controller.generation;
-    final wasLocked = _controller.locked;
-    final manualRevision = _manualLockRevision;
     final id = _controller.userId;
     final email = _email;
     final password = _password.text;
     _password.clear();
-    _update(() { _busy = true; _error = null; _deviceSuccess = null; });
+    setState(() { _busy = true; _error = null; });
     bool ok = false;
     try {
       if (local) {
-        if (kIsWeb) return false;
-        FocusManager.instance.primaryFocus?.unfocus();
-        // Let text-selection/keyboard overlays close before showing native UI.
-        await WidgetsBinding.instance.endOfFrame;
-        if (!await _foregroundAfterDialog() || ticket != _controller.generation) return false;
         ok = await _local.authenticate(localizedReason: 'Unlock QYNX on this device',
-          biometricOnly: !deviceCredential && defaultTargetPlatform != TargetPlatform.windows,
-          persistAcrossBackgrounding: true);
+          biometricOnly: !(!kIsWeb && defaultTargetPlatform == TargetPlatform.windows), persistAcrossBackgrounding: false);
       } else if (id != null && email != null && password.isNotEmpty) {
         ok = await _verifyPassword(password, id, email);
       }
       if (!mounted || ticket != _controller.generation) return false;
-      if (ok && await _foregroundAfterDialog(waitForResume: local)) {
-        if (!mounted || ticket != _controller.generation) return false;
-        if (!unlock) {
-          // A native prompt may background the activity on some Android phones.
-          // Restore only a previously unlocked session, after verified auth.
-          if (!wasLocked && manualRevision == _manualLockRevision) _controller.unlock(ticket);
-          _update(() => _deviceSuccess = deviceCredential || defaultTargetPlatform == TargetPlatform.windows
-              ? 'Device authentication verified.' : 'Biometrics verified.');
-          return true;
-        }
+      if (ok && await _foregroundAfterDialog()) {
         await _storage.delete(key: 'qynx.lock.v1.$id.manual');
         if (!mounted || ticket != _controller.generation ||
             WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) { return false; }
         _controller.unlock(ticket);
         return true;
       }
-      _update(() => _error = ok ? 'Return to QYNX and try again. Authentication did not unlock a background session.' : 'Authentication was not completed. Try again or use your QYNX password.');
-    } on LocalAuthException catch (error) {
-      if (ticket == _controller.generation) _update(() => _error = deviceAuthNotice(error.code));
+      setState(() => _error = 'App remains locked. Try again or use your QYNX password.');
+    } on LocalAuthException catch (_) {
+      if (mounted) setState(() => _error = 'Device authentication is unavailable or was cancelled. Check enrolled fingerprints in Settings, or unlock with your password.');
     } catch (_) {
-      if (ticket == _controller.generation) _update(() => _error = 'Unable to authenticate. Check your password and connection, or retry device authentication.');
+      if (mounted) setState(() => _error = 'Unable to unlock. Check your password and connection, or try device authentication.');
     } finally {
-      _update(() => _busy = false);
+      if (mounted) setState(() => _busy = false);
     }
     return false;
   }
 
   Future<void> _lock() async {
     // Persist manual locks as well: restarting the app must not bypass them.
-    _manualLockRevision++;
     _controller.lock();
     try {
       await _storage.write(key: '$_preferenceKey.manual', value: 'true');
@@ -237,62 +190,34 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _openDeviceSettings() async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android || _busy) return;
-    try {
-      await const MethodChannel('qynx/device_settings').invokeMethod<void>('open');
-    } catch (_) {
-      _update(() => _error = 'Open your phone Settings → Security to manage fingerprints and screen lock.');
-    }
-  }
-
   Future<void> _settings() async {
     final context = _rootNavigator.currentState?.overlay?.context;
-    if (context == null || _busy || _settingsOpen) return;
-    _settingsOpen = true;
-    final ticket = _controller.generation;
-    _update(() { _error = null; _deviceSuccess = null; });
-    try {
-      await _checkBiometrics();
-      if (!context.mounted || ticket != _controller.generation) return;
-      final route = DialogRoute<void>(context: context, barrierDismissible: false,
-        builder: (dialog) => ValueListenableBuilder<int>(valueListenable: _dialogRevision,
-          builder: (dialog, _, child) => AlertDialog(
-            title: const Text('App lock & biometrics'),
-            content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(kIsWeb ? 'This browser uses your QYNX password for the local lock.'
-                : defaultTargetPlatform == TargetPlatform.windows
-                  ? 'Use Windows Hello when configured. Your QYNX password remains available.'
-                  : 'Use a fingerprint enrolled for apps. Device PIN or screen lock is an alternative; your QYNX password remains available.'),
-              if (_biometricNotice != null) Text(_biometricNotice!),
-              if (!kIsWeb) TextButton(onPressed: _busy ? null : () => _authenticate(local: true, unlock: false),
-                child: Text(_busy ? 'Checking device…' : 'Test device authentication')),
-              if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
-                TextButton(onPressed: _busy ? null : () => _authenticate(local: true, unlock: false, deviceCredential: true),
-                  child: const Text('Test fingerprint or device PIN')),
-              if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
-                TextButton(onPressed: _busy ? null : _openDeviceSettings,
-                  child: const Text('Open fingerprint settings')),
-              if (!kIsWeb) TextButton(onPressed: _busy ? null : _checkBiometrics,
-                child: const Text('Check device again')),
-              SwitchListTile(value: _controller.enabled,
-                title: const Text('Lock when minimized or in background'),
-                onChanged: _busy ? null : (value) async {
-                  if (value && !kIsWeb && (_localAvailable || _deviceAvailable)) {
-                    if (!await _authenticate(local: true, unlock: false, deviceCredential: !_localAvailable)) return;
-                  }
-                  await _setEnabled(value);
-                }),
-              if (_deviceSuccess != null) Text(_deviceSuccess!, semanticsLabel: _deviceSuccess),
-              if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(dialog).colorScheme.error)),
-            ])),
-            actions: [TextButton(onPressed: _busy ? null : () => Navigator.pop(dialog), child: const Text('Done'))],
-          )));
-      _settingsRoute = route;
-      await _rootNavigator.currentState!.push(route);
-    } finally {
-      if (ticket == _controller.generation) { _settingsOpen = false; _settingsRoute = null; }
-    }
+    if (context == null || _busy) return;
+    await _checkBiometrics();
+    if (!context.mounted) return;
+    await showDialog<void>(context: context, builder: (dialog) => StatefulBuilder(
+      builder: (dialog, update) => AlertDialog(
+        title: const Text('App lock & biometrics'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(kIsWeb ? 'This browser uses your QYNX password for the local lock. Native fingerprint authentication is available in the Android app.' : 'Use your enrolled fingerprint or Windows Hello. Your QYNX password remains available.'),
+          if (_biometricNotice != null) Text(_biometricNotice!),
+          if (!kIsWeb) TextButton(onPressed: () async {
+            final ok = await _authenticate(local: true);
+            if (dialog.mounted) update(() {});
+            if (!ok && dialog.mounted) ScaffoldMessenger.of(dialog).showSnackBar(SnackBar(content: Text(_error ?? 'Device authentication is unavailable.')));
+          }, child: const Text('Test device authentication')),
+          SwitchListTile(value: _controller.enabled, title: const Text('Lock when minimized or in background'),
+            onChanged: (value) async {
+              if (value && !kIsWeb && _localAvailable) {
+                if (!await _authenticate(local: true)) { if (dialog.mounted) update(() {}); return; }
+              }
+              await _setEnabled(value);
+              if (dialog.mounted) update(() {});
+            }),
+          if (_error != null) Text(_error!),
+        ]),
+        actions: [TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Done'))],
+      )));
   }
 
   Future<void> _setEnabled(bool value) async {
@@ -313,7 +238,6 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     _controller.removeListener(_changed);
     _controller.dispose();
     _password.dispose();
-    _dialogRevision.dispose();
     super.dispose();
   }
 
@@ -337,9 +261,6 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
                   if (!kIsWeb) FilledButton.icon(onPressed: _busy ? null : () => _authenticate(local: true),
                     icon: Icon((!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) ? Icons.security : Icons.fingerprint),
                     label: Text((!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) ? 'Unlock with Windows Hello' : 'Unlock with biometrics')),
-                  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) TextButton(
-                    onPressed: _busy ? null : () => _authenticate(local: true, deviceCredential: true),
-                    child: const Text('Unlock with fingerprint or device PIN')),
                   if (_biometricNotice != null) Text(_biometricNotice!),
                   if (!kIsWeb) TextButton(onPressed: _busy ? null : _checkBiometrics, child: const Text('Check biometrics again')),
                   const SizedBox(height: 16),
@@ -379,4 +300,3 @@ class AppLockContent extends StatelessWidget {
       child: TickerMode(enabled: !locked,
         child: Offstage(offstage: locked, child: child))));
 }
-

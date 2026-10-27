@@ -3,7 +3,6 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:qynx_qbank/src/presentation/app_lock_gate.dart';
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,7 +11,6 @@ import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:qynx_qbank/src/security/app_lock_controller.dart';
 import 'package:qynx_qbank/src/security/account_entry.dart';
-import 'package:qynx_qbank/src/security/device_auth_notice.dart';
 
 class MemoryPkceStorage extends GotrueAsyncStorage {
   final values = <String,String>{};
@@ -23,106 +21,13 @@ class MemoryPkceStorage extends GotrueAsyncStorage {
 
 class TestLocalAuthentication extends LocalAuthentication {
   int prompts = 0;
-  int enrollmentChecks = 0;
-  bool supported = true;
-  List<BiometricType> enrolled = [BiometricType.fingerprint];
-  final biometricOnlyCalls = <bool>[];
-  final persistentCalls = <bool>[];
-  Future<bool> Function()? nextPrompt;
-  int cancellations = 0;
-  @override Future<bool> isDeviceSupported() async => supported;
-  @override Future<List<BiometricType>> getAvailableBiometrics() async { enrollmentChecks++; return enrolled; }
-  @override Future<bool> authenticate({required String localizedReason, Iterable<dynamic> authMessages = const [], bool biometricOnly = false, bool sensitiveTransaction = true, bool persistAcrossBackgrounding = false}) async {
-    prompts++; biometricOnlyCalls.add(biometricOnly); persistentCalls.add(persistAcrossBackgrounding);
-    return nextPrompt == null ? true : await nextPrompt!();
-  }
-  @override Future<bool> stopAuthentication() async { cancellations++; return true; }
+  @override Future<bool> isDeviceSupported() async => true;
+  @override Future<List<BiometricType>> getAvailableBiometrics() async => [BiometricType.fingerprint];
+  @override Future<bool> authenticate({required String localizedReason, Iterable<dynamic> authMessages = const [], bool biometricOnly = false, bool sensitiveTransaction = true, bool persistAcrossBackgrounding = false}) async { prompts++; return true; }
+  @override Future<bool> stopAuthentication() async => true;
 }
 
 void main() {
-  for (final platform in [TargetPlatform.android, TargetPlatform.windows]) {
-    testWidgets('owner and student share native authentication on $platform; interruption and PIN fallback', (tester) async {
-      debugDefaultTargetPlatformOverride = platform;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      FlutterSecureStorage.setMockInitialValues({});
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      var account = 'owner';
-      final client = SupabaseClient('https://example.invalid', 'public-test-key',
-        authOptions: const AuthClientOptions(autoRefreshToken: false),
-        httpClient: MockClient((request) async => http.Response(jsonEncode({
-          'access_token': 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJzdHVkZW50IiwiZXhwIjo0MTAyNDQ0ODAwfQ.test-signature',
-          'refresh_token': 'test-refresh', 'token_type': 'bearer', 'expires_in': 3600,
-          'user': {'id': account, 'aud': 'authenticated', 'email': '$account@example.invalid',
-            'created_at': '2026-10-27T00:00:00Z', 'app_metadata': {'role': account}},
-        }), 200)));
-      final local = TestLocalAuthentication();
-      final navigator = GlobalKey<NavigatorState>();
-      await client.auth.signInWithPassword(email: 'owner@example.invalid', password: 'test-password');
-      await tester.pumpWidget(MaterialApp(navigatorKey: navigator,
-        builder: (_, child) => AppLockGate(navigatorKey: navigator, authentication: local, client: client, child: child!),
-        home: Builder(builder: (context) => Scaffold(body: Column(children: [
-          TextButton(onPressed: AppLockScope.maybeOf(context)?.settings, child: const Text('Settings')),
-          TextButton(onPressed: AppLockScope.maybeOf(context)?.lock, child: const Text('Lock now')),
-        ])))));
-      await tester.pumpAndSettle();
-      for (final role in ['owner', 'student']) {
-        if (role == 'student') {
-          await client.auth.signOut(scope: SignOutScope.local); await tester.pumpAndSettle();
-          account = 'student';
-          await client.auth.signInWithPassword(email: 'student@example.invalid', password: 'test-password');
-          await tester.pumpAndSettle();
-        }
-        await tester.tap(find.text('Settings')); await tester.pumpAndSettle();
-        final prompt = Completer<bool>(); local.nextPrompt = () => prompt.future;
-        final before = local.prompts;
-        await tester.tap(find.text('Test device authentication')); await tester.pump(); await tester.pump();
-        expect(local.prompts, before + 1);
-        expect(find.text('Checking device…'), findsOneWidget);
-        expect(tester.widget<TextButton>(find.widgetWithText(TextButton, 'Done')).onPressed, isNull);
-        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive); await tester.pump();
-        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed); await tester.pump();
-        prompt.complete(true); await tester.pumpAndSettle();
-        expect(local.persistentCalls.last, isTrue);
-        expect(local.biometricOnlyCalls.last, platform != TargetPlatform.windows);
-        expect(find.text(platform == TargetPlatform.windows ? 'Device authentication verified.' : 'Biometrics verified.'), findsOneWidget);
-        expect(find.text('QYNX is locked'), findsNothing);
-        local.nextPrompt = null;
-        if (platform == TargetPlatform.android) {
-          local.enrolled = [];
-          await tester.ensureVisible(find.text('Check device again'));
-          await tester.tap(find.text('Check device again')); await tester.pumpAndSettle();
-          expect(find.textContaining('No enrolled biometrics'), findsOneWidget);
-          await tester.ensureVisible(find.text('Test fingerprint or device PIN'));
-          await tester.tap(find.text('Test fingerprint or device PIN')); await tester.pumpAndSettle();
-          expect(local.biometricOnlyCalls.last, isFalse);
-          expect(find.text('Device authentication verified.'), findsOneWidget);
-          local.enrolled = [BiometricType.weak];
-        }
-        await tester.tap(find.text('Done')); await tester.pumpAndSettle();
-      }
-      if (platform == TargetPlatform.windows) expect(local.enrollmentChecks, 0);
-      await tester.tap(find.text('Lock now')); await tester.pumpAndSettle();
-      local.nextPrompt = () async => throw const LocalAuthException(code: LocalAuthExceptionCode.biometricLockout);
-      await tester.tap(find.text(platform == TargetPlatform.windows ? 'Unlock with Windows Hello' : 'Unlock with biometrics'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('reactivate biometrics'), findsOneWidget);
-      expect(find.text('QYNX is locked'), findsOneWidget);
-      local.nextPrompt = null;
-      await tester.tap(find.text(platform == TargetPlatform.windows ? 'Unlock with Windows Hello' : 'Unlock with fingerprint or device PIN'));
-      await tester.pumpAndSettle();
-      expect(find.text('QYNX is locked'), findsNothing);
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox.shrink());
-      unawaited(client.dispose());
-    });
-  }
-  test('device notices distinguish cancellation, enrollment and lockout', () {
-    expect(deviceAuthNotice(LocalAuthExceptionCode.userCanceled), contains('cancelled'));
-    expect(deviceAuthNotice(LocalAuthExceptionCode.noBiometricsEnrolled), contains('enrolled'));
-    expect(deviceAuthNotice(LocalAuthExceptionCode.noCredentialsSet), contains('No device screen lock'));
-    expect(deviceAuthNotice(LocalAuthExceptionCode.temporaryLockout), contains('temporarily locked'));
-    expect(deviceAuthNotice(LocalAuthExceptionCode.uiUnavailable), contains('foreground'));
-  });
   testWidgets('settings do not lock; lock input survives inactive and can paste', (tester) async {
     FlutterSecureStorage.setMockInitialValues({});
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -267,4 +172,3 @@ void main() {
     auth.dispose();
   });
 }
-

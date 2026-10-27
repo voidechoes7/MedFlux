@@ -66,14 +66,14 @@ def run():
                 path = root / (identifier + Path(entry['key']).suffix)
                 path.write_bytes(data)
                 result['sha256'] = hashlib.sha256(data).hexdigest()
-                probe = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=format_name,duration:stream=codec_type,codec_name,profile,pix_fmt,width,height,duration,nb_frames', '-of', 'json', str(path)], capture_output=True, text=True, timeout=30)
+                probe = subprocess.run(['ffprobe', '-protocol_whitelist', 'file,pipe', '-v', 'error', '-show_entries', 'format=format_name,duration:stream=codec_type,codec_name,profile,pix_fmt,width,height,duration,nb_frames', '-of', 'json', str(path)], capture_output=True, text=True, timeout=30)
                 if probe.returncode:
                     result['status'] = 'invalidContainerOrIncompleteFile'
                 else:
                     metadata = json.loads(probe.stdout)
                     result['streams'] = metadata.get('streams', [])
                     result['duration'] = metadata.get('format', {}).get('duration')
-                    decode = subprocess.run(['ffmpeg', '-v', 'error', '-xerror', '-i', str(path), '-map', '0:v:0?', '-map', '0:a:0?', '-f', 'null', '-'], capture_output=True, timeout=60)
+                    decode = subprocess.run(['ffmpeg', '-nostdin', '-protocol_whitelist', 'file,pipe', '-v', 'error', '-xerror', '-i', str(path), '-map', '0:v:0?', '-map', '0:a:0?', '-f', 'null', '-'], capture_output=True, timeout=60)
                     result['status'] = ('imagePlaceholder' if not str(entry.get('mime', '')).startswith(('video/', 'audio/')) else 'decodes') if decode.returncode == 0 and result['streams'] else 'decodeFailure'
                 item['media'].append(result)
             report['matchedQuestions'].append(item)

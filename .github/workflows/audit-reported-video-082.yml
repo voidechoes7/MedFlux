@@ -15,6 +15,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install 'boto3>=1.35,<2'
+      - name: Install media decoders
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
       - name: Inspect uploaded media without modifications or exporting content
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
