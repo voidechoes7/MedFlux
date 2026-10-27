@@ -183,7 +183,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
           }, child: const Text('Test device authentication')),
           SwitchListTile(value: _controller.enabled, title: const Text('Lock when minimized or in background'),
             onChanged: (value) async {
-              if (value && !kIsWeb) {
+              if (value && !kIsWeb && _localAvailable) {
                 if (!await _authenticate(local: true)) { if (dialog.mounted) update(() {}); return; }
               }
               await _setEnabled(value);
