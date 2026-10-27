@@ -23,7 +23,7 @@ class TestLocalAuthentication extends LocalAuthentication {
   int prompts = 0;
   @override Future<bool> isDeviceSupported() async => true;
   @override Future<List<BiometricType>> getAvailableBiometrics() async => [BiometricType.fingerprint];
-  @override Future<bool> authenticate({required String localizedReason, Iterable<AuthMessages> authMessages = const [], bool biometricOnly = false, bool sensitiveTransaction = true, bool persistAcrossBackgrounding = false}) async { prompts++; return true; }
+  @override Future<bool> authenticate({required String localizedReason, Iterable<dynamic> authMessages = const [], bool biometricOnly = false, bool sensitiveTransaction = true, bool persistAcrossBackgrounding = false}) async { prompts++; return true; }
   @override Future<bool> stopAuthentication() async => true;
 }
 
