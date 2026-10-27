@@ -91,7 +91,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     // Do not erase input or relock merely because one of these overlays opens.
     if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
-      if (!_busy) _password.clear();
+      if (!_busy) { _password.clear(); }
       _controller.background();
     }
   }
