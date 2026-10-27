@@ -165,10 +165,12 @@ class _LoginPageState extends State<_LoginPage> {
   Future<void> _submit() async {
     if (!_form.currentState!.validate() || _busy) return;
     setState(() { _busy = true; _message = null; });
+    final localLock = AppLockScope.maybeOf(context);
     try {
       final auth = Supabase.instance.client.auth;
       final email = _email.text.trim();
       await enterQynxAccount(auth, email: email, password: _password.text, creating: _creating);
+      await localLock?.authenticated();
     } on AuthException catch (error) {
       if (mounted) setState(() => _message = accountEntryError(error));
     } catch (_) {

@@ -9,9 +9,10 @@ import 'package:qynx_qbank/src/security/app_lock_controller.dart';
 
 class AppLockScope extends InheritedNotifier<AppLockController> {
   const AppLockScope({super.key, required AppLockController controller,
-    required this.settings, required this.lock, required super.child}) : super(notifier: controller);
+    required this.settings, required this.lock, required this.authenticated, required super.child}) : super(notifier: controller);
   final VoidCallback settings;
   final VoidCallback lock;
+  final Future<void> Function() authenticated;
   static AppLockScope? maybeOf(BuildContext context) =>
     context.dependOnInheritedWidgetOfExactType<AppLockScope>();
 }
@@ -40,6 +41,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   GlobalKey<NavigatorState> get _rootNavigator => widget.navigatorKey;
   String? _error;
   String? _email;
+  String? _justAuthenticated;
   String get _preferenceKey => 'qynx.lock.v1.${_controller.userId}';
 
   @override void initState() {
@@ -59,7 +61,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     _password.clear();
     _error = null;
     final ticket = _controller.beginAccount(user?.id);
-    if (user == null) return;
+    if (user == null) { _justAuthenticated = null; return; }
     try {
       final enabled = await _storage.read(key: _preferenceKey) == 'true';
       final manuallyLocked = await _storage.read(key: '$_preferenceKey.manual') == 'true';
@@ -67,10 +69,29 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
 
       _controller.loaded(ticket, enabled);
       if (manuallyLocked) _controller.lock();
+      if (_justAuthenticated == user.id) await _authenticated();
       await _checkBiometrics();
     } catch (_) {
       // A missing biometric device must not prevent password unlock.
       if (mounted) _controller.loaded(ticket, true);
+    }
+  }
+
+  // Called only after the sign-in form has completed server authentication.
+  // Restoring a saved session never calls this and still requires local unlock.
+  Future<void> _authenticated() async {
+    final id = _client.auth.currentUser?.id;
+    if (id == null) return;
+    _justAuthenticated = id;
+    if (_controller.userId != id || !_controller.ready) return;
+    final ticket = _controller.generation;
+    try {
+      await _storage.delete(key: 'qynx.lock.v1.$id.manual');
+      if (!mounted || ticket != _controller.generation || _client.auth.currentUser?.id != id) return;
+      _justAuthenticated = null;
+      _controller.unlock(ticket);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Sign-in succeeded. Unlock to continue.');
     }
   }
 
@@ -221,7 +242,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
 
   @override Widget build(BuildContext context) {
     final locked = _controller.locked;
-    return AppLockScope(controller: _controller, settings: _settings, lock: _lock,
+    return AppLockScope(controller: _controller, settings: _settings, lock: _lock, authenticated: _authenticated,
       child: Stack(fit: StackFit.expand, children: [
         AppLockContent(locked: locked, child: widget.child),
         if (locked) HeroControllerScope.none(child: Navigator(pages: [MaterialPage(child: PopScope(canPop: false, child: Scaffold(body: SafeArea(child: Center(

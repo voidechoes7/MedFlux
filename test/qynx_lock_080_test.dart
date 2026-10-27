@@ -41,13 +41,16 @@ void main() {
     await client.auth.signInWithPassword(email:'student@example.invalid',password:'correct-password');
     final navigator = GlobalKey<NavigatorState>();
     final local = TestLocalAuthentication();
+    late Future<void> Function() completeSignIn;
     debugPrint('lock-regression: mount');
     await tester.pumpWidget(MaterialApp(navigatorKey:navigator,
       builder:(_,child)=>AppLockGate(navigatorKey:navigator,authentication:local,client:client,child:child!),
-      home:Builder(builder:(context)=>Scaffold(body:Column(children:[
+      home:Builder(builder:(context) {
+        completeSignIn = AppLockScope.maybeOf(context)!.authenticated;
+        return Scaffold(body:Column(children:[
         TextButton(onPressed:AppLockScope.maybeOf(context)?.settings,child:const Text('Settings')),
         TextButton(onPressed:AppLockScope.maybeOf(context)?.lock,child:const Text('Lock now')),
-      ])))));
+      ]))); })));
     await tester.pumpAndSettle();
     debugPrint('lock-regression: settings');
     await tester.tap(find.text('Settings'));await tester.pumpAndSettle();
@@ -79,6 +82,14 @@ void main() {
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,contains('paste-password'));
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null);
     await tester.pumpWidget(const SizedBox.shrink());
+    debugPrint('lock-regression: verified sign-in must not relock');
+    await client.auth.signOut(scope: SignOutScope.local);
+    await tester.pumpAndSettle();
+    await client.auth.signInWithPassword(email:'student@example.invalid',password:'correct-password');
+    await completeSignIn();
+    await tester.pumpAndSettle();
+    expect(find.text('QYNX is locked'),findsNothing);
+    expect(client.auth.currentUser?.id,'student');
     debugPrint('lock-regression: dispose');
     // This pinned SDK awaits a root-zone broadcast cancellation in dispose.
     // Do not await its completion from a widget test's fake async zone.
