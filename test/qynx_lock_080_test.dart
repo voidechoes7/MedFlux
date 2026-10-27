@@ -1,3 +1,6 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:local_auth/local_auth.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:qynx_qbank/src/presentation/app_lock_gate.dart';
 import 'dart:convert';
@@ -15,7 +18,53 @@ class MemoryPkceStorage extends GotrueAsyncStorage {
   @override Future<void> removeItem({required String key}) async { values.remove(key); }
 }
 
+class TestLocalAuthentication extends LocalAuthentication {
+  int prompts = 0;
+  @override Future<bool> isDeviceSupported() async => true;
+  @override Future<List<BiometricType>> getAvailableBiometrics() async => [BiometricType.fingerprint];
+  @override Future<bool> authenticate({required String localizedReason, Iterable<AuthMessages> authMessages = const [], bool biometricOnly = false, bool sensitiveTransaction = true, bool persistAcrossBackgrounding = false}) async { prompts++; return true; }
+  @override Future<bool> stopAuthentication() async => true;
+}
+
 void main() {
+  testWidgets('settings do not lock; lock input survives inactive and can paste', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await Supabase.initialize(url:'https://example.invalid',publishableKey:'public-test-key',
+      authOptions: const FlutterAuthClientOptions(autoRefreshToken:false),
+      httpClient: MockClient((request) async => http.Response(jsonEncode({
+        'access_token':'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJzdHVkZW50IiwiZXhwIjo0MTAyNDQ0ODAwfQ.test-signature',
+        'refresh_token':'test-refresh','token_type':'bearer','expires_in':3600,
+        'user':{'id':'student','aud':'authenticated','email':'student@example.invalid','created_at':'2026-10-26T00:00:00Z'},
+      }),200)));
+    await Supabase.instance.client.auth.signInWithPassword(email:'student@example.invalid',password:'correct-password');
+    final navigator = GlobalKey<NavigatorState>();
+    final local = TestLocalAuthentication();
+    await tester.pumpWidget(MaterialApp(navigatorKey:navigator,
+      builder:(_,child)=>AppLockGate(navigatorKey:navigator,authentication:local,child:child!),
+      home:Builder(builder:(context)=>Scaffold(body:Column(children:[
+        TextButton(onPressed:AppLockScope.maybeOf(context)?.settings,child:const Text('Settings')),
+        TextButton(onPressed:AppLockScope.maybeOf(context)?.lock,child:const Text('Lock now')),
+      ])))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));await tester.pumpAndSettle();
+    expect(find.text('App lock & biometrics'),findsOneWidget);
+    expect(find.text('QYNX is locked'),findsNothing);
+    await tester.tap(find.text('Test device authentication'));await tester.pumpAndSettle();
+    expect(local.prompts,1);
+    await tester.tap(find.text('Done'));await tester.pumpAndSettle();
+    await tester.tap(find.text('Lock now'));await tester.pumpAndSettle();
+    expect(find.text('QYNX is locked'),findsOneWidget);
+    await tester.enterText(find.byType(TextField),'keep-this-password');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);await tester.pump();
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,'keep-this-password');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await Clipboard.setData(const ClipboardData(text:'paste-password'));
+    await tester.longPress(find.byType(TextField));await tester.pumpAndSettle();
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await Supabase.instance.dispose();
+  });
   testWidgets('lock hides a nested route and retains its state after unlock', (tester) async {
     final navigator = GlobalKey<NavigatorState>();
     final locked = ValueNotifier<bool>(false);

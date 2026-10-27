@@ -891,7 +891,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       appBar: AppBar(
         title: Text(titles[_tab]),
         actions: [
-          IconButton(tooltip: 'Lock app', onPressed: AppLockScope.maybeOf(context)?.settings,
+          IconButton(tooltip: 'Lock app', onPressed: AppLockScope.maybeOf(context)?.lock,
             icon: const Icon(Icons.lock_outline_rounded)),
           IconButton(tooltip: 'Find question',
             onPressed: _busy ? null : _findQuestion,

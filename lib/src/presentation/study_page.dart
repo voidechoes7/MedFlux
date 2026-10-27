@@ -1,6 +1,7 @@
 import 'package:qynx_qbank/src/presentation/app_lock_gate.dart';
 import 'package:qynx_qbank/src/presentation/widgets/study_table_viewport.dart';
-import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:qynx_qbank/src/data/media_blob_stub.dart' if (dart.library.js_interop) 'package:qynx_qbank/src/data/media_blob_web.dart' as media_blob;
 import 'package:qynx_qbank/src/presentation/windows_study_media.dart';
 import 'dart:async';
 import 'package:qynx_qbank/src/presentation/session_results.dart';
@@ -953,12 +954,14 @@ class _StreamMedia extends StatefulWidget {
 class _StreamMediaState extends State<_StreamMedia> {
   VideoPlayerController? _player;
   bool _ready = false;
+  String? _blobUrl;
   bool _failed = false;
 
   @override
   void initState() {
     super.initState();
-    if(Platform.isWindows)return;
+    if((!kIsWeb && defaultTargetPlatform == TargetPlatform.windows))return;
+    if (kIsWeb) { unawaited(_loadWebMedia()); return; }
     try {
       final player = VideoPlayerController.networkUrl(
         widget.api.mediaUri(widget.blockId, widget.position, widget.mediaId),
@@ -976,6 +979,20 @@ class _StreamMediaState extends State<_StreamMedia> {
     }
   }
 
+  Future<void> _loadWebMedia() async {
+    try {
+      final bytes = await widget.api.media(widget.blockId, widget.position, widget.mediaId);
+      if (!mounted) return;
+      final url = media_blob.create(bytes, widget.audioOnly ? 'audio/mp4' : 'video/mp4');
+      _blobUrl = url;
+      final player = VideoPlayerController.networkUrl(Uri.parse(url));
+      _player = player;
+      player.addListener(_changed);
+      await player.initialize();
+      if (mounted) setState(() => _ready = true);
+    } catch (_) { if (mounted) setState(() => _failed = true); }
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -991,6 +1008,7 @@ class _StreamMediaState extends State<_StreamMedia> {
   @override
   void dispose() {
     _player?.removeListener(_changed);
+    if (_blobUrl != null) media_blob.revoke(_blobUrl!);
     _player?.pause();
     _player?.dispose();
     super.dispose();
@@ -998,7 +1016,7 @@ class _StreamMediaState extends State<_StreamMedia> {
 
   @override
   Widget build(BuildContext context) {
-    if(Platform.isWindows)return WindowsStudyMedia(uri:widget.api.mediaUri(widget.blockId,widget.position,widget.mediaId),headers:widget.api.mediaHeaders(),audioOnly:widget.audioOnly);
+    if((!kIsWeb && defaultTargetPlatform == TargetPlatform.windows))return WindowsStudyMedia(uri:widget.api.mediaUri(widget.blockId,widget.position,widget.mediaId),headers:widget.api.mediaHeaders(),audioOnly:widget.audioOnly);
     if (_failed) return const Text('Media playback unavailable.');
     final player = _player;
     if (!_ready || player == null) return const LinearProgressIndicator();

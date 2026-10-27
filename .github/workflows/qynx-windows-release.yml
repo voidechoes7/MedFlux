@@ -54,14 +54,14 @@ jobs:
           Copy-Item pubspec.lock (Join-Path $release 'dependency-lock.txt')
       - uses: actions/upload-artifact@v4
         with:
-          name: qynx-qbank-windows-0.8.0
+          name: qynx-qbank-windows-0.8.1
           path: build/windows/x64/runner/Release/
           retention-days: 7
           if-no-files-found: error
       - name: Build stable per-user Windows installer
         shell: pwsh
         env:
-          QYNX_VERSION: '0.8.0'
+          QYNX_VERSION: '0.8.1'
         run: |
           $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $compiler)) { throw 'Official Inno Setup compiler missing on runner.' }
@@ -88,7 +88,7 @@ jobs:
           if ((Get-Content $sentinel) -ne 'synthetic pairing marker') { throw 'Independent backup settings changed.' }
       - uses: actions/upload-artifact@v4
         with:
-          name: qynx-windows-installer-0.8.0
+          name: qynx-windows-installer-0.8.1
           path: build/windows-installer/*.exe
           if-no-files-found: error
       - uses: actions/upload-artifact@v4

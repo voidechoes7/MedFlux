@@ -1,12 +1,14 @@
 name: qynx_qbank
 description: Independent USMLE Step 1 QBank client (foundation build).
 publish_to: none
-version: 0.8.0+21
+version: 0.8.1+22
 
 environment:
   sdk: '>=3.8.0 <4.0.0'
 
 dependencies:
+  http: 1.6.0
+  web: 1.1.1
   flutter:
     sdk: flutter
   flutter_html:
@@ -30,7 +32,6 @@ dependencies:
   file_selector: 1.1.0
 
 dev_dependencies:
-  http: 1.6.0
   flutter_test:
     sdk: flutter
   integration_test:
