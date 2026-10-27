@@ -958,7 +958,7 @@ async function prefetchBlock(userId,env,base,fetcher,blockId) {
   return json({questions:questions.sort((a,b)=>a.position-b.position),unavailablePositions:unavailablePositions.sort((a,b)=>a-b),leaseSeconds:60,expiresAt:access.expiresAt??null});
 }
 
-export async function handle(request, env, fetcher = fetch) {
+async function handleCore(request, env, fetcher = fetch) {
   try {
     const url = new URL(request.url);
     if(url.pathname==='/auth/reset'&&!url.search){if(request.method!=='GET')return json({error:'METHOD_NOT_ALLOWED'},405);return passwordResetPage(env);}
@@ -1145,6 +1145,29 @@ export async function handle(request, env, fetcher = fetch) {
     // Never reflect an upstream response, token, object key, or secret.
     return json({ error: 'SERVICE_UNAVAILABLE' }, 503);
   }
+}
+
+// Explicit web origin; native clients carry no Origin header.
+const QYNX_WEB_ORIGINS = new Set(['https://qynx-iphone-preview.isa007.chatgpt.site']);
+export async function handle(request, env, fetcher = fetch) {
+  const origin = request.headers.get('Origin');
+  if (origin && !QYNX_WEB_ORIGINS.has(origin)) return json({error:'ORIGIN_NOT_ALLOWED'},403);
+  if (request.method === 'OPTIONS') {
+    if (!origin) return json({error:'ORIGIN_REQUIRED'},403);
+    const requested = request.headers.get('Access-Control-Request-Method');
+    if (!['GET','POST'].includes(requested)) return json({error:'METHOD_NOT_ALLOWED'},405);
+    const allowed = new Set(['authorization','content-type','x-qynx-platform','range','accept']);
+    if ((request.headers.get('Access-Control-Request-Headers')??'').split(',').some(h=>h.trim()&&!allowed.has(h.trim().toLowerCase()))) return json({error:'HEADER_NOT_ALLOWED'},403);
+    return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type, X-Qynx-Platform, Range, Accept','Access-Control-Max-Age':'600','Vary':'Origin','Cache-Control':'no-store'}});
+  }
+  const response = await handleCore(request,env,fetcher);
+  if (!origin) return response;
+  const headers = new Headers(response.headers);
+  headers.set('Access-Control-Allow-Origin',origin);
+  headers.set('Access-Control-Expose-Headers','Content-Range, Accept-Ranges');
+  headers.set('Vary','Origin');
+  headers.set('Cache-Control','no-store');
+  return new Response(response.body,{status:response.status,headers});
 }
 
 export default { fetch: (request, env) => handle(request, env) };
