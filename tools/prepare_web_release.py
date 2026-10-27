@@ -10,3 +10,5 @@ for size in [192,512]: im.resize((size,size)).save(icons/f'qynx-{size}.png')
 # Never intercept API/media/token requests. Cache only same-origin public shell files.
 (web/'qynx-sw.js').write_text('''const CACHE='qynx-shell-081';const SHELL=['/','/index.html','/manifest.json','/icons/qynx-192.png','/icons/qynx-512.png'];self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL))));self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('qynx-shell-')&&k!==CACHE).map(k=>caches.delete(k))))));self.addEventListener('fetch',e=>{let u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==self.location.origin||!SHELL.includes(u.pathname)||e.request.headers.has('Authorization'))return;e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)));});''')
 (web/'_headers').write_text('''/*\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n  Cache-Control: no-store\n''')
+
+(web/'flutter_bootstrap.js').write_text('{{flutter_js}}\n{{flutter_build_config}}\n_flutter.loader.load();\n')
