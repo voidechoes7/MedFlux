@@ -59,9 +59,18 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);await tester.pump();
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,'keep-this-password');
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.getData') return {'text':'paste-password'};
+      if (call.method == 'Clipboard.hasStrings') return {'value':true};
+      return null;
+    });
     await Clipboard.setData(const ClipboardData(text:'paste-password'));
     await tester.longPress(find.byType(TextField));await tester.pumpAndSettle();
     expect(tester.takeException(),isNull);
+    await tester.state<EditableTextState>(find.byType(EditableText)).pasteText(SelectionChangedCause.toolbar);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,contains('paste-password'));
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null);
     await tester.pumpWidget(const SizedBox.shrink());
     await Supabase.instance.dispose();
   });
