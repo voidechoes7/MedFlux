@@ -13,6 +13,19 @@ __SECURE_ON_CREATE__
     private val recoveryRequest = 9148
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
+        MethodChannel(engine.dartExecutor.binaryMessenger, "qynx/device_settings").setMethodCallHandler { call, result ->
+            if (call.method != "open") { result.notImplemented(); return@setMethodCallHandler }
+            try {
+                val intent = if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    Intent(android.provider.Settings.ACTION_BIOMETRIC_ENROLL).putExtra(
+                        android.provider.Settings.EXTRA_BIOMETRIC_AUTHENTICATORS_ALLOWED,
+                        androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK)
+                } else Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS)
+                if (intent.resolveActivity(packageManager) != null) startActivity(intent)
+                else startActivity(Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS))
+                result.success(null)
+            } catch (_: Exception) { result.error("SETTINGS_UNAVAILABLE", "Open Security in device Settings.", null) }
+        }
         MethodChannel(engine.dartExecutor.binaryMessenger, "qynx/recovery_file").setMethodCallHandler { call, result ->
             if (call.method != "save" && call.method != "open") { result.notImplemented(); return@setMethodCallHandler }
             if (pendingRecovery != null) { result.error("BUSY", "Another file request is open.", null); return@setMethodCallHandler }

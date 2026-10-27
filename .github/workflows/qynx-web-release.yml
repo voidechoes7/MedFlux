@@ -23,6 +23,7 @@ jobs:
       - run: flutter build web --release --no-source-maps --no-web-resources-cdn
       - uses: actions/upload-artifact@v4
         with:
-          name: qynx-iphone-pwa-0.8.1
+          name: qynx-iphone-pwa-0.8.2
           path: build/web/
           retention-days: 7
+
