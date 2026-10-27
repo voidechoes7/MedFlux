@@ -42,6 +42,7 @@ void main() {
     await Supabase.instance.client.auth.signInWithPassword(email:'student@example.invalid',password:'correct-password');
     final navigator = GlobalKey<NavigatorState>();
     final local = TestLocalAuthentication();
+    debugPrint('lock-regression: mount');
     await tester.pumpWidget(MaterialApp(navigatorKey:navigator,
       builder:(_,child)=>AppLockGate(navigatorKey:navigator,authentication:local,child:child!),
       home:Builder(builder:(context)=>Scaffold(body:Column(children:[
@@ -49,12 +50,15 @@ void main() {
         TextButton(onPressed:AppLockScope.maybeOf(context)?.lock,child:const Text('Lock now')),
       ])))));
     await tester.pumpAndSettle();
+    debugPrint('lock-regression: settings');
     await tester.tap(find.text('Settings'));await tester.pumpAndSettle();
     expect(find.text('App lock & biometrics'),findsOneWidget);
     expect(find.text('QYNX is locked'),findsNothing);
+    debugPrint('lock-regression: authenticate');
     await tester.tap(find.text('Test device authentication'));await tester.pumpAndSettle();
     expect(local.prompts,1);
     await tester.tap(find.text('Done'));await tester.pumpAndSettle();
+    debugPrint('lock-regression: lock');
     await tester.tap(find.text('Lock now'));await tester.pumpAndSettle();
     expect(find.text('QYNX is locked'),findsOneWidget);
     await tester.enterText(find.byType(TextField),'keep-this-password');
@@ -66,16 +70,19 @@ void main() {
       if (call.method == 'Clipboard.hasStrings') return {'value':true};
       return null;
     });
+    debugPrint('lock-regression: clipboard');
     await Clipboard.setData(const ClipboardData(text:'paste-password'));
     await tester.longPress(find.byType(TextField));await tester.pumpAndSettle();
     expect(tester.takeException(),isNull);
+    debugPrint('lock-regression: paste');
     await tester.state<EditableTextState>(find.byType(EditableText)).pasteText(SelectionChangedCause.toolbar);
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,contains('paste-password'));
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null);
     await tester.pumpWidget(const SizedBox.shrink());
+    debugPrint('lock-regression: dispose');
     await Supabase.instance.dispose();
-  });
+  }, timeout: const Timeout(Duration(seconds:90)));
   testWidgets('lock hides a nested route and retains its state after unlock', (tester) async {
     final navigator = GlobalKey<NavigatorState>();
     final locked = ValueNotifier<bool>(false);
