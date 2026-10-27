@@ -50,7 +50,7 @@ void main() {
         return Scaffold(body:Column(children:[
         TextButton(onPressed:AppLockScope.maybeOf(context)?.settings,child:const Text('Settings')),
         TextButton(onPressed:AppLockScope.maybeOf(context)?.lock,child:const Text('Lock now')),
-      ]))); })));
+      ])); })));
     await tester.pumpAndSettle();
     debugPrint('lock-regression: settings');
     await tester.tap(find.text('Settings'));await tester.pumpAndSettle();
