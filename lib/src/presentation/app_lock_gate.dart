@@ -84,6 +84,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     if (id == null) return;
     _justAuthenticated = id;
     if (_controller.userId != id || !_controller.ready) return;
+    if (!await _foregroundAfterDialog()) return;
     final ticket = _controller.generation;
     try {
       await _storage.delete(key: 'qynx.lock.v1.$id.manual');
