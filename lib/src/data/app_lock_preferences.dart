@@ -7,9 +7,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// of the encrypted auth session and migrate existing secure boolean values.
 class AppLockPreferences {
   AppLockPreferences({FlutterSecureStorage? secureStorage,SharedPreferencesAsync? preferences,bool? useWebStorage})
-    :_secure=secureStorage??const FlutterSecureStorage(),_preferences=preferences??SharedPreferencesAsync(),_web=useWebStorage??kIsWeb;
+    :_secure=secureStorage??const FlutterSecureStorage(),_providedPreferences=preferences,_web=useWebStorage??kIsWeb;
   final FlutterSecureStorage _secure;
-  final SharedPreferencesAsync _preferences;
+  final SharedPreferencesAsync? _providedPreferences;
+  late final SharedPreferencesAsync _preferences=_providedPreferences??SharedPreferencesAsync();
   final bool _web;
   String _key(String key)=>'qynx.web.lock.preferences.$key';
   Future<String?> read({required String key}) async {
