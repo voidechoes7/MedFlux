@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'web_lock_form_stub.dart' if (dart.library.js_interop) 'web_lock_form_web.dart' as web_lock;
+import 'package:qynx_qbank/src/presentation/web_lock_form_stub.dart' if (dart.library.js_interop) 'package:qynx_qbank/src/presentation/web_lock_form_web.dart' as web_lock;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
