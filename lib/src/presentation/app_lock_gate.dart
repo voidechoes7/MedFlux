@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:qynx_qbank/src/data/app_lock_preferences.dart';
+import 'package:qynx_qbank/src/security/lock_password_verifier.dart';
 import 'package:qynx_qbank/src/presentation/web_lock_form_stub.dart' if (dart.library.js_interop) 'package:qynx_qbank/src/presentation/web_lock_form_web.dart' as web_lock;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -33,7 +35,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   final _controller = AppLockController();
   final _lockNavigator = GlobalKey<NavigatorState>();
   SupabaseClient get _client => widget.client ?? Supabase.instance.client;
-  late final _storage = widget.storage ?? const FlutterSecureStorage();
+  late final _storage = AppLockPreferences(secureStorage: widget.storage);
   late final _local = widget.authentication ?? LocalAuthentication();
   final _password = TextEditingController();
   StreamSubscription<AuthState>? _subscription;
@@ -136,16 +138,16 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   }
 
   Future<bool> _verifyPassword(String password, String id, String email) async {
-    // Isolated, non-persistent client: never replaces the primary session or MFA.
-    final client = SupabaseClient(CloudConfig.supabaseUrl, CloudConfig.publishableKey,
-      authOptions: const AuthClientOptions(autoRefreshToken: false));
-    try {
-      final result = await client.auth.signInWithPassword(email: email, password: password);
-      return result.user?.id == id && result.session != null;
-    } finally {
-      try { await client.auth.signOut(scope: SignOutScope.local); } catch (_) {}
-      await client.dispose();
-    }
+    final primary = _client.auth.currentSession;
+    if (primary == null || primary.user.id != id) return false;
+    final ok = await verifyLockPassword(
+      supabaseUrl: Uri.parse(CloudConfig.supabaseUrl),
+      publishableKey: CloudConfig.publishableKey,
+      userId: id, email: email, password: password,
+      primaryAccessToken: primary.accessToken,
+    );
+    // Reject account/session replacement while the network check was running.
+    return ok && _client.auth.currentSession?.accessToken == primary.accessToken;
   }
 
   Future<bool> _authenticate({required bool local, String? passwordOverride}) async {
