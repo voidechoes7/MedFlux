@@ -24,7 +24,7 @@ class _WebLockFormState extends State<WebLockForm> {
     form.style.cssText='margin:0;display:flex;flex-direction:column;gap:12px;font:16px system-ui;color:inherit;';
     final username=web.HTMLInputElement()..type='email'..name='username'..autocomplete='username'..value=widget.email..readOnly=true;
     username.setAttribute('aria-label','QYNX account email');
-    username.style.cssText='width:100%;box-sizing:border-box;border:0;background:transparent;color:inherit;font:14px system-ui;padding:4px 2px;';
+    username.style.cssText='width:100%;box-sizing:border-box;border:0;background:transparent;color:inherit;font:16px system-ui;padding:4px 2px;';
     final label=web.HTMLLabelElement()..htmlFor='qynx-unlock-password'..textContent='QYNX account password';
     label.style.cssText='font:16px system-ui;';
     final input=web.HTMLInputElement()..type='password'..name='password'..id='qynx-unlock-password'..autocomplete='current-password'..required=true;
@@ -45,7 +45,7 @@ class _WebLockFormState extends State<WebLockForm> {
     web.document.addEventListener('visibilitychange',_visibility);
     _update();
   }
-  void _update(){_password?.disabled=widget.busy;_button?.disabled=widget.busy;_button?.textContent=widget.busy?'Checking…':'Unlock with password';}
+  void _update(){_form?.style.color=Theme.of(context).brightness==Brightness.dark?'#eaf5ff':'#172e39';_password?.disabled=widget.busy;_button?.disabled=widget.busy;_button?.textContent=widget.busy?'Checking…':'Unlock with password';}
   @override void didUpdateWidget(covariant WebLockForm oldWidget){super.didUpdateWidget(oldWidget);if(oldWidget.email!=widget.email)_password?.value='';_update();}
   @override void dispose(){
     _password?.value='';
