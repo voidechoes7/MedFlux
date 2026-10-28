@@ -8,3 +8,12 @@ String create(Uint8List bytes, String mime) {
   return web.URL.createObjectURL(web.Blob([bytes.toJS].toJS, web.BlobPropertyBag(type: mime)));
 }
 void revoke(String url) => web.URL.revokeObjectURL(url);
+
+
+@JS('qynxOpenMedia')
+external JSPromise<JSString> _openMedia(JSString url, JSString token);
+@JS('qynxCloseMedia')
+external void _closeMedia(JSString url);
+Future<String> authenticated(String url, String token) async =>
+  (await _openMedia(url.toJS, token.toJS).toDart).toDart;
+void closeAuthenticated(String url) => _closeMedia(url.toJS);

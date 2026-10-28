@@ -1,6 +1,8 @@
 import 'package:qynx_qbank/src/security/account_entry.dart';
 import 'package:qynx_qbank/src/presentation/app_lock_gate.dart';
 import 'dart:convert';
+import 'package:flutter/services.dart';
+import 'package:qynx_qbank/src/presentation/owner_signup_notices.dart';
 import 'package:qynx_qbank/src/presentation/key_password_recovery_page.dart';
 import 'package:qynx_qbank/src/presentation/enrollment_gate.dart';
 import 'package:flutter/foundation.dart';
@@ -138,7 +140,7 @@ class _AccountGateState extends State<_AccountGate> {
       : EnrollmentGate(key:ValueKey('enrollment-${_session!.user.id}'),api:_guardApi,email:_session!.user.email??'',onSignOut:()=>_leaveAccount('session_closed'),
         child:AccessSessionGuard(key:ValueKey('guard-${_session!.user.id}'),api:_guardApi,
           onExpired:()=>_leaveAccount('access_required'),onEnded:_leaveAccount,
-          child:ProfileGate(key:ValueKey('profile-${_session!.user.id}'),api:_guardApi,child:QynxHome(key:ValueKey(_session!.user.id)))));
+          child:ProfileGate(key:ValueKey('profile-${_session!.user.id}'),api:_guardApi,child:OwnerSignupNotices(api:_guardApi,userId:_session!.user.id,child:QynxHome(key:ValueKey(_session!.user.id))))));
 }
 
 class _LoginPage extends StatefulWidget {
@@ -170,6 +172,7 @@ class _LoginPageState extends State<_LoginPage> {
       final auth = Supabase.instance.client.auth;
       final email = _email.text.trim();
       await enterQynxAccount(auth, email: email, password: _password.text, creating: _creating);
+      TextInput.finishAutofillContext(shouldSave: true);
       await localLock?.authenticated();
     } on AuthException catch (error) {
       if (mounted) setState(() => _message = accountEntryError(error));
@@ -208,7 +211,7 @@ class _LoginPageState extends State<_LoginPage> {
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Color(0xFF58788C))),
               const SizedBox(height: 30),
-              QynxPanel(child: Form(key: _form,
+              QynxPanel(child: AutofillGroup(child: Form(key: _form,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(_creating ? 'Create your account' : 'Welcome back',
@@ -222,7 +225,8 @@ class _LoginPageState extends State<_LoginPage> {
                     TextFormField(
                       controller: _email,
                       keyboardType: TextInputType.emailAddress,
-                      autofillHints: const [AutofillHints.email],
+                      autofillHints: const [AutofillHints.username, AutofillHints.email],
+                      autocorrect: false, enableSuggestions: false,
                       decoration: const InputDecoration(
                         labelText: 'Email', prefixIcon: Icon(Icons.mail_outline)),
                       validator: (v) => v == null || !v.contains('@')
@@ -262,7 +266,7 @@ class _LoginPageState extends State<_LoginPage> {
                         : 'New to QYNX? Create an account'),
                     ),
                   ]),
-              )),
+              ))),
               const SizedBox(height: 20),
               const Text('Questions load only when you study.',
                 textAlign: TextAlign.center,
@@ -273,4 +277,5 @@ class _LoginPageState extends State<_LoginPage> {
     ))),
   );
 }
+
 

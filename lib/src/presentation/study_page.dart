@@ -980,9 +980,11 @@ class _StreamMediaState extends State<_StreamMedia> {
 
   Future<void> _loadWebMedia() async {
     try {
-      final bytes = await widget.api.media(widget.blockId, widget.position, widget.mediaId);
-      if (!mounted) return;
-      final url = media_blob.create(bytes, widget.audioOnly ? 'audio/mp4' : 'video/mp4');
+      final headers = widget.api.mediaHeaders();
+      final url = await media_blob.authenticated(
+        widget.api.mediaUri(widget.blockId, widget.position, widget.mediaId).toString(),
+        headers['Authorization']!.substring(7));
+      if (!mounted) { media_blob.closeAuthenticated(url); return; }
       _blobUrl = url;
       final player = VideoPlayerController.networkUrl(Uri.parse(url));
       _player = player;
@@ -1007,7 +1009,7 @@ class _StreamMediaState extends State<_StreamMedia> {
   @override
   void dispose() {
     _player?.removeListener(_changed);
-    if (_blobUrl != null) media_blob.revoke(_blobUrl!);
+    if (_blobUrl != null) media_blob.closeAuthenticated(_blobUrl!);
     _player?.pause();
     _player?.dispose();
     super.dispose();
@@ -1095,5 +1097,6 @@ class _QuestionMediaState extends State<_QuestionMedia> with AutomaticKeepAliveC
   );
   }
 }
+
 
 

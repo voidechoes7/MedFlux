@@ -1135,7 +1135,7 @@ async function handleCore(request, env, fetcher = fetch) {
       // A media range is request metadata; it is never accepted from JSON.
       return await media(userId, env, base, fetcher,
         mediaItem[1], mediaItem[2], mediaItem[3],
-        request.headers.get('Range'), !request.headers.has('Origin') && request.headers.get('X-Qynx-Native-Media') === '1');
+        request.headers.get('Range'), request.headers.has('Origin') || request.headers.get('X-Qynx-Native-Media') === '1');
     }
     if (item) return await question(userId, env, base, fetcher,
       item[1], item[2]);
@@ -1175,3 +1175,4 @@ export async function handle(request, env, fetcher = fetch) {
 }
 
 export default { fetch: (request, env) => handle(request, env) };
+
