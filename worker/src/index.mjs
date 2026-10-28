@@ -1,3 +1,4 @@
+import {nativeMedia} from './native-media.mjs';
 import {trialInvitation,redeemTrial,recoveryKey,recoverPassword} from './private-auth.mjs';
 import {passwordResetPage} from './password-reset.mjs';
 import {generalBackup,computerBackup} from './general-backup.mjs';
@@ -826,7 +827,7 @@ async function solution(userId, env, base, fetcher, blockId, index) {
 }
 
 async function media(userId, env, base, fetcher, blockId, index, mediaId,
-  rangeHeader) {
+  rangeHeader, nativePlayback = false) {
   if (!UUID.test(mediaId)) return json({ error: 'NOT_FOUND' }, 404);
   const resolved = await resolveQuestion(userId, env, base, fetcher,
     blockId, index);
@@ -856,6 +857,9 @@ async function media(userId, env, base, fetcher, blockId, index, mediaId,
   };
   const ext = record.key.split('.').pop();
   if (record.mime !== types[ext]) throw new Error('Invalid media type');
+  if (nativePlayback && (ext === 'mp4' || ext === 'mp3')) {
+    return nativeMedia(env.CONTENT, record, rangeHeader, SAFE_HEADERS);
+  }
   // A small byte range lets Android buffer video without storing the file.
   // Disallow unrestricted range requests and never return a public R2 URL.
   if (ext === 'mp4' && !rangeHeader) {
@@ -1131,7 +1135,7 @@ async function handleCore(request, env, fetcher = fetch) {
       // A media range is request metadata; it is never accepted from JSON.
       return await media(userId, env, base, fetcher,
         mediaItem[1], mediaItem[2], mediaItem[3],
-        request.headers.get('Range'));
+        request.headers.get('Range'), !request.headers.has('Origin') && request.headers.get('X-Qynx-Native-Media') === '1');
     }
     if (item) return await question(userId, env, base, fetcher,
       item[1], item[2]);
@@ -1171,5 +1175,3 @@ export async function handle(request, env, fetcher = fetch) {
 }
 
 export default { fetch: (request, env) => handle(request, env) };
-
-
