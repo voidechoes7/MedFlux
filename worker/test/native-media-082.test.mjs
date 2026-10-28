@@ -33,7 +33,7 @@ test('size bound and object replacement fail closed',async()=>{
 });
 import {handle,tokenFor} from './fixtures/session.mjs';
 const uid='11111111-1111-4111-8111-111111111111',block='22222222-2222-4222-8222-222222222222',qid='33333333-3333-4333-8333-333333333333',mid='44444444-4444-4444-8444-444444444444';
-test('new native protocol preserves authorization and leaves browser requests unchanged',async()=>{
+test('new native protocol preserves authorization and supports authenticated browser playback',async()=>{
  let paid=true,answered=false,reads=0;
  const obj={id:qid,stemHtml:'Stem',choices:[],explanationHtml:`<a href="qynx-media:${mid}">Video</a>`,media:[{id:mid,mime:'video/mp4',key:`private/v1/media/${mid}.mp4`}]};
  const b=bucket();const get=b.get;b.get=async(key,options)=>key.includes('/questions/')?{size:100,json:async()=>obj}:(reads++,get(key,options));
@@ -52,6 +52,10 @@ test('new native protocol preserves authorization and leaves browser requests un
  assert.equal((await handle(make(),env,fetcher)).status,403);assert.equal(reads,0);
  answered=true;assert.equal((await handle(make(),env,fetcher)).status,200);
  assert.equal((await handle(make({Range:'bytes=-16384'}),env,fetcher)).status,206);
- assert.equal((await handle(make({Origin:'https://qynx-iphone-preview.isa007.chatgpt.site'}),env,fetcher)).status,416);
+ assert.equal((await handle(make({Origin:'https://qynx-iphone-preview.isa007.chatgpt.site'}),env,fetcher)).status,200);
+ assert.equal((await handle(make({Origin:'https://qynx-iphone-preview.isa007.chatgpt.site',Range:'bytes=0-'}),env,fetcher)).status,206);
+ assert.equal((await handle(make({Origin:'https://evil.invalid'}),env,fetcher)).status,403);
+ assert.equal((await handle(make({Origin:'https://qynx-iphone-preview.isa007.chatgpt.site'},false),env,fetcher)).status,401);
  paid=false;assert.equal((await handle(make(),env,fetcher)).status,403);
 });
+
