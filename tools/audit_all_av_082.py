@@ -10,6 +10,7 @@ for page in s3.get_paginator('list_objects_v2').paginate(Bucket=bucket,Prefix='p
  inventory.extend(page.get('Contents',[]))
 counts=Counter(Path(o['Key']).suffix for o in inventory)
 av=[o for o in inventory if Path(o['Key']).suffix in {'.mp4','.mp3'}]
+print(json.dumps({'objects':len(inventory),'byExtension':dict(counts),'audioVideoObjects':len(av),'maximumAudioVideoBytes':max((o['Size'] for o in av),default=0)}),flush=True)
 def check(o):
  report={'id':Path(o['Key']).stem,'bytes':o['Size']}
  if o['Size']>80_000_000 or o['Size']<=0:return {**report,'status':'outsidePlaybackSizeBound'}
@@ -19,8 +20,13 @@ def check(o):
   probe=subprocess.run(['ffprobe','-protocol_whitelist','file,pipe','-v','error','-show_entries','format=duration:stream=codec_type,codec_name,pix_fmt','-of','json',str(p)],capture_output=True,text=True,timeout=40)
   if probe.returncode:return {**report,'status':'invalidContainer'}
   data=json.loads(probe.stdout);report.update(duration=data.get('format',{}).get('duration'),streams=data.get('streams',[]))
-  decode=subprocess.run(['ffmpeg','-nostdin','-protocol_whitelist','file,pipe','-v','error','-xerror','-i',str(p),'-map','0:v:0?','-map','0:a:0?','-f','null','-'],capture_output=True,timeout=120)
-  return {**report,'status':'decodes' if decode.returncode==0 and report['streams'] else 'decodeFailure'}
-with ThreadPoolExecutor(max_workers=4) as pool:results=list(pool.map(check,av))
+  try:
+   decode=subprocess.run(['ffmpeg','-nostdin','-protocol_whitelist','file,pipe','-v','error','-xerror','-threads','1','-i',str(p),'-map','0:v:0?','-map','0:a:0?','-vsync','0','-f','null','-'],capture_output=True,timeout=120)
+   result={**report,'status':'decodes' if decode.returncode==0 and report['streams'] else 'decodeFailure'}
+  except subprocess.TimeoutExpired:
+   result={**report,'status':'decodeBudgetExceeded'}
+  print(json.dumps(result),flush=True)
+  return result
+with ThreadPoolExecutor(max_workers=2) as pool:results=list(pool.map(check,av))
 report={'mutations':0,'objects':len(inventory),'byExtension':dict(counts),'audioVideoObjects':len(av),'audioVideoBytes':sum(o['Size'] for o in av),'maximumAudioVideoBytes':max((o['Size'] for o in av),default=0),'results':results}
 Path('build').mkdir(exist_ok=True);Path('build/all-av-082.json').write_text(json.dumps(report,indent=2));print(json.dumps(report,indent=2))
