@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'web_lock_form_stub.dart' if (dart.library.js_interop) 'web_lock_form_web.dart' as web_lock;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -30,6 +31,7 @@ class AppLockGate extends StatefulWidget {
 
 class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   final _controller = AppLockController();
+  final _lockNavigator = GlobalKey<NavigatorState>();
   SupabaseClient get _client => widget.client ?? Supabase.instance.client;
   late final _storage = widget.storage ?? const FlutterSecureStorage();
   late final _local = widget.authentication ?? LocalAuthentication();
@@ -116,6 +118,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     // Do not erase input or relock merely because one of these overlays opens.
     if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
+      if (kIsWeb && !web_lock.pageHidden()) return;
       if (!_busy) { _password.clear(); }
       _controller.background();
     }
@@ -145,12 +148,12 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     }
   }
 
-  Future<bool> _authenticate({required bool local}) async {
+  Future<bool> _authenticate({required bool local, String? passwordOverride}) async {
     if (_busy || !_controller.ready) return false;
     final ticket = _controller.generation;
     final id = _controller.userId;
     final email = _email;
-    final password = _password.text;
+    final password = passwordOverride ?? _password.text;
     _password.clear();
     setState(() { _busy = true; _error = null; });
     bool ok = false;
@@ -246,7 +249,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     return AppLockScope(controller: _controller, settings: _settings, lock: _lock, authenticated: _authenticated,
       child: Stack(fit: StackFit.expand, children: [
         AppLockContent(locked: locked, child: widget.child),
-        if (locked) HeroControllerScope.none(child: Navigator(pages: [MaterialPage(child: PopScope(canPop: false, child: Scaffold(body: SafeArea(child: Center(
+        if (locked) HeroControllerScope.none(child: Navigator(key: _lockNavigator, pages: [MaterialPage(key: const ValueKey('qynx-lock-screen'), child: PopScope(canPop: false, child: Scaffold(body: SafeArea(child: Center(
           child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420), child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -264,12 +267,15 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
                   if (_biometricNotice != null) Text(_biometricNotice!),
                   if (!kIsWeb) TextButton(onPressed: _busy ? null : _checkBiometrics, child: const Text('Check biometrics again')),
                   const SizedBox(height: 16),
+                  if (kIsWeb) web_lock.WebLockForm(email: _email ?? '', busy: _busy,
+                    onUnlock: (password) async { await _authenticate(local: false, passwordOverride: password); }) else ...[
                   TextField(controller: _password, obscureText: true, enableSuggestions: false,
                     autocorrect: false, autofillHints: const [AutofillHints.password], decoration: const InputDecoration(labelText: 'QYNX account password'),
                     onSubmitted: (_) => _authenticate(local: false)),
                   const SizedBox(height: 12),
                   OutlinedButton(onPressed: _busy ? null : () => _authenticate(local: false),
                     child: Text(_busy ? 'Checking…' : 'Unlock with password')),
+                  ],
                   if (_error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Text(_error!, semanticsLabel: _error, style: TextStyle(color: Theme.of(context).colorScheme.error))),
                   TextButton(onPressed: _busy ? null : () async {
@@ -300,3 +306,4 @@ class AppLockContent extends StatelessWidget {
       child: TickerMode(enabled: !locked,
         child: Offstage(offstage: locked, child: child))));
 }
+
