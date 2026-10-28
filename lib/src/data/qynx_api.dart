@@ -227,7 +227,8 @@ class QynxApi {
   Map<String, String> mediaHeaders() {
     final session = _client.auth.currentSession;
     if (session == null) throw const QynxApiException('Sign in to continue.');
-    return {'Authorization': 'Bearer ${session.accessToken}'};
+    return {'Authorization': 'Bearer ${session.accessToken}',
+      if (!kIsWeb) 'X-Qynx-Native-Media': '1'};
   }
   Future<Map<String, dynamic>> answer(
     String blockId, int position, int selectedAnswer,
@@ -348,5 +349,3 @@ class QynxApiException implements Exception {
   final bool retryable;
   final bool sessionEnded;
 }
-
-
