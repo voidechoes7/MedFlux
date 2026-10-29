@@ -26,3 +26,5 @@ Scope: delivered Android 0.8.3+24 (SHA-256 7f2f33b0d34e93466a52358b88f4b2a7a9906
 - Direct probes from the executor reached Cloudflare error1010, so that response is not evidence of Worker authorization behavior. Public GitHub smoke checks independently validate deployed health and anonymous denial.
 
 No Android replacement APK is required by a discovered bundled-secret or admin-authorization defect in this audit. PWA passkeys are an added feature, not a claim that all threats have been eliminated.
+
+Additional local verification: actual P256/ES256 (the default iPhone passkey algorithm) registration/assertion verification passed in addition to RSA tests. These cryptographic fixtures are not a physical Face ID test.

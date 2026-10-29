@@ -87,3 +87,26 @@ test('HTTP passkey endpoints deny a student and owner without MFA before accessi
   });assert.equal(result.status,403);
  }
 });
+
+test('iPhone-style ES256 registration and signed assertion are verified with real P256 cryptography',async()=>{
+ const db=database();
+ const kp=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+ const key=await crypto.subtle.exportKey('jwk',kp.publicKey);
+ const pk=encodeCBOR(new Map([[1,2],[3,-7],[-1,1],[-2,Buffer.from(key.x,'base64url')],[-3,Buffer.from(key.y,'base64url')]]));
+ const registration=await call('register/options',{},db);
+ const data=concat(rpHash,[0x45],[0,0,0,0],new Uint8Array(16),[0,id.length],id,pk);
+ const response={id:b64(id),rawId:b64(id),type:'public-key',clientExtensionResults:{},response:{
+  clientDataJSON:clientData(registration.body.options.challenge),transports:['internal'],
+  attestationObject:b64(encodeCBOR(new Map([['fmt','none'],['attStmt',new Map()],['authData',data]])))}};
+ assert.equal((await call('register/verify',{challengeId:registration.body.challengeId,response},db)).status,200);
+ const authentication=await call('authenticate/options',{},db);
+ const cd=clientData(authentication.body.options.challenge,'webauthn.get');
+ const ad=concat(rpHash,[5],[0,0,0,1]);
+ const raw=new Uint8Array(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},kp.privateKey,concat(ad,await hash(Buffer.from(cd,'base64url')))));
+ function integer(b){let a=Buffer.from(b);while(a.length>1&&a[0]===0)a=a.subarray(1);if(a[0]&128)a=Buffer.concat([Buffer.from([0]),a]);return Buffer.concat([Buffer.from([2,a.length]),a]);}
+ const rs=concat(integer(raw.slice(0,32)),integer(raw.slice(32)));
+ const signature=concat([0x30,rs.length],rs);
+ const assertion={id:b64(id),rawId:b64(id),type:'public-key',clientExtensionResults:{},response:{clientDataJSON:cd,authenticatorData:b64(ad),signature:b64(signature),userHandle:b64(uid)}};
+ assert.equal((await call('authenticate/verify',{challengeId:authentication.body.challengeId,response:assertion},db)).status,200);
+ assert.equal(db.credentials[0].counter,1);
+});
