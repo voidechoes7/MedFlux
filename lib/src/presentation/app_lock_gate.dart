@@ -250,9 +250,9 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
       await _checkBiometrics();
       if (mounted) setState(() => _error = 'Passkey saved. Use it to unlock this QYNX session.');
     } on QynxApiException catch (error) {
-      if (mounted) setState(() => _error = error.message.contains('authenticator')
+      if (mounted) { setState(() => _error = error.message.contains('authenticator')
         ? 'For a new passkey, sign in with your authenticator within the last 10 minutes, then retry. Existing passkeys do not require this at each unlock.'
-        : error.message);
+        : error.message); }
     } catch (_) {
       if (mounted) setState(() => _error = 'Passkey was not saved. Retry in Safari with Passwords/iCloud Keychain enabled, or keep using your password.');
     } finally { api.close(); if (mounted) setState(() => _busy = false); }
@@ -388,4 +388,5 @@ class AppLockContent extends StatelessWidget {
       child: TickerMode(enabled: !locked,
         child: Offstage(offstage: locked, child: child))));
 }
+
 
