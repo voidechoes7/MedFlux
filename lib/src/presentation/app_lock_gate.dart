@@ -46,6 +46,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   bool _localAvailable = false;
   bool _webPasskeySupported = false;
   bool _webPasskeyReady = false;
+  bool _webPasskeyRegistered = false;
   String? _webCredentialId;
   String? _biometricNotice;
   GlobalKey<NavigatorState> get _rootNavigator => widget.navigatorKey;
@@ -70,6 +71,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     _localAvailable = false;
     _webPasskeySupported = false;
     _webPasskeyReady = false;
+    _webPasskeyRegistered = false;
     _webCredentialId = null;
     _password.clear();
     _error = null;
@@ -121,6 +123,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
         if (!mounted || ticket != _controller.generation) return;
         setState(() {
           _webPasskeySupported = true;
+          _webPasskeyRegistered = ids.isNotEmpty;
           _webCredentialId = preferences == 'true' && ids.isNotEmpty ? ids.first : null;
           _webPasskeyReady = _webCredentialId != null;
         });
@@ -270,6 +273,19 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
           Text(kIsWeb ? 'The owner can use a passkey to unlock this saved session with Face ID, Touch ID or the device passcode. Your QYNX password remains available. Account sign-in and owner MFA are still required if the session expires.' : 'Use your enrolled fingerprint or Windows Hello. Your QYNX password remains available.'),
           if (_biometricNotice != null) Text(_biometricNotice!),
           if (kIsWeb && _webPasskeySupported) ...[
+            if (_webPasskeyRegistered && !_webPasskeyReady) TextButton.icon(onPressed: _busy ? null : () async {
+              // Only a preference is enabled here. Unlock still requires a real
+              // server-verified assertion with this account's registered key.
+              await _storage.write(key: '$_preferenceKey.passkey', value: 'true');
+              await _checkBiometrics();
+              final ok = await _authenticate(local: true);
+              if (!ok) {
+                await _storage.write(key: '$_preferenceKey.passkey', value: 'false');
+                await _checkBiometrics();
+              }
+              if (dialog.mounted) update(() {});
+            }, icon: const Icon(Icons.key), label: const Text('Use existing passkey on this browser')),
+
             TextButton.icon(onPressed: _busy ? null : () async {
               await _enrollPasskey(); if (dialog.mounted) update(() {});
             }, icon: const Icon(Icons.key), label: Text(_webPasskeyReady ? 'Add another passkey' : 'Set up passkey / Face ID')),
@@ -388,5 +404,4 @@ class AppLockContent extends StatelessWidget {
       child: TickerMode(enabled: !locked,
         child: Offstage(offstage: locked, child: child))));
 }
-
 
