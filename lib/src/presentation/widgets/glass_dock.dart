@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -40,7 +41,7 @@ class _GlassDockState extends State<GlassDock> {
     return Align(alignment:Alignment.bottomCenter,heightFactor:1,child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:480),
       child:Padding(padding:const EdgeInsets.fromLTRB(18,4,18,8),child:DecoratedBox(
         decoration:BoxDecoration(borderRadius:BorderRadius.circular(26),boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:dark ? .22:.08),blurRadius:18,offset:const Offset(0,6))]),
-        child:ClipRRect(borderRadius:BorderRadius.circular(26),child:BackdropFilter(filter:ImageFilter.blur(sigmaX:20,sigmaY:20),
+        child:ClipRRect(borderRadius:BorderRadius.circular(26),child:BackdropFilter(enabled:!kIsWeb,filter:ImageFilter.blur(sigmaX:20,sigmaY:20),
           child:DecoratedBox(decoration:BoxDecoration(
             color:s.surface.withValues(alpha:dark ? .76:.73),borderRadius:BorderRadius.circular(26),
             border:Border.all(color:(dark?Colors.white:s.primary).withValues(alpha:dark ? .13:.12),width:.8)),
