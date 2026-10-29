@@ -94,6 +94,10 @@ class QynxApi {
       if(months!=null) 'months':months,if(reference!=null) 'reference':reference,
       if(durationSeconds!=null) 'durationSeconds':durationSeconds});
 
+  Future<Map<String,dynamic>> ownerPasskeyStatus() => _get('/v1/admin/passkeys/status');
+  Future<Map<String,dynamic>> ownerPasskey(String action,Map<String,dynamic> body) =>
+    _request('POST','/v1/admin/passkeys/$action',body);
+
   static const String workerUrl = String.fromEnvironment(
     'QYNX_WORKER_URL',
     defaultValue: 'https://qynx-medical-qbank.voidrunner-812.workers.dev',
