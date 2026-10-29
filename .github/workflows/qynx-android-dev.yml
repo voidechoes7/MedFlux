@@ -48,6 +48,8 @@ jobs:
           name: qynx-dependencies-083
           path: pubspec.lock
           retention-days: 7
+      - name: Install pinned Worker verification dependencies
+        run: npm ci --ignore-scripts --prefix worker
       - name: Verify private question API
         run: node --test worker/test/*.test.mjs
       - name: Verify exhibit conversion and media roles

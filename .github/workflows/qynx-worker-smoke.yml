@@ -28,8 +28,12 @@ jobs:
               -o /tmp/qynx-denied -w '%{http_code}' "$base/v1/review/marked" || true)
             if [ "$health" = "200" ] && [ "$denied" = "401" ] \
                 && grep -q '"status":"ok"' /tmp/qynx-health \
-                && grep -q '"apiVersion":16' /tmp/qynx-health \
+                && grep -q '"apiVersion":17' /tmp/qynx-health \
                 && grep -q 'UNAUTHORIZED' /tmp/qynx-denied; then
+              for path in /v1/catalog /v1/admin/users /v1/admin/passkeys/status; do
+                status=$(curl --silent --show-error --max-time 10 -o /tmp/qynx-audit -w '%{http_code}' "$base$path")
+                [ "$status" = "401" ] || { echo "::error::Unexpected anonymous access on $path: $status"; exit 1; }
+              done
               echo "QYNX Worker is live; anonymous review is denied."
               exit 0
             fi

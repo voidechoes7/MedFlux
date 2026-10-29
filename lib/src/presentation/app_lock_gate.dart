@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'package:qynx_qbank/src/data/qynx_api.dart';
+import 'package:qynx_qbank/src/security/web_passkey_stub.dart' if (dart.library.js_interop) 'package:qynx_qbank/src/security/web_passkey_web.dart' as web_passkey;
 import 'dart:async';
 import 'package:qynx_qbank/src/data/app_lock_preferences.dart';
 import 'package:qynx_qbank/src/security/lock_password_verifier.dart';
@@ -41,6 +44,9 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   StreamSubscription<AuthState>? _subscription;
   bool _busy = false;
   bool _localAvailable = false;
+  bool _webPasskeySupported = false;
+  bool _webPasskeyReady = false;
+  String? _webCredentialId;
   String? _biometricNotice;
   GlobalKey<NavigatorState> get _rootNavigator => widget.navigatorKey;
   String? _error;
@@ -62,6 +68,9 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   Future<void> _account(User? user) async {
     _email = user?.email;
     _localAvailable = false;
+    _webPasskeySupported = false;
+    _webPasskeyReady = false;
+    _webCredentialId = null;
     _password.clear();
     _error = null;
     final ticket = _controller.beginAccount(user?.id);
@@ -101,7 +110,25 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   }
 
   Future<void> _checkBiometrics() async {
-    if (kIsWeb) { return; }
+    if (kIsWeb) {
+      if (!web_passkey.supported()) return;
+      final ticket = _controller.generation;
+      final api = QynxApi(_client);
+      try {
+        final status = await api.ownerPasskeyStatus();
+        final ids = (status['credentialIds'] as List? ?? const []).whereType<String>().toList();
+        final preferences = await _storage.read(key: '$_preferenceKey.passkey');
+        if (!mounted || ticket != _controller.generation) return;
+        setState(() {
+          _webPasskeySupported = true;
+          _webCredentialId = preferences == 'true' && ids.isNotEmpty ? ids.first : null;
+          _webPasskeyReady = _webCredentialId != null;
+        });
+      } catch (_) {
+        // Students and non-AAL2 sessions cannot configure owner passkeys.
+      } finally { api.close(); }
+      return;
+    }
     try {
       final supported = await _local.isDeviceSupported();
       final enrolled = defaultTargetPlatform == TargetPlatform.windows
@@ -161,8 +188,21 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     bool ok = false;
     try {
       if (local) {
-        ok = await _local.authenticate(localizedReason: 'Unlock QYNX on this device',
-          biometricOnly: !(!kIsWeb && defaultTargetPlatform == TargetPlatform.windows), persistAcrossBackgrounding: false);
+        if (kIsWeb && _webPasskeyReady) {
+          final primary = _client.auth.currentSession;
+          final api = QynxApi(_client);
+          try {
+            final options = await api.ownerPasskey('authenticate/options', {});
+            final assertion = await web_passkey.authenticate(jsonEncode(options['options']));
+            final verified = await api.ownerPasskey('authenticate/verify', {
+              'challengeId': options['challengeId'], 'response': jsonDecode(assertion)});
+            ok = verified['ok'] == true && primary?.user.id == id &&
+              _client.auth.currentSession?.user.id == id;
+          } finally { api.close(); }
+        } else if (!kIsWeb) {
+          ok = await _local.authenticate(localizedReason: 'Unlock QYNX on this device',
+            biometricOnly: defaultTargetPlatform != TargetPlatform.windows, persistAcrossBackgrounding: false);
+        }
       } else if (id != null && email != null && password.isNotEmpty) {
         ok = await _verifyPassword(password, id, email);
       }
@@ -195,6 +235,29 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _enrollPasskey() async {
+    if (_busy || !_webPasskeySupported || _controller.locked) return;
+    final ticket = _controller.generation;
+    final api = QynxApi(_client);
+    setState(() { _busy = true; _error = null; });
+    try {
+      final options = await api.ownerPasskey('register/options', {});
+      final attestation = await web_passkey.create(jsonEncode(options['options']));
+      final verified = await api.ownerPasskey('register/verify', {
+        'challengeId': options['challengeId'], 'response': jsonDecode(attestation)});
+      if (verified['ok'] != true || !mounted || ticket != _controller.generation) return;
+      await _storage.write(key: '$_preferenceKey.passkey', value: 'true');
+      await _checkBiometrics();
+      if (mounted) setState(() => _error = 'Passkey saved. Use it to unlock this QYNX session.');
+    } on QynxApiException catch (error) {
+      if (mounted) { setState(() => _error = error.message.contains('authenticator')
+        ? 'For a new passkey, sign in with your authenticator within the last 10 minutes, then retry. Existing passkeys do not require this at each unlock.'
+        : error.message); }
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Passkey was not saved. Retry in Safari with Passwords/iCloud Keychain enabled, or keep using your password.');
+    } finally { api.close(); if (mounted) setState(() => _busy = false); }
+  }
+
   Future<void> _settings() async {
     final context = _rootNavigator.currentState?.overlay?.context;
     if (context == null || _busy) return;
@@ -204,8 +267,23 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
       builder: (dialog, update) => AlertDialog(
         title: const Text('App lock & biometrics'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(kIsWeb ? 'This browser uses your QYNX password for the local lock. Native fingerprint authentication is available in the Android app.' : 'Use your enrolled fingerprint or Windows Hello. Your QYNX password remains available.'),
+          Text(kIsWeb ? 'The owner can use a passkey to unlock this saved session with Face ID, Touch ID or the device passcode. Your QYNX password remains available. Account sign-in and owner MFA are still required if the session expires.' : 'Use your enrolled fingerprint or Windows Hello. Your QYNX password remains available.'),
           if (_biometricNotice != null) Text(_biometricNotice!),
+          if (kIsWeb && _webPasskeySupported) ...[
+            TextButton.icon(onPressed: _busy ? null : () async {
+              await _enrollPasskey(); if (dialog.mounted) update(() {});
+            }, icon: const Icon(Icons.key), label: Text(_webPasskeyReady ? 'Add another passkey' : 'Set up passkey / Face ID')),
+            if (_webPasskeyReady) TextButton(onPressed: _busy ? null : () async {
+              final ok = await _authenticate(local: true);
+              if (dialog.mounted) update(() {});
+              if (ok && dialog.mounted) ScaffoldMessenger.of(dialog).showSnackBar(const SnackBar(content: Text('Passkey verified.')));
+            }, child: const Text('Test passkey')),
+            if (_webPasskeyReady) TextButton(onPressed: _busy ? null : () async {
+              await _storage.write(key: '$_preferenceKey.passkey', value: 'false');
+              if (mounted) setState(() { _webPasskeyReady = false; _webCredentialId = null; });
+              if (dialog.mounted) update(() {});
+            }, child: const Text('Disable passkey on this browser')),
+          ],
           if (!kIsWeb) TextButton(onPressed: () async {
             final ok = await _authenticate(local: true);
             if (dialog.mounted) update(() {});
@@ -263,6 +341,8 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
                 const Text('Your study session stays saved. Unlock to continue.', textAlign: TextAlign.center),
                 const SizedBox(height: 24),
                 if (!_controller.ready) const Center(child: CircularProgressIndicator()) else ...[
+                  if (kIsWeb && _webPasskeyReady) FilledButton.icon(onPressed: _busy ? null : () => _authenticate(local: true),
+                    icon: const Icon(Icons.face), label: const Text('Unlock with passkey / Face ID')),
                   if (!kIsWeb) FilledButton.icon(onPressed: _busy ? null : () => _authenticate(local: true),
                     icon: Icon((!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) ? Icons.security : Icons.fingerprint),
                     label: Text((!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) ? 'Unlock with Windows Hello' : 'Unlock with biometrics')),
@@ -308,4 +388,5 @@ class AppLockContent extends StatelessWidget {
       child: TickerMode(enabled: !locked,
         child: Offstage(offstage: locked, child: child))));
 }
+
 
