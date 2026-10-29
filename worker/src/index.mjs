@@ -1,3 +1,4 @@
+import {ownerPasskeys} from './owner-passkeys.mjs';
 import {nativeMedia} from './native-media.mjs';
 import {trialInvitation,redeemTrial,recoveryKey,recoverPassword} from './private-auth.mjs';
 import {passwordResetPage} from './password-reset.mjs';
@@ -967,7 +968,7 @@ async function handleCore(request, env, fetcher = fetch) {
     const url = new URL(request.url);
     if(url.pathname==='/auth/reset'&&!url.search){if(request.method!=='GET')return json({error:'METHOD_NOT_ALLOWED'},405);return passwordResetPage(env);}
     if (request.method === 'GET' && url.pathname === '/health') {
-      return json({ status: 'ok', apiVersion: 16 });
+      return json({ status: 'ok', apiVersion: 17 });
     }
     if (request.method === 'GET' && url.pathname === '/auth/confirmed') {
       return new Response('<!doctype html><html lang="en"><meta charset="utf-8">' +
@@ -1007,15 +1008,16 @@ async function handleCore(request, env, fetcher = fetch) {
     const adminLookup = /^\/v1\/admin\/order\/([A-HJ-NP-Z2-9]{12})$/
       .exec(url.pathname);
     const recoveryRoute=/^\/v1\/admin\/users\/([0-9a-f-]{36})\/recovery$/i.exec(url.pathname);
+    const passkeyRoute = /^\/v1\/admin\/passkeys\/(status|remove|register\/(?:options|verify)|authenticate\/(?:options|verify))$/.exec(url.pathname);
     const known = ['/v1/me', '/v1/catalog', '/v1/progress', '/v1/blocks',
       '/v1/progress/reset', '/v1/link-code', '/v1/admin/users', '/v1/admin/access','/v1/profile','/v1/sessions','/v1/admin/backups','/v1/backups/pair','/v1/backups/collect','/v1/admin/trials','/v1/trial/redeem','/v1/recovery-key','/v1/auth/recover'].includes(url.pathname);
-    if (!known && !item && !mediaItem && !adminLookup && !answerItem &&
+    if (!passkeyRoute && !known && !item && !mediaItem && !adminLookup && !answerItem &&
         !solutionItem && !blockRoute && !finishRoute && !positionRoute && !deleteRoute && !flagItem &&
         !reviewRoute && !findRoute && !prefetchRoute && !recoveryRoute) {
       return json({ error: 'NOT_FOUND' }, 404);
     }
     if (request.method !== 'GET' &&
-        !(request.method === 'POST' && (answerItem || finishRoute || positionRoute || deleteRoute || flagItem || recoveryRoute ||
+        !(request.method === 'POST' && (passkeyRoute || answerItem || finishRoute || positionRoute || deleteRoute || flagItem || recoveryRoute ||
           ['/v1/blocks', '/v1/link-code',
             '/v1/progress/reset', '/v1/admin/access','/v1/profile','/v1/sessions','/v1/admin/backups','/v1/backups/pair','/v1/backups/collect','/v1/admin/trials','/v1/trial/redeem','/v1/recovery-key','/v1/auth/recover'].includes(url.pathname)))) {
       return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
@@ -1050,6 +1052,11 @@ async function handleCore(request, env, fetcher = fetch) {
     if (!userId) return json({ error: 'UNAUTHORIZED' }, 401);
     const limit = await env.QYNX_RATE.limit({ key: userId });
     if (!limit.success) return json({ error: 'RATE_LIMITED' }, 429);
+    if(passkeyRoute) {
+      if(!await ownerAuthorized(request,userId,env,base,fetcher))return json({error:'FORBIDDEN'},403);
+      const response=await ownerPasskeys(request,passkeyRoute[1],userId,env,base,fetcher);
+      return json(response.body,response.status);
+    }
     if(url.pathname==='/v1/recovery-key') {
       const result=await recoveryKey(request,userId,env,base,fetcher);return json(result,result.error?400:200);
     }
