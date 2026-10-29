@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:qynx_qbank/src/presentation/web_lock_form_stub.dart' if (dart.library.js_interop) 'package:qynx_qbank/src/presentation/web_lock_form_web.dart' as web_lock;
 import 'package:qynx_qbank/src/presentation/trial_requests_page.dart';
 import 'package:qynx_qbank/src/presentation/general_backup_page.dart';
 import 'dart:convert';
@@ -29,7 +31,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   Set<String>? _knownRequests;
   final AccessClock _clock=AccessClock();
   Timer? _refreshTimer;
-  bool _visible=true,_loadingUsers=false;
+  bool _visible=true,_loadingUsers=false,_loadingTrials=false;
   int _usersEpoch=0;
   late final _api = QynxApi(Supabase.instance.client);
   bool _busy = false;
@@ -52,15 +54,14 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _visible=state==AppLifecycleState.resumed;
-    if (state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden) {
+    final privateBackground = state == AppLifecycleState.inactive || state == AppLifecycleState.paused || state == AppLifecycleState.hidden;
+    if (privateBackground && (!kIsWeb || web_lock.pageHidden())) {
       _totp.clear();
       if (mounted) {
         setState(() { _enrollmentSecret=null; _users=[]; _mfaReady=false; _mfaChecked=false; });
       }
     } else if(state==AppLifecycleState.resumed) {
-      _checkMfa();
+      if(!_mfaReady) { _checkMfa(); } else { unawaited(_loadUsers(silent:true)); }
     }
   }
 
@@ -186,19 +187,31 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     _loadingUsers=true;
     if(!silent) setState(() { _busy=true; _message=null; });
     try {
+      unawaited(_loadTrialRequests());
       final result=await _api.users(search:_search,offset:_offset);
-      final trials=await _api.trialRequests();
       if(!mounted||!_visible||epoch!=_usersEpoch) return;
       _clock.sync(result['serverTime']);
-      if(mounted) setState(() { _users=result['users'] as List? ?? []; _total=result['total'] as int? ?? 0; _pendingTrials=(trials['requests'] as List? ?? []).length; });
-      final ids=(trials['requests'] as List? ?? []).whereType<Map>().map((r)=>'${r['userId']}').toSet();
-      if(_knownRequests!=null&&ids.difference(_knownRequests!).isNotEmpty&&mounted){
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('New trial request. Open Trial requests to review it.')));
-      }
-      _knownRequests=ids;
+      if(mounted) setState(() { _users=result['users'] as List? ?? []; _total=result['total'] as int? ?? 0; });
     } on QynxApiException catch(e) { if(mounted&&!silent) setState(()=>_message=e.message); }
     catch (_) { if(mounted&&!silent) setState(()=>_message='Could not load users. Refresh to retry.'); }
     finally { if(epoch==_usersEpoch) {_loadingUsers=false;if(mounted&&!silent) setState(()=>_busy=false);} }
+  }
+
+  Future<void> _loadTrialRequests() async {
+    if(_loadingTrials || !_mfaReady || !mounted || !_visible) return;
+    _loadingTrials=true;
+    try {
+      final trials=await _api.trialRequests();
+      if(!mounted || !_visible || !_mfaReady) return;
+      final requests=trials['requests'] as List? ?? [];
+      final ids=requests.whereType<Map>().map((r)=>'${r['userId']}').toSet();
+      setState(()=>_pendingTrials=requests.length);
+      if(_knownRequests!=null && ids.difference(_knownRequests!).isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('New trial request. Open Trial requests to review it.')));
+      }
+      _knownRequests=ids;
+    } catch (_) { /* The approval badge must not block the verified user list. */ }
+    finally { _loadingTrials=false; }
   }
 
   String _date(dynamic value) {

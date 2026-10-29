@@ -32,6 +32,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   Map<String, dynamic>? _progress;
   Map<String, dynamic>? _profile;
   bool _progressUnavailable=false;
+  int _refreshEpoch=0;
   List<dynamic> _blocks = const [];
   List<dynamic> _reviewItems = const [];
   String _reviewKind = 'marked';
@@ -84,34 +85,48 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
 
   Future<void> _refresh() async {
     if (_busy) return;
+    final epoch=++_refreshEpoch;
     setState(() { _busy = true; _error = null; _availabilityCurrent = false; });
+    // Ancillary data must not keep all dashboard controls disabled. Start both
+    // reads now; each settles independently and cannot overwrite a newer load.
+    unawaited(_refreshProfile(epoch));
+    unawaited(_refreshProgress(epoch));
     try {
       final results = await Future.wait([_api.me(), _api.catalog(), _api.blocks()]);
-      Map<String, dynamic>? progress;
-      Map<String,dynamic>? profile;
-      try {final data=await _api.profile();if(data['profile'] is Map)profile=Map<String,dynamic>.from(data['profile'] as Map);}catch(_){ /* Keep the last confirmed display name during a connection failure. */ }
-      try {
-        progress = await _api.progress();
-      } catch (_) {
-        // Account and catalog remain usable during a progress-service outage.
-      }
-      if (mounted) {
+      if (mounted && epoch==_refreshEpoch) {
         setState(() {
           _account = results[0];
           _catalog = results[1];
           _availabilityCurrent = _scopedCatalog.hasAvailability;
           _blocks = (results[2]['blocks'] as List?) ?? const [];
-          _progressUnavailable=progress==null;
-          _progress = progress??_progress;
-          _profile=profile??_profile;
         });
       }
     } on QynxApiException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (mounted && epoch==_refreshEpoch) setState(() => _error = error.message);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Unable to connect. Pull down to retry.');
+      if (mounted && epoch==_refreshEpoch) setState(() => _error = 'Unable to connect. Pull down to retry.');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted && epoch==_refreshEpoch) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _refreshProfile(int epoch) async {
+    try {
+      final data=await _api.profile();
+      if(mounted && epoch==_refreshEpoch && data['profile'] is Map) {
+        setState(()=>_profile=Map<String,dynamic>.from(data['profile'] as Map));
+      }
+    } catch (_) { /* A slow display name does not block study or owner controls. */ }
+  }
+
+  Future<void> _refreshProgress(int epoch) async {
+    try {
+      final progress=await _api.progress();
+      if(mounted && epoch==_refreshEpoch) {
+        setState(() { _progress=progress; _progressUnavailable=false; });
+      }
+    } catch (_) {
+      if(mounted && epoch==_refreshEpoch) setState(()=>_progressUnavailable=true);
     }
   }
 

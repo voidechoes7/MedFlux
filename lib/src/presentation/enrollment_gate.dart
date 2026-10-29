@@ -26,7 +26,8 @@ class _EnrollmentGateState extends State<EnrollmentGate> with WidgetsBindingObse
   Future<void> _refresh() async {
     if(_loading)return;_loading=true;
     try {
-      final access=await widget.api.me(),recovery=await widget.api.recoveryKeyStatus();
+      final responses=await Future.wait([widget.api.me(),widget.api.recoveryKeyStatus()]);
+      final access=responses[0],recovery=responses[1];
       if(mounted)setState((){_access=access;_recovery=recovery;_error=null;});
     }on QynxApiException catch(e){if(e.sessionEnded){await widget.onSignOut();return;}if(mounted)setState(()=>_error=e.message);}
     catch(_){if(mounted)setState(()=>_error='Unable to check your account. Reconnect and retry.');}

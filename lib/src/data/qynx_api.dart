@@ -8,10 +8,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Short-lived HTTPS transport. No question JSON or media is written to disk.
 class QynxApi {
-  QynxApi(this._client);
+  QynxApi(this._client,{http.Client? httpClient,Duration? readTimeout})
+    : _http=httpClient??http.Client(),
+      _readBudget=readTimeout??(kIsWeb?const Duration(seconds:12):null);
 
   final SupabaseClient _client;
-  final http.Client _http = http.Client();
+  final http.Client _http;
+  final Duration? _readBudget;
+  final _reads=<String,({String? token,Future<Map<String,dynamic>> future})>{};
   final _questions = <String, Map<String,dynamic>>{};
   final _images = <String,Uint8List>{};
   DateTime? _leaseUntil;
@@ -44,6 +48,7 @@ class QynxApi {
 
   void clearStudyMemory() {
     _generation++;
+    _reads.clear();
     _questions.clear(); _images.clear(); _imageBytes=0; _leaseUntil=null;
   }
   void close() { clearStudyMemory(); _http.close(); }
@@ -248,20 +253,41 @@ class QynxApi {
     _questions['$blockId/$position']?['note']=result['note'] ?? ''; return result;
   }
 
-  Future<Map<String, dynamic>> _get(String path) async {
-    // Retry only reads. Answers and administrative mutations are never replayed.
-    for(var attempt=0;;attempt++) {
-      try { return await _request('GET',path); }
-      on QynxApiException catch(error) {
-        if(!error.retryable || attempt>=1) rethrow;
-      } on http.ClientException { if(attempt>=1) rethrow; }
-      on TimeoutException { if(attempt>=1) rethrow; }
-      await Future<void>.delayed(const Duration(milliseconds:350));
+  Future<Map<String, dynamic>> _get(String path) {
+    // Share simultaneous identical reads only inside this exact JWT session.
+    // Completed responses are never an authorization cache.
+    final token=_client.auth.currentSession?.accessToken;
+    final pending=_reads[path];
+    if(pending!=null && pending.token==token) return pending.future;
+    final abort=Completer<void>();
+    Future<Map<String,dynamic>> read() async {
+      for(var attempt=0;;attempt++) {
+        try { return await _request('GET',path,null,true,abort); }
+        on QynxApiException catch(error) {
+          if(_readBudget!=null || !error.retryable || attempt>=1) rethrow;
+        } on http.ClientException { if(_readBudget!=null || attempt>=1) rethrow; }
+        on TimeoutException { if(_readBudget!=null || attempt>=1) rethrow; }
+        await Future<void>.delayed(const Duration(milliseconds:350));
+      }
     }
+    var result=read();
+    final budget=_readBudget;
+    if(budget!=null) {
+      result=result.timeout(budget,onTimeout:(){
+        if(!abort.isCompleted) abort.complete();
+        throw const QynxApiException('The connection is taking too long. Retry to refresh; your saved progress is unchanged.',retryable:true);
+      });
+    }
+    late final Future<Map<String,dynamic>> task;
+    task=result.whenComplete((){
+      if(identical(_reads[path]?.future,task)) _reads.remove(path);
+    });
+    _reads[path]=(token:token,future:task);
+    return task;
   }
 
   Future<Map<String, dynamic>> _request(
-    String method, String path, [Map<String, dynamic>? payload,bool authenticated=true]
+    String method, String path, [Map<String, dynamic>? payload,bool authenticated=true,Completer<void>? abort]
   ) async {
     final session = authenticated ? await _authorizedSession() : null;
     final uri = Uri.parse(workerUrl).resolve(path);
@@ -272,7 +298,7 @@ class QynxApi {
     int status;
     String body;
     try {
-      final request = http.Request(method, uri);
+      final request = abort==null ? http.Request(method, uri) : http.AbortableRequest(method,uri,abortTrigger:abort.future);
       if(session!=null) {
         request.headers['Authorization'] = 'Bearer ${session.accessToken}';
       }
