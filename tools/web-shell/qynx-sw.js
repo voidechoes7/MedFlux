@@ -1,5 +1,5 @@
-importScripts('/qynx-media-worker.js?v=passkey7-20261031');
-const SHELL_CACHE = 'qynx-shell-passkey7-20261031';
+importScripts('/qynx-media-worker.js?v=__QYNX_RELEASE__');
+const SHELL_CACHE = 'qynx-shell-__QYNX_RELEASE__';
 const RUNTIME_CACHE = 'qynx-runtime-a804b261645ef8c13eb3d5c44a5c2fb0340c5539';
 const SHELL = ['/', '/index.html', '/manifest.json', '/icons/qynx-192.png', '/icons/qynx-512.png'];
 self.addEventListener('install', event => {
@@ -21,7 +21,7 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || url.origin !== self.location.origin ||
       request.headers.has('Authorization') || request.headers.has('Range')) return;
   const engine = /^\/canvaskit\/[a-zA-Z0-9_./-]+\.(wasm|js)$/.test(url.pathname);
-  const app = /^\/(main\.dart|flutter_bootstrap|qynx-startup|qynx-passkeys|qynx-media-bridge)\.js$/.test(url.pathname) && url.searchParams.has('v');
+  const app = /^\/(main\.dart|flutter_bootstrap|qynx-startup|qynx-updates|qynx-passkeys|qynx-media-bridge)\.js$/.test(url.pathname) && url.searchParams.has('v');
   const asset = /^\/assets\/(fonts\/MaterialIcons-Regular.otf|shaders\/[a-z_]+.frag|AssetManifest.bin|AssetManifest.bin.json|FontManifest.json|assets\/branding\/qynx_logo.jpg)$/.test(url.pathname);
   if (engine || app || asset) {
     const cacheName = engine ? RUNTIME_CACHE : SHELL_CACHE;

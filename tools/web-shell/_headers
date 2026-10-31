@@ -11,3 +11,6 @@
   Cache-Control: no-cache
 /__qynx_media/*
   Cache-Control: no-store
+
+/qynx-release.json
+  Cache-Control: no-store

@@ -1,7 +1,7 @@
 {{flutter_js}}
 {{flutter_build_config}}
 for (const build of _flutter.buildConfig.builds) {
-  if (build.mainJsPath) build.mainJsPath += '?v=passkey7-20261031';
+  if (build.mainJsPath) build.mainJsPath += '?v=__QYNX_RELEASE__';
 }
 _flutter.loader.load({config: {canvasKitMaximumSurfaces: 2}, onEntrypointLoaded: async initializer => {
  const boot = document.getElementById('boot-status');
