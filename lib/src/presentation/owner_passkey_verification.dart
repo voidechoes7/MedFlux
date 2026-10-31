@@ -78,7 +78,9 @@ class _OwnerPasskeyVerificationState extends State<OwnerPasskeyVerification>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused ||
-        state == AppLifecycleState.detached) _code.clear();
+        state == AppLifecycleState.detached) {
+      _code.clear();
+    }
   }
 
   @override
