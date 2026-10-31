@@ -1,3 +1,4 @@
+import 'package:qynx_qbank/src/presentation/owner_passkey_verification.dart';
 import 'dart:convert';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
 import 'package:qynx_qbank/src/security/web_passkey_stub.dart' if (dart.library.js_interop) 'package:qynx_qbank/src/security/web_passkey_web.dart' as web_passkey;
@@ -244,17 +245,42 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     final api = QynxApi(_client);
     setState(() { _busy = true; _error = null; });
     try {
-      final options = await api.ownerPasskey('register/options', {});
+      final userId = _controller.userId;
+      bool currentAccount() => mounted && ticket == _controller.generation &&
+          !_controller.locked && userId != null && _client.auth.currentUser?.id == userId;
+      Map<String, dynamic> options;
+      try {
+        options = await api.ownerPasskey('register/options', {});
+      } on QynxApiException catch (error) {
+        if (error.code != 'MFA_REVERIFY_REQUIRED') rethrow;
+        final dialogContext = _rootNavigator.currentState?.overlay?.context;
+        if (!currentAccount() || dialogContext == null || !dialogContext.mounted) return;
+        final verified = await showDialog<bool>(context: dialogContext,
+          barrierDismissible: false,
+          builder: (_) => OwnerPasskeyVerification(
+            loadFactors: () async => (await _client.auth.mfa.listFactors()).totp,
+            verify: (factorId, code) async {
+              if (!currentAccount()) throw StateError('Account changed');
+              await _client.auth.mfa.challengeAndVerify(factorId: factorId, code: code);
+            },
+            isCurrentAccount: currentAccount,
+          ));
+        if (verified != true || !currentAccount()) return;
+        // Obtain a fresh, session-bound challenge after real server MFA.
+        options = await api.ownerPasskey('register/options', {});
+      }
+      if (!currentAccount()) return;
       final attestation = await web_passkey.create(jsonEncode(options['options']));
+      if (!currentAccount()) return;
       final verified = await api.ownerPasskey('register/verify', {
         'challengeId': options['challengeId'], 'response': jsonDecode(attestation)});
-      if (verified['ok'] != true || !mounted || ticket != _controller.generation) return;
+      if (verified['ok'] != true || !currentAccount()) return;
       await _storage.write(key: '$_preferenceKey.passkey', value: 'true');
       await _checkBiometrics();
       if (mounted) setState(() => _error = 'Passkey saved. Use it to unlock this QYNX session.');
     } on QynxApiException catch (error) {
-      if (mounted) { setState(() => _error = error.message.contains('authenticator')
-        ? 'For a new passkey, sign in with your authenticator within the last 10 minutes, then retry. Existing passkeys do not require this at each unlock.'
+      if (mounted) { setState(() => _error = error.code == 'MFA_REVERIFY_REQUIRED'
+        ? 'Owner verification expired. Tap Set up passkey / Face ID and verify the current authenticator code again.'
         : error.message); }
     } catch (_) {
       if (mounted) setState(() => _error = 'Passkey was not saved. Retry in Safari with Passwords/iCloud Keychain enabled, or keep using your password.');
@@ -287,7 +313,9 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
             }, icon: const Icon(Icons.key), label: const Text('Use existing passkey on this browser')),
 
             TextButton.icon(onPressed: _busy ? null : () async {
-              await _enrollPasskey(); if (dialog.mounted) update(() {});
+              final task = _enrollPasskey();
+              update(() {});
+              await task; if (dialog.mounted) update(() {});
             }, icon: const Icon(Icons.key), label: Text(_webPasskeyReady ? 'Add another passkey' : 'Set up passkey / Face ID')),
             if (_webPasskeyReady) TextButton(onPressed: _busy ? null : () async {
               final ok = await _authenticate(local: true);
@@ -404,4 +432,5 @@ class AppLockContent extends StatelessWidget {
       child: TickerMode(enabled: !locked,
         child: Offstage(offstage: locked, child: child))));
 }
+
 

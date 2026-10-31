@@ -20,11 +20,13 @@ jobs:
       - run: flutter create --platforms=web --org=com.qynx --project-name=qynx_qbank .
       - run: python3 tools/prepare_web_release.py
       - run: flutter pub get
-      - run: flutter test --no-pub test/qynx_lock_session_test.dart
+      - run: flutter test --no-pub test/qynx_lock_session_test.dart test/qynx_passkey_setup_test.dart
+      - run: flutter analyze --no-pub lib/src/presentation/owner_passkey_verification.dart lib/src/presentation/app_lock_gate.dart lib/src/data/qynx_api.dart
+      - run: node --test worker/test/passkey-browser-bridge.test.mjs worker/test/passkey-gesture.test.mjs
       - run: flutter build web --release --no-source-maps --no-web-resources-cdn
       - uses: actions/upload-artifact@v4
         with:
-          name: qynx-iphone-pwa-0.8.3-passkey5
+          name: qynx-iphone-pwa-0.8.3-passkey7
           path: build/web/
           retention-days: 7
 
@@ -35,3 +37,4 @@ jobs:
           name: qynx-pwa-session-qa
           path: build/web-lock-smoke/
           retention-days: 3
+
