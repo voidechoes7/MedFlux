@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:qynx_qbank/src/presentation/app_lock_gate.dart';
 import 'dart:convert';
 import 'package:qynx_qbank/src/domain/access_summary.dart';
@@ -325,6 +326,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   }
 
   void _select(int tab) {
+    if (_tab == tab) return;
     setState(() { _tab = tab; _error = null; });
     if(_pageScroll.hasClients) _pageScroll.jumpTo(0);
     if(tab==2) unawaited(_refresh());
@@ -886,8 +888,18 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       6 => _reviewPage(),
       _ => _homePage(),
     };
+    // Flatten section columns so the scroll viewport lays out visible cards,
+    // rather than one oversized child containing every card on the page.
+    final pageChildren = <Widget>[
+      if (_busy) const LinearProgressIndicator(),
+      if (_error != null) ...[
+        const SizedBox(height: 10),
+        QynxPanel(child: Text(_error!, style: const TextStyle(color: Color(0xFF9A3F36)))),
+      ],
+      if (content is Column) ...content.children else content,
+    ];
     return Scaffold(
-      extendBody: true,
+      extendBody: !kIsWeb,
       appBar: AppBar(
         title: Text(titles[_tab]),
         actions: [
@@ -973,18 +985,11 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         selected: _tab <= 3 ? _tab : null, onSelect: _select),
       body: QynxBackdrop(child: RefreshIndicator(
         onRefresh: () => _tab == 6 ? _openReview(_reviewKind) : _refresh(),
-        child: ListView(controller:_pageScroll,
-          padding: const EdgeInsets.fromLTRB(19, 0, 19, 102),
-          children: [
-            if (_busy) const LinearProgressIndicator(),
-            if (_error != null) ...[
-              const SizedBox(height: 10),
-              QynxPanel(child: Text(_error!,
-                style: const TextStyle(color: Color(0xFF9A3F36)))),
-            ],
-            content,
-          ],
-        ),
+        child: RepaintBoundary(child: ListView.builder(controller:_pageScroll,
+          padding: EdgeInsets.fromLTRB(19, 0, 19, kIsWeb ? 24 : 102),
+          itemCount: pageChildren.length,
+          itemBuilder: (context, index) => pageChildren[index],
+        )),
       )),
     );
   }
@@ -1018,5 +1023,6 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         },
       ));
 }
+
 
 

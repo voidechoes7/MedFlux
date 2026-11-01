@@ -1,13 +1,15 @@
 import 'dart:ui';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 /// Compact translucent navigation with a restrained, finger-tracked selection.
 class GlassDock extends StatefulWidget {
-  const GlassDock({required this.destinations,required this.selectedIndex,required this.onSelected,super.key});
+  const GlassDock({required this.destinations,required this.selectedIndex,required this.onSelected,this.lightweight,super.key});
   final List<GlassDestination> destinations;
   final int? selectedIndex;
   final ValueChanged<int> onSelected;
+  final bool? lightweight;
   @override State<GlassDock> createState()=>_GlassDockState();
 }
 class _GlassDockState extends State<GlassDock> {
@@ -34,6 +36,9 @@ class _GlassDockState extends State<GlassDock> {
     if(chosen!=null&&chosen!=widget.selectedIndex) widget.onSelected(chosen);
   }
   @override Widget build(BuildContext context){
+    if (widget.lightweight ?? kIsWeb) {
+      return _WebDock(destinations: widget.destinations, selectedIndex: widget.selectedIndex, onSelected: widget.onSelected);
+    }
     final s=Theme.of(context).colorScheme,dark=s.brightness==Brightness.dark;
     final active=_preview??widget.selectedIndex;
     final duration=MediaQuery.disableAnimationsOf(context)?Duration.zero:Duration(milliseconds:_pointer==null?240:70);
@@ -71,4 +76,47 @@ class GlassDestination {
   const GlassDestination(this.label,this.icon);
   final String label;
   final IconData icon;
+}
+
+
+/// Web navigation uses standard tap/keyboard gestures and an opaque surface.
+/// No backdrop readback or pointer-move animation runs while content scrolls.
+class _WebDock extends StatelessWidget {
+  const _WebDock({required this.destinations, required this.selectedIndex,
+    required this.onSelected});
+  final List<GlassDestination> destinations;
+  final int? selectedIndex;
+  final ValueChanged<int> onSelected;
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return RepaintBoundary(child: Align(alignment: Alignment.bottomCenter,
+      heightFactor: 1, child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: Padding(padding: const EdgeInsets.fromLTRB(18, 4, 18, 8),
+          child: DecoratedBox(decoration: BoxDecoration(
+            color: colors.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: colors.outlineVariant)),
+            child: Row(children: [for (var i = 0; i < destinations.length; i++)
+              Expanded(child: Semantics(button: true, selected: selectedIndex == i,
+                label: destinations[i].label,
+                child: Material(color: selectedIndex == i
+                    ? colors.primaryContainer : colors.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(24),
+                  child: InkWell(borderRadius: BorderRadius.circular(24),
+                    onTap: () { if (selectedIndex != i) onSelected(i); },
+                    child: ExcludeSemantics(child: SizedBox(height: 62,
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center,
+                        children: [Icon(destinations[i].icon, size: 22,
+                          color: selectedIndex == i ? colors.primary : colors.onSurfaceVariant),
+                          const SizedBox(height: 3),
+                          Text(destinations[i].label, maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 10,
+                              fontWeight: selectedIndex == i ? FontWeight.w700 : FontWeight.w500,
+                              color: selectedIndex == i ? colors.primary : colors.onSurfaceVariant)),
+                        ]))))))),
+            ]))))));
+  }
 }
