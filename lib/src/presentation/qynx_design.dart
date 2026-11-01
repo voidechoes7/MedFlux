@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:qynx_qbank/src/presentation/widgets/glass_dock.dart';
 
@@ -67,6 +68,7 @@ class QynxBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    if (kIsWeb) return ColoredBox(color: scheme.surface, child: child);
     final dark=scheme.brightness==Brightness.dark;
     return DecoratedBox(decoration:BoxDecoration(color:scheme.surface),child:Stack(children:[
       Positioned.fill(child:IgnorePointer(child:DecoratedBox(decoration:BoxDecoration(
@@ -90,10 +92,10 @@ class QynxPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final s=Theme.of(context).colorScheme;
     return Container(decoration:BoxDecoration(
-      color:s.surfaceContainerLow.withValues(alpha:.9),
+      color:kIsWeb ? s.surfaceContainerLow : s.surfaceContainerLow.withValues(alpha:.9),
       borderRadius:BorderRadius.circular(22),
       border:Border.all(color:s.primary.withValues(alpha:.15)),
-      boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:s.brightness==Brightness.dark? .12:.025),blurRadius:22,offset:const Offset(0,8))]),
+      boxShadow:kIsWeb ? const [] : [BoxShadow(color:Colors.black.withValues(alpha:s.brightness==Brightness.dark? .12:.025),blurRadius:22,offset:const Offset(0,8))]),
       child:Material(type:MaterialType.transparency,child:Padding(padding:padding,child:child)));
   }
 }
@@ -160,3 +162,4 @@ class QynxDock extends StatelessWidget {
     ],
   ));
 }
+
