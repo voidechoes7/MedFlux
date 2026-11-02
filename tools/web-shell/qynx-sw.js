@@ -5,16 +5,28 @@ const SHELL = ['/', '/index.html', '/manifest.json', '/icons/qynx-192.png', '/ic
 self.addEventListener('install', event => {
   // An unavailable icon/cache quota must never prevent secure media activation.
   event.waitUntil(caches.open(SHELL_CACHE).then(cache => cache.addAll(SHELL)).catch(() => {}));
-  self.skipWaiting();
+  // First install can activate immediately; upgrades wait for explicit consent.
+  if (!self.registration.active) self.skipWaiting();
 });
 self.addEventListener('activate', event => event.waitUntil((async () => {
-  const keys = await caches.keys();
-  await Promise.all(keys.filter(key =>
-    (key.startsWith('qynx-shell-') && key !== SHELL_CACHE) ||
-    (key.startsWith('qynx-runtime-') && key !== RUNTIME_CACHE)
-  ).map(key => caches.delete(key)));
+  // Never delete files underneath another open copy of the installed app.
+  const clients = await self.clients.matchAll({type:'window', includeUncontrolled:true});
+  if (clients.length === 0) {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key =>
+      (key.startsWith('qynx-shell-') && key !== SHELL_CACHE) ||
+      (key.startsWith('qynx-runtime-') && key !== RUNTIME_CACHE)
+    ).map(key => caches.delete(key)));
+  }
   await self.clients.claim();
 })()));
+self.addEventListener('message', event => {
+  const source = event.source, data = event.data;
+  if (!source?.url || new URL(source.url).origin !== self.location.origin) return;
+  if (data?.type === 'qynx-activate-update' && data.revision === SHELL_CACHE.slice('qynx-shell-'.length)) {
+    event.waitUntil(self.skipWaiting());
+  }
+});
 self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
@@ -22,9 +34,11 @@ self.addEventListener('fetch', event => {
       request.headers.has('Authorization') || request.headers.has('Range')) return;
   const engine = /^\/canvaskit\/[a-zA-Z0-9_./-]+\.(wasm|js)$/.test(url.pathname);
   const app = /^\/(main\.dart|flutter_bootstrap|qynx-startup|qynx-updates|qynx-passkeys|qynx-media-bridge)\.js$/.test(url.pathname) && url.searchParams.has('v');
-  const asset = /^\/assets\/(fonts\/MaterialIcons-Regular.otf|shaders\/[a-z_]+.frag|AssetManifest.bin|AssetManifest.bin.json|FontManifest.json|assets\/branding\/qynx_logo.jpg)$/.test(url.pathname);
-  if (engine || app || asset) {
-    const cacheName = engine ? RUNTIME_CACHE : SHELL_CACHE;
+  const pinned = /^\/qynx-builds\/([a-f0-9]{16})\/(?:[a-zA-Z0-9_.-]+\.js|assets\/[a-zA-Z0-9_./-]+)$/.exec(url.pathname);
+  if (engine || app || pinned) {
+    // The request chooses its release, even when an older worker controls it.
+    const revision = pinned?.[1] || url.searchParams.get('v');
+    const cacheName = engine ? RUNTIME_CACHE : 'qynx-shell-' + revision;
     let fromNetwork = false;
     const response = (async () => {
       try { const hit = await (await caches.open(cacheName)).match(request); if (hit) return hit; } catch (_) {}
@@ -46,8 +60,9 @@ self.addEventListener('fetch', event => {
     return;
   }
   if (!SHELL.includes(url.pathname)) return;
-  event.respondWith(fetch(request).catch(async error => {
-    const hit = await caches.match(request).catch(() => null);
+  event.respondWith(fetch(request, {cache:'no-store'}).catch(async error => {
+    const cache = await caches.open(SHELL_CACHE).catch(() => null);
+    const hit = await cache?.match(request, {ignoreSearch:true}).catch(() => null);
     if (hit) return hit;
     throw error;
   }));

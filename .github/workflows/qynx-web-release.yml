@@ -22,12 +22,12 @@ jobs:
       - run: flutter pub get
       - run: flutter test --no-pub test/qynx_lock_session_test.dart test/qynx_passkey_setup_test.dart test/qynx_web_navigation_test.dart
       - run: flutter analyze --no-pub lib/src/presentation/owner_passkey_verification.dart lib/src/presentation/app_lock_gate.dart lib/src/data/qynx_api.dart lib/src/presentation/widgets/glass_dock.dart lib/src/presentation/qynx_home.dart lib/src/presentation/qynx_design.dart
-      - run: node --test worker/test/passkey-browser-bridge.test.mjs worker/test/passkey-gesture.test.mjs worker/test/pwa-updates.test.cjs
+      - run: node --test worker/test/passkey-browser-bridge.test.mjs worker/test/passkey-gesture.test.mjs worker/test/pwa-updates.test.cjs worker/test/pwa-cache.test.cjs worker/test/pwa-lifecycle.test.cjs worker/test/stamp-release.test.cjs worker/test/public-shell-cache.test.mjs worker/test/web-media-083.test.mjs
       - run: flutter build web --release --no-source-maps --no-web-resources-cdn
       - run: python3 tools/stamp_web_release.py build/web
       - uses: actions/upload-artifact@v4
         with:
-          name: qynx-iphone-pwa-0.8.3-smooth9
+          name: qynx-iphone-pwa-0.8.3-lifecycle10
           path: build/web/
           retention-days: 7
 
@@ -38,5 +38,6 @@ jobs:
           name: qynx-pwa-session-qa
           path: build/web-lock-smoke/
           retention-days: 3
+
 
 
