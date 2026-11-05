@@ -5,7 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
 import 'package:qynx_qbank/src/presentation/qynx_home.dart';
 class ResumeApi extends QynxApi {
-  ResumeApi():super(SupabaseClient('https://example.supabase.co','test-anon'));
+  ResumeApi():super(SupabaseClient('https://example.supabase.co','test-anon',authOptions: const AuthClientOptions(autoRefreshToken:false)));
   int accounts=0,catalogs=0,blocksCalls=0;
   Completer<Map<String,dynamic>>? pending;
   @override Future<Map<String,dynamic>> me() {accounts++;return pending?.future ?? Future.value({'access':'owner'});}
@@ -31,7 +31,8 @@ void main(){
   tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
   tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);await tester.pump();
   expect(api.accounts,2);expect(api.catalogs,1);expect(api.blocksCalls,1);
-  expect(find.byType(LinearProgressIndicator),findsNothing);
+  final refresh=tester.widget<IconButton>(find.byWidgetPredicate((w)=>w is IconButton && w.tooltip=='Refresh'));
+  expect(refresh.onPressed,isNotNull);
   // Repeated resume events coalesce while the access request is pending.
   tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
   tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);await tester.pump();expect(api.accounts,2);
