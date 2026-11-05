@@ -50,6 +50,8 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   bool _availabilityCurrent = false;
   Timer? _heartbeat;
   bool _visible=true;
+  bool _wasBackgrounded=false;
+  bool _checkingAccess=false;
   final ScrollController _pageScroll=ScrollController();
 
   List<dynamic> get _subjectRows =>
@@ -70,14 +72,30 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     _refresh();
     _heartbeat=Timer.periodic(const Duration(seconds:60),(_) async {
       if(!_visible) return;
-      try { final account=await _api.me(); if(mounted) setState(()=>_account=account); } catch (_) { /* Next foreground refresh can retry. */ }
+      await _checkAccess();
     });
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state){
     _visible=state==AppLifecycleState.resumed;
-    if(_visible) unawaited(_refresh());
+    if(state==AppLifecycleState.hidden || state==AppLifecycleState.paused) _wasBackgrounded=true;
+    if(_visible && _wasBackgrounded) {
+      _wasBackgrounded=false;
+      unawaited(_checkAccess());
+    }
+  }
+
+  // Resume validates access without blocking controls or downloading every
+  // dashboard resource after a transient OS overlay.
+  Future<void> _checkAccess() async {
+    if(_checkingAccess || _busy) return;
+    _checkingAccess=true;
+    try {
+      final account=await _api.me();
+      if(mounted) setState(()=>_account=account);
+    } catch (_) { /* Explicit refresh can retry without discarding saved UI. */ }
+    finally { _checkingAccess=false; }
   }
 
   @override
