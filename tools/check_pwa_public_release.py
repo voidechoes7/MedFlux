@@ -53,3 +53,4 @@ if __name__ == '__main__':
         print(issue)  # Never print token values or file contents.
     print('Public release guard: ' + ('FAILED' if issues else 'passed'))
     raise SystemExit(bool(issues))
+

@@ -39,3 +39,4 @@ class PublicReleaseTests(unittest.TestCase):
         self.assertTrue(guard.inspect(self.root))
 
 if __name__ == '__main__': unittest.main()
+
