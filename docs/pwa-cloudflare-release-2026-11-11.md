@@ -8,7 +8,7 @@ The frontend is a separate, assets-only Worker, `qynx-pwa-web`. It has no databa
 
 Copied the exact static output from Sites source commit b804185f8827f73f07cb8063d3b3de56c5b7dc74 (version 16), revision 75cfab56eedf0d9b. No Flutter rebuild or UI redesign. Manifest, service workers, immutable release files and iOS touch repair were preserved. Registered 102 files / 62149455 bytes with Workers Assets, uploaded missing hash buckets using a short-lived upload session, and deployed through the authenticated Cloudflare connector. No account token was placed in source, files or chat.
 
-Frontend deployment: bb0e30619ccb4741bce2004e181ebd79.
+Final frontend deployment: 6691531dee6a4ff1867b14d873d8b766. Direct upload requires the _headers contents in assets.config._headers; merely uploading a file of that name does not apply it. Final metadata restores cache policy and adds HSTS, MIME-sniffing/frame protections, no-referrer, restrictive device permissions and a frame/object/base CSP. The exact headers are tracked in deploy/pwa/_headers; pass them in asset metadata or copy the file to the build root for Wrangler releases.
 
 API deployment: 630359d4c1d54e6c98979eb1377a01cd. Previous API version for rollback: 0561089b-c282-4f9a-8483-94982d384c35. The API's existing bindings, rate limiter, secrets and compatibility date were retained. Patched only the compiled passkey module and exact CORS allowlist, with before/after SHA-256 guards and syntax/runtime tests. Corresponding source changes are included in this commit. The source map was removed from the patched upload to avoid stale mappings.
 
@@ -26,6 +26,7 @@ Both exact frontend origins are temporarily allowed. Passkey RP IDs remain exact
 - Live R2 content bucket: r2.dev disabled; zero public custom domains.
 - The existing API retains Supabase user verification, live session checks, subscription/trial checks, fixed-owner identity, AAL2 and active-admin checks. These were not relaxed for hosting migration.
 - Supabase advisor reports breached-password protection disabled. This remains open; see https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection . The 22 RLS-with-no-policy INFO notices match the intentional server-only model.
+- Live HTTP checks: frontend HTML/manifest/revision/service worker/main bundle returned 200; main bundle SHA-256 matches the source artifact. Both allowed origins received 204 preflight; requests without a session returned 401. Attacker origin returned 403; admin/passkey/catalog/block endpoints returned 401 without authentication. API responses are no-store.
 - Cloud browser rendered the deployed sign-in screen. Physical iPhone Home Screen, authenticated account/subscription flows and Face ID were not exercised in this environment. Do not describe these as verified end-to-end or claim absolute extraction prevention. Authorized displayed questions can still be copied.
 
 ## Installation and cutover
