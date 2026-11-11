@@ -1,0 +1,410 @@
+{
+  "/_headers": {
+    "hash": "10d51f0329ef6ba79f63cfee0ea2a81c",
+    "size": 427
+  },
+  "/assets/AssetManifest.bin": {
+    "hash": "01904620f04527efd406d5428f545de8",
+    "size": 271
+  },
+  "/assets/AssetManifest.bin.json": {
+    "hash": "f3efbdd368dc4aa6a28ecce117c577de",
+    "size": 366
+  },
+  "/assets/FontManifest.json": {
+    "hash": "fc9ee87dd76174c0937f58e64b881d8a",
+    "size": 158
+  },
+  "/assets/NOTICES": {
+    "hash": "02c80274479b5e16edc907a027e27711",
+    "size": 1424123
+  },
+  "/assets/assets/branding/qynx_logo.jpg": {
+    "hash": "e0649ba72b9803a5c755e433a12e321f",
+    "size": 136757
+  },
+  "/assets/fonts/MaterialIcons-Regular.otf": {
+    "hash": "6eb1b73f5d0c61745456c704e095092d",
+    "size": 25296
+  },
+  "/assets/fonts/fallback/Roboto-Regular.ttf": {
+    "hash": "79e851404657dac2106b3d22ad256d47",
+    "size": 171676
+  },
+  "/assets/packages/media_kit/assets/web/hls1.4.10.js": {
+    "hash": "30b278794fd3f269a47e6dc7b76ae9a0",
+    "size": 374690
+  },
+  "/assets/packages/wakelock_plus/assets/no_sleep.js": {
+    "hash": "726c644cda17bf271d996fb629806a59",
+    "size": 13669
+  },
+  "/assets/shaders/ink_sparkle.frag": {
+    "hash": "2dca5ab93d4ec29e963f996f3916320b",
+    "size": 8890
+  },
+  "/assets/shaders/stretch_effect.frag": {
+    "hash": "ab412f07a5b9b50b67a885b24dbe1692",
+    "size": 6737
+  },
+  "/canvaskit/canvaskit.js": {
+    "hash": "bb559f6080c7d312ac2a912b4abec9f6",
+    "size": 86987
+  },
+  "/canvaskit/canvaskit.js.symbols": {
+    "hash": "384f80b392972c83fd4f262527e3d062",
+    "size": 1356926
+  },
+  "/canvaskit/canvaskit.wasm": {
+    "hash": "fbed517a43e82452404446683f00f2e8",
+    "size": 7284602
+  },
+  "/canvaskit/chromium/canvaskit.js": {
+    "hash": "6018b12bd8ed37e6952eee72d59c1cf7",
+    "size": 86226
+  },
+  "/canvaskit/chromium/canvaskit.js.symbols": {
+    "hash": "31c86fac6042dd8b756150832c1d1549",
+    "size": 1235870
+  },
+  "/canvaskit/chromium/canvaskit.wasm": {
+    "hash": "ae8ff1d858140f7b1300ced3fa89fb8c",
+    "size": 5428806
+  },
+  "/canvaskit/skwasm.js": {
+    "hash": "71d7d3e34bf71b52bdba3b588b103bba",
+    "size": 63537
+  },
+  "/canvaskit/skwasm.js.symbols": {
+    "hash": "9137f1a3ae744dea575043abfc6e063a",
+    "size": 1540006
+  },
+  "/canvaskit/skwasm.wasm": {
+    "hash": "e540fd5e8303b7b68ec2718cb49e9c42",
+    "size": 3593715
+  },
+  "/canvaskit/skwasm_heavy.js": {
+    "hash": "cec554b46ddcf4c0e63d799e0556d546",
+    "size": 63650
+  },
+  "/canvaskit/skwasm_heavy.js.symbols": {
+    "hash": "b6b79ed497e11d4cd13cc46724f9e289",
+    "size": 1672152
+  },
+  "/canvaskit/skwasm_heavy.wasm": {
+    "hash": "565f5cc1cca6ab120f11934b105f01fe",
+    "size": 5216217
+  },
+  "/canvaskit/webparagraph/canvaskit.js": {
+    "hash": "3110e3e4d9b7b5657d336f253aaca8ac",
+    "size": 76114
+  },
+  "/canvaskit/webparagraph/canvaskit.js.symbols": {
+    "hash": "44d6c47919106235cf32252252490cdf",
+    "size": 963641
+  },
+  "/canvaskit/webparagraph/canvaskit.wasm": {
+    "hash": "0ce1b05082efdc8529550e8a01f6ff05",
+    "size": 3729129
+  },
+  "/canvaskit/wimp.js": {
+    "hash": "8fd8a47480c6eb0a374d159912d0b3fb",
+    "size": 59127
+  },
+  "/canvaskit/wimp.js.symbols": {
+    "hash": "b4907ebd33131302a8cd99f7c55f5235",
+    "size": 1813030
+  },
+  "/canvaskit/wimp.wasm": {
+    "hash": "e924eaafd801d41e017d178f3fd5cf8a",
+    "size": 3581677
+  },
+  "/favicon.png": {
+    "hash": "7ab2525f4b86b65d3e4c70358a17e5a1",
+    "size": 917
+  },
+  "/flutter.js": {
+    "hash": "2beb1ce6b159c71540aa66030af1d796",
+    "size": 12136
+  },
+  "/flutter_bootstrap.js": {
+    "hash": "2db091040b649b275c57059e74335de1",
+    "size": 13638
+  },
+  "/flutter_service_worker.js": {
+    "hash": "a131df5ca46154cc4eb79044f7f5a140",
+    "size": 784
+  },
+  "/icons/Icon-192.png": {
+    "hash": "3dce99077602f70421c1c6b2a240bc9b",
+    "size": 5292
+  },
+  "/icons/Icon-512.png": {
+    "hash": "baccb205ae45f0b421be1657259b4943",
+    "size": 8252
+  },
+  "/icons/Icon-maskable-192.png": {
+    "hash": "d2c842e22a9f4ec9d996b23373a905c8",
+    "size": 5594
+  },
+  "/icons/Icon-maskable-512.png": {
+    "hash": "6aee06cdcab6b2aef74b1734c4778f44",
+    "size": 20998
+  },
+  "/icons/qynx-192.png": {
+    "hash": "3e09daa4e0586df442408a6b8211247c",
+    "size": 32499
+  },
+  "/icons/qynx-512.png": {
+    "hash": "49cb4d4deb1c88ce9e283c64cd17e036",
+    "size": 177797
+  },
+  "/index.html": {
+    "hash": "e352b75b8ee40c6b95ed1e2cd4eee524",
+    "size": 1648
+  },
+  "/main.dart.js": {
+    "hash": "f69cc985b9e2d8e2c770b0f686e20b2f",
+    "size": 3814724
+  },
+  "/manifest.json": {
+    "hash": "fb91868345705496a95fe4960894b968",
+    "size": 324
+  },
+  "/qynx-builds/33dec82c83b06a59/assets/AssetManifest.bin": {
+    "hash": "01904620f04527efd406d5428f545de8",
+    "size": 271
+  },
+  "/qynx-builds/33dec82c83b06a59/assets/AssetManifest.bin.json": {
+    "hash": "f3efbdd368dc4aa6a28ecce117c577de",
+    "size": 366
+  },
+  "/qynx-builds/33dec82c83b06a59/assets/FontManifest.json": {
+    "hash": "fc9ee87dd76174c0937f58e64b881d8a",
+    "size": 158
+  },
+  "/qynx-builds/33dec82c83b06a59/assets/NOTICES": {
+    "hash": "02c80274479b5e16edc907a027e27711",
+    "size": 1424123
+  },
+  "/qynx-builds/33dec82c83b06a59/assets/assets/branding/qynx_logo.jpg": {
+    "hash": "e0649ba72b9803a5c755e433a12e321f",
+    "size": 136757
+  },
+  "/qynx-builds/33dec82c83b06a59/assets/fonts/MaterialIcons-Regular.otf": {
+    "hash": "6eb1b73f5d0c61745456c704e095092d",
+    "size": 25296
+  },
+  "/qynx-builds/33dec82c83b06a59/assets/fonts/fallback/Roboto-Regular.ttf": {
+    "hash": "79e851404657dac2106b3d22ad256d47",
+    "size": 171676
+  },
+  "/qynx-builds/33dec82c83b06a59/assets/packages/media_kit/assets/web/hls1.4.10.js": {
+    "hash": "30b278794fd3f269a47e6dc7b76ae9a0",
+    "size": 374690
+  },
+  "/qynx-builds/33dec82c83b06a59/assets/packages/wakelock_plus/assets/no_sleep.js": {
+    "hash": "726c644cda17bf271d996fb629806a59",
+    "size": 13669
+  },
+  "/qynx-builds/33dec82c83b06a59/assets/shaders/ink_sparkle.frag": {
+    "hash": "2dca5ab93d4ec29e963f996f3916320b",
+    "size": 8890
+  },
+  "/qynx-builds/33dec82c83b06a59/assets/shaders/stretch_effect.frag": {
+    "hash": "ab412f07a5b9b50b67a885b24dbe1692",
+    "size": 6737
+  },
+  "/qynx-builds/33dec82c83b06a59/flutter_bootstrap.js": {
+    "hash": "bba2a9ee35d8d1d5ca382d45f9ab42fc",
+    "size": 13637
+  },
+  "/qynx-builds/33dec82c83b06a59/main.dart.js": {
+    "hash": "94503ecd06e5cb7c3c4b1007b63b698f",
+    "size": 3814370
+  },
+  "/qynx-builds/33dec82c83b06a59/qynx-media-bridge.js": {
+    "hash": "6aee4bef1e2b78b69d6e3ae5007f455e",
+    "size": 2321
+  },
+  "/qynx-builds/33dec82c83b06a59/qynx-passkeys.js": {
+    "hash": "ca91d0fc4da3ac2bac30036561ac9a6d",
+    "size": 4112
+  },
+  "/qynx-builds/33dec82c83b06a59/qynx-startup.js": {
+    "hash": "ba519100b9818ec33ac2dc6cd10ef6cf",
+    "size": 1514
+  },
+  "/qynx-builds/33dec82c83b06a59/qynx-updates.js": {
+    "hash": "9aa5e1e5a7d0804531d4fccf371993b6",
+    "size": 5741
+  },
+  "/qynx-builds/75cfab56eedf0d9b/assets/AssetManifest.bin": {
+    "hash": "01904620f04527efd406d5428f545de8",
+    "size": 271
+  },
+  "/qynx-builds/75cfab56eedf0d9b/assets/AssetManifest.bin.json": {
+    "hash": "f3efbdd368dc4aa6a28ecce117c577de",
+    "size": 366
+  },
+  "/qynx-builds/75cfab56eedf0d9b/assets/FontManifest.json": {
+    "hash": "fc9ee87dd76174c0937f58e64b881d8a",
+    "size": 158
+  },
+  "/qynx-builds/75cfab56eedf0d9b/assets/NOTICES": {
+    "hash": "02c80274479b5e16edc907a027e27711",
+    "size": 1424123
+  },
+  "/qynx-builds/75cfab56eedf0d9b/assets/assets/branding/qynx_logo.jpg": {
+    "hash": "e0649ba72b9803a5c755e433a12e321f",
+    "size": 136757
+  },
+  "/qynx-builds/75cfab56eedf0d9b/assets/fonts/MaterialIcons-Regular.otf": {
+    "hash": "6eb1b73f5d0c61745456c704e095092d",
+    "size": 25296
+  },
+  "/qynx-builds/75cfab56eedf0d9b/assets/fonts/fallback/Roboto-Regular.ttf": {
+    "hash": "79e851404657dac2106b3d22ad256d47",
+    "size": 171676
+  },
+  "/qynx-builds/75cfab56eedf0d9b/assets/packages/media_kit/assets/web/hls1.4.10.js": {
+    "hash": "30b278794fd3f269a47e6dc7b76ae9a0",
+    "size": 374690
+  },
+  "/qynx-builds/75cfab56eedf0d9b/assets/packages/wakelock_plus/assets/no_sleep.js": {
+    "hash": "726c644cda17bf271d996fb629806a59",
+    "size": 13669
+  },
+  "/qynx-builds/75cfab56eedf0d9b/assets/shaders/ink_sparkle.frag": {
+    "hash": "2dca5ab93d4ec29e963f996f3916320b",
+    "size": 8890
+  },
+  "/qynx-builds/75cfab56eedf0d9b/assets/shaders/stretch_effect.frag": {
+    "hash": "ab412f07a5b9b50b67a885b24dbe1692",
+    "size": 6737
+  },
+  "/qynx-builds/75cfab56eedf0d9b/flutter_bootstrap.js": {
+    "hash": "2db091040b649b275c57059e74335de1",
+    "size": 13638
+  },
+  "/qynx-builds/75cfab56eedf0d9b/main.dart.js": {
+    "hash": "f69cc985b9e2d8e2c770b0f686e20b2f",
+    "size": 3814724
+  },
+  "/qynx-builds/75cfab56eedf0d9b/qynx-media-bridge.js": {
+    "hash": "6aee4bef1e2b78b69d6e3ae5007f455e",
+    "size": 2321
+  },
+  "/qynx-builds/75cfab56eedf0d9b/qynx-passkeys.js": {
+    "hash": "ca91d0fc4da3ac2bac30036561ac9a6d",
+    "size": 4112
+  },
+  "/qynx-builds/75cfab56eedf0d9b/qynx-startup.js": {
+    "hash": "d00425495349a1087451ae763736228b",
+    "size": 5054
+  },
+  "/qynx-builds/75cfab56eedf0d9b/qynx-updates.js": {
+    "hash": "9aa5e1e5a7d0804531d4fccf371993b6",
+    "size": 5741
+  },
+  "/qynx-builds/ca3739858ae37ffc/assets/AssetManifest.bin": {
+    "hash": "01904620f04527efd406d5428f545de8",
+    "size": 271
+  },
+  "/qynx-builds/ca3739858ae37ffc/assets/AssetManifest.bin.json": {
+    "hash": "f3efbdd368dc4aa6a28ecce117c577de",
+    "size": 366
+  },
+  "/qynx-builds/ca3739858ae37ffc/assets/FontManifest.json": {
+    "hash": "fc9ee87dd76174c0937f58e64b881d8a",
+    "size": 158
+  },
+  "/qynx-builds/ca3739858ae37ffc/assets/NOTICES": {
+    "hash": "02c80274479b5e16edc907a027e27711",
+    "size": 1424123
+  },
+  "/qynx-builds/ca3739858ae37ffc/assets/assets/branding/qynx_logo.jpg": {
+    "hash": "e0649ba72b9803a5c755e433a12e321f",
+    "size": 136757
+  },
+  "/qynx-builds/ca3739858ae37ffc/assets/fonts/MaterialIcons-Regular.otf": {
+    "hash": "6eb1b73f5d0c61745456c704e095092d",
+    "size": 25296
+  },
+  "/qynx-builds/ca3739858ae37ffc/assets/fonts/fallback/Roboto-Regular.ttf": {
+    "hash": "79e851404657dac2106b3d22ad256d47",
+    "size": 171676
+  },
+  "/qynx-builds/ca3739858ae37ffc/assets/packages/media_kit/assets/web/hls1.4.10.js": {
+    "hash": "30b278794fd3f269a47e6dc7b76ae9a0",
+    "size": 374690
+  },
+  "/qynx-builds/ca3739858ae37ffc/assets/packages/wakelock_plus/assets/no_sleep.js": {
+    "hash": "726c644cda17bf271d996fb629806a59",
+    "size": 13669
+  },
+  "/qynx-builds/ca3739858ae37ffc/assets/shaders/ink_sparkle.frag": {
+    "hash": "2dca5ab93d4ec29e963f996f3916320b",
+    "size": 8890
+  },
+  "/qynx-builds/ca3739858ae37ffc/assets/shaders/stretch_effect.frag": {
+    "hash": "ab412f07a5b9b50b67a885b24dbe1692",
+    "size": 6737
+  },
+  "/qynx-builds/ca3739858ae37ffc/flutter_bootstrap.js": {
+    "hash": "ed586a709e2778b9770053b085e60ff7",
+    "size": 13638
+  },
+  "/qynx-builds/ca3739858ae37ffc/main.dart.js": {
+    "hash": "f69cc985b9e2d8e2c770b0f686e20b2f",
+    "size": 3814724
+  },
+  "/qynx-builds/ca3739858ae37ffc/qynx-media-bridge.js": {
+    "hash": "6aee4bef1e2b78b69d6e3ae5007f455e",
+    "size": 2321
+  },
+  "/qynx-builds/ca3739858ae37ffc/qynx-passkeys.js": {
+    "hash": "ca91d0fc4da3ac2bac30036561ac9a6d",
+    "size": 4112
+  },
+  "/qynx-builds/ca3739858ae37ffc/qynx-startup.js": {
+    "hash": "ba519100b9818ec33ac2dc6cd10ef6cf",
+    "size": 1514
+  },
+  "/qynx-builds/ca3739858ae37ffc/qynx-updates.js": {
+    "hash": "9aa5e1e5a7d0804531d4fccf371993b6",
+    "size": 5741
+  },
+  "/qynx-media-bridge.js": {
+    "hash": "6aee4bef1e2b78b69d6e3ae5007f455e",
+    "size": 2321
+  },
+  "/qynx-media-worker.js": {
+    "hash": "55fa8717b847d4cb379bb606c6271e24",
+    "size": 2134
+  },
+  "/qynx-passkeys.js": {
+    "hash": "ca91d0fc4da3ac2bac30036561ac9a6d",
+    "size": 4112
+  },
+  "/qynx-release.json": {
+    "hash": "802f36a529f5526c1b8e96de5ac893ce",
+    "size": 33
+  },
+  "/qynx-startup.js": {
+    "hash": "d00425495349a1087451ae763736228b",
+    "size": 5054
+  },
+  "/qynx-sw.js": {
+    "hash": "8c6cbba6cc8f54f5f5c22ba9b96f596a",
+    "size": 3660
+  },
+  "/qynx-updates.js": {
+    "hash": "9aa5e1e5a7d0804531d4fccf371993b6",
+    "size": 5741
+  },
+  "/version.json": {
+    "hash": "cbda215a826431459c2a622c564d00eb",
+    "size": 91
+  }
+}

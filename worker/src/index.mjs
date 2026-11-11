@@ -1159,7 +1159,7 @@ async function handleCore(request, env, fetcher = fetch) {
 }
 
 // Explicit web origin; native clients carry no Origin header.
-const QYNX_WEB_ORIGINS = new Set(['https://qynx-iphone-preview.isa007.chatgpt.site']);
+const QYNX_WEB_ORIGINS = new Set(['https://qynx-iphone-preview.isa007.chatgpt.site', 'https://qynx-pwa-web.voidrunner-812.workers.dev']);
 export async function handle(request, env, fetcher = fetch) {
   const origin = request.headers.get('Origin');
   if (origin && !QYNX_WEB_ORIGINS.has(origin)) return json({error:'ORIGIN_NOT_ALLOWED'},403);
@@ -1182,4 +1182,5 @@ export async function handle(request, env, fetcher = fetch) {
 }
 
 export default { fetch: (request, env) => handle(request, env) };
+
 
