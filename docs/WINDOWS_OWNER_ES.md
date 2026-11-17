@@ -23,7 +23,7 @@ Esta entrega no cuenta con certificado comercial Authenticode. Recíbela exclusi
 
 ## Edición Desktop 0.9.1
 
-En ventanas de al menos 1080 píxeles lógicos, QYNX muestra navegación lateral permanente y una columna de contenido con ancho de lectura limitado. En ventanas pequeñas conserva la navegación compacta. Settings → Appearance ofrece las 37 paletas existentes en Night themes → All themes; Day themes excluye las seis paletas exclusivamente oscuras. El buscador muestra combinaciones y previsualizaciones, y los temas de día/noche se guardan por separado.
+En ventanas de al menos 900 píxeles lógicos, QYNX muestra navegación lateral permanente y una columna de contenido con ancho de lectura limitado. En ventanas pequeñas conserva la navegación compacta. Settings → Appearance ofrece las 37 paletas existentes en Night themes → All themes; Day themes excluye las seis paletas exclusivamente oscuras. El buscador muestra combinaciones y previsualizaciones, y los temas de día/noche se guardan por separado.
 
 No se incluye el banco completo ni claves administrativas en este cliente. Las preguntas autorizadas y la multimedia se transfieren temporalmente para mostrarlas o reproducirlas; esto no equivale a impedir toda copia en el dispositivo.
 
