@@ -15,7 +15,9 @@
       target?.addEventListener('touchstart', noop, passive);
     }
     let queued = false, repairing = false, repairs = 0, keyboardSkips = 0, touching = false;
-    const resetViewport = () => {
+    let uncorrectableOffset = null;
+    const resetViewport = event => {
+      if (!repairing && ['pageshow', 'resize', 'orientationchange', 'focusout', 'visibilitychange'].includes(event?.type)) uncorrectableOffset = null;
       if (queued || repairing || document.visibilityState === 'hidden') return;
       queued = true;
       requestAnimationFrame(() => {
@@ -29,13 +31,23 @@
           keyboardSkips++; return;
         }
         const root = document.documentElement, body = document.body;
+        const offsets = () => [window.scrollX || 0, window.scrollY || 0,
+          root.scrollTop || 0, root.scrollLeft || 0, body?.scrollTop || 0,
+          body?.scrollLeft || 0, viewport?.offsetTop || 0, viewport?.offsetLeft || 0];
+        const before = offsets().join(',');
         if (!(window.scrollX || window.scrollY || root.scrollTop || root.scrollLeft ||
             body?.scrollTop || body?.scrollLeft || viewport?.offsetTop || viewport?.offsetLeft)) return;
+        // WebKit can report a visual offset that scrollTo cannot change. Do
+        // not turn every subsequent tap into a synthetic Flutter resize.
+        if (before === uncorrectableOffset) return;
         repairing = true;
         try {
           window.scrollTo(0, 0);
           root.scrollTop = root.scrollLeft = 0;
           if (body) body.scrollTop = body.scrollLeft = 0;
+          const after = offsets().join(',');
+          if (after === before) { uncorrectableOffset = after; return; }
+          uncorrectableOffset = null;
           repairs++;
           // Let Flutter remeasure its host after a real correction. Ignore our
           // own resize notification so it cannot cause a repair loop.

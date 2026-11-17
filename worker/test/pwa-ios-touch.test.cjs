@@ -45,3 +45,20 @@ test('works without visualViewport and exposes only local aggregate status',()=>
  assert.deepEqual(Object.keys(f.win.qynxTouchStatus()).sort(),['documentOffset','keyboardSkips','repairs','revision','viewportOffset']);
  assert.doesNotMatch(source,/localStorage|sessionStorage|sendBeacon|XMLHttpRequest|\.fetch\(/);
 });
+
+test('an uncorrectable WebKit visual offset never causes resize on every tap',()=>{
+ const f=fixture();f.flush();f.vv.offsetTop=24;
+ f.win.scrollTo=(x,y)=>{f.scrolls.push([x,y]);};
+ for(let i=0;i<20;i++){f.emit(f.win,'touchend',{touches:[]});f.flush();}
+ assert.equal(f.scrolls.length,1);assert.equal(f.resizes.length,0);
+ assert.equal(f.win.qynxTouchStatus().repairs,0);
+ f.vv.offsetTop=30;f.emit(f.vv,'scroll');f.flush();
+ assert.equal(f.scrolls.length,2);assert.equal(f.resizes.length,0);
+ f.vv.offsetTop=0;f.win.scrollY=80;f.emit(f.win,'resize');f.flush();
+ assert.equal(f.win.scrollY,80);assert.equal(f.resizes.length,0);
+});
+test('shell prevents document rubber band scrolling without disabling pinch zoom',()=>{
+ const html=fs.readFileSync(require('node:path').join(__dirname,'../../tools/web-shell/index.html'),'utf8');
+ assert.match(html,/overflow:hidden/);assert.match(html,/overscroll-behavior:none/);
+ assert.doesNotMatch(html,/user-scalable=no|maximum-scale=1/);
+});
