@@ -35,7 +35,8 @@ class _EnrollmentGateState extends State<EnrollmentGate> with WidgetsBindingObse
   @override Widget build(BuildContext context){
     // Restored credentials may be stale or remotely revoked. Keep account
     // identity out of paint and semantics until the server accepts the session.
-    if (_access == null || _recovery == null) return Scaffold(body: SafeArea(
+    if (_access == null || _recovery == null) {
+      return Scaffold(body: SafeArea(
       child: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(28),
         child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -48,6 +49,7 @@ class _EnrollmentGateState extends State<EnrollmentGate> with WidgetsBindingObse
             if (_error != null) TextButton(onPressed: _refresh, child: const Text('Retry')),
             TextButton(onPressed: widget.onSignOut, child: const Text('Go to sign in')),
           ]))))));
+    }
     if(_recovery?['ready']==true&&['owner','paid','trial'].contains(_access?['access']))return widget.child;
     return Scaffold(appBar:AppBar(title:const Text('Your QYNX account'),actions:[IconButton(tooltip:'Sign out',onPressed:widget.onSignOut,icon:const Icon(Icons.logout))]),
       body:QynxBackdrop(child:SafeArea(child:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(22),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:520),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
