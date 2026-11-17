@@ -19,7 +19,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Sakura');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Sakura'));
+    await tester.tap(find.byWidgetPredicate((widget) => widget is Text && widget.data == 'Sakura'));
     await tester.pumpAndSettle();
     final restored = QynxAppearance(SharedPreferencesAsync());
     await restored.load();
