@@ -1008,11 +1008,11 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       ]))),
       bottomNavigationBar: desktop ? null : QynxDock(
         selected: _tab <= 3 ? _tab : null, onSelect: _select),
-      body: desktop ? QynxDesktopWorkspace(child: scrollBody, selected: _tab,
+      body: desktop ? QynxDesktopWorkspace(selected: _tab,
         reviewKind: _reviewKind, onSelect: _select,
         onReview: (kind) => unawaited(_openReview(kind)),
         onSettings: () => unawaited(_openSettings()),
-        onFind: () => unawaited(_findQuestion())) : scrollBody,
+        onFind: () => unawaited(_findQuestion()), child: scrollBody) : scrollBody,
     );
   }
 
