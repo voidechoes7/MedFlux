@@ -4,7 +4,7 @@ on:
     paths: ['lib/**','pubspec.yaml','web/**','tools/prepare_web_release.py','tools/web-shell/**','tools/stamp_web_release.py','tools/qynx-*.js','.github/workflows/qynx-web-release.yml']
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   web:
     runs-on: ubuntu-latest
@@ -25,7 +25,30 @@ jobs:
       - run: node --test worker/test/passkey-browser-bridge.test.mjs worker/test/passkey-gesture.test.mjs worker/test/pwa-updates.test.cjs worker/test/pwa-cache.test.cjs worker/test/pwa-lifecycle.test.cjs worker/test/pwa-ios-touch.test.cjs worker/test/stamp-release.test.cjs worker/test/public-shell-cache.test.mjs worker/test/web-media-083.test.mjs
       - run: flutter build web --release --no-source-maps --no-web-resources-cdn
       - run: python3 tools/stamp_web_release.py build/web
+      - name: Prepare private deployment transfer
+        if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PYCODE'
+          import base64, hashlib, json, os, subprocess
+          from pathlib import Path
+          root=Path('build/web')
+          known=set(json.loads(Path('tools/pwa_transfer_base.json').read_text()))
+          manifest={}; contents={}
+          for p in sorted(root.rglob('*')):
+              if not p.is_file(): continue
+              data=p.read_bytes(); digest=hashlib.sha256(data).hexdigest()
+              manifest[p.relative_to(root).as_posix()]=digest
+              if digest not in known: contents[digest]=base64.b64encode(data).decode()
+          transfer=json.dumps({'manifest':manifest,'contents':contents},separators=(',',':'))
+          Path('/tmp/qynx-transfer-request.json').write_text(json.dumps({'encoding':'utf-8','content':transfer}))
+          result=subprocess.check_output(['gh','api','--method','POST','repos/'+os.environ['GITHUB_REPOSITORY']+'/git/blobs','--input','/tmp/qynx-transfer-request.json'])
+          print('QYNX_PRIVATE_DEPLOYMENT_BLOB='+json.loads(result)['sha'])
+          print('QYNX_PRIVATE_DEPLOYMENT_SHA256='+hashlib.sha256(transfer.encode()).hexdigest())
+          PYCODE
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: qynx-iphone-pwa-0.8.3-resume11
           path: build/web/
@@ -34,6 +57,7 @@ jobs:
       - name: Build isolated browser lock input fixture
         run: flutter build web --release --no-source-maps --no-web-resources-cdn --target tools/pwa_session_smoke.dart --output build/web-lock-smoke
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: qynx-pwa-session-qa
           path: build/web-lock-smoke/

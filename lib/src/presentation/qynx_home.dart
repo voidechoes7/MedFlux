@@ -48,6 +48,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   String? _pendingFingerprint;
   String? _error;
   bool _busy = false;
+  bool _refreshingDashboard = false;
   bool _availabilityCurrent = false;
   Timer? _heartbeat;
   bool _visible=true;
@@ -103,35 +104,38 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   void dispose(){ WidgetsBinding.instance.removeObserver(this); _heartbeat?.cancel(); _pageScroll.dispose(); _api.close(); super.dispose(); }
 
   Future<void> _refresh() async {
-    if (_busy) return;
-    setState(() { _busy = true; _error = null; _availabilityCurrent = false; });
+    if (_refreshingDashboard) return;
+    setState(() { _refreshingDashboard = true; _error = null; _availabilityCurrent = false; });
+    Future<Map<String, dynamic>?> optional(Future<Map<String, dynamic>> Function() task) async {
+      try { return await task(); } catch (_) { return null; }
+    }
+    // Start independent services together. Slow profile/progress responses must
+    // not hold account/catalog updates or disable navigation and other actions.
+    final profileTask = optional(_api.profile);
+    final progressTask = optional(_api.progress);
     try {
       final results = await Future.wait([_api.me(), _api.catalog(), _api.blocks()]);
-      Map<String, dynamic>? progress;
-      Map<String,dynamic>? profile;
-      try {final data=await _api.profile();if(data['profile'] is Map)profile=Map<String,dynamic>.from(data['profile'] as Map);}catch(_){ /* Keep the last confirmed display name during a connection failure. */ }
-      try {
-        progress = await _api.progress();
-      } catch (_) {
-        // Account and catalog remain usable during a progress-service outage.
-      }
-      if (mounted) {
-        setState(() {
-          _account = results[0];
-          _catalog = results[1];
-          _availabilityCurrent = _scopedCatalog.hasAvailability;
-          _blocks = (results[2]['blocks'] as List?) ?? const [];
-          _progressUnavailable=progress==null;
-          _progress = progress??_progress;
-          _profile=profile??_profile;
-        });
-      }
+      if (!mounted) return;
+      setState(() {
+        _account = results[0];
+        _catalog = results[1];
+        _availabilityCurrent = _scopedCatalog.hasAvailability;
+        _blocks = (results[2]['blocks'] as List?) ?? const [];
+      });
+      final extra = await Future.wait([profileTask, progressTask]);
+      if (!mounted) return;
+      final rawProfile = extra[0]?['profile'];
+      setState(() {
+        _progressUnavailable = extra[1] == null;
+        _progress = extra[1] ?? _progress;
+        if (rawProfile is Map) _profile = Map<String, dynamic>.from(rawProfile);
+      });
     } on QynxApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } catch (_) {
       if (mounted) setState(() => _error = 'Unable to connect. Pull down to retry.');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _refreshingDashboard = false);
     }
   }
 
@@ -685,7 +689,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
             onTap: _chooseSystems,
           ),
           Text(_availabilityCurrent ? '$_availableQuestions unused questions available for these filters'
-            : _busy ? 'Refreshing unused questions…' : 'Unused question counts are unavailable. Refresh to retry.',
+            : _refreshingDashboard ? 'Refreshing unused questions…' : 'Unused question counts are unavailable. Refresh to retry.',
             style: TextStyle(color: Theme.of(context).colorScheme.primary)),
           if(_availabilityCurrent) ...[
             const SizedBox(height:6),
@@ -910,7 +914,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     // Flatten section columns so the scroll viewport lays out visible cards,
     // rather than one oversized child containing every card on the page.
     final pageChildren = <Widget>[
-      if (_busy) const LinearProgressIndicator(),
+      if (_busy || (_refreshingDashboard && _account == null)) const LinearProgressIndicator(),
       if (_error != null) ...[
         const SizedBox(height: 10),
         QynxPanel(child: Text(_error!, style: const TextStyle(color: Color(0xFF9A3F36)))),
