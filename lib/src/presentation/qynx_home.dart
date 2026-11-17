@@ -921,7 +921,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       ],
       if (content is Column) ...content.children else content,
     ];
-    final desktop = !kIsWeb && defaultTargetPlatform == TargetPlatform.windows && MediaQuery.sizeOf(context).width >= 1080;
+    final desktop = !kIsWeb && defaultTargetPlatform == TargetPlatform.windows && MediaQuery.sizeOf(context).width >= 900;
     final scrollBody = QynxBackdrop(child: RefreshIndicator(
       onRefresh: () => _tab == 6 ? _openReview(_reviewKind) : _refresh(),
       child: RepaintBoundary(child: ListView.builder(controller: _pageScroll,

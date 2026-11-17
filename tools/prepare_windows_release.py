@@ -15,7 +15,20 @@ source=re.sub(r'VALUE "OriginalFilename", "[^"]+"','VALUE "OriginalFilename", "Q
 resource.write_text(source)
 icon=Image.open(root/'assets/branding/qynx_logo.jpg').convert('RGBA').resize((256,256))
 icon.save(root/'windows/runner/resources/app_icon.ico',sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])
-runner=root/'windows/runner/main.cpp';source=runner.read_text().replace('L"qynx_qbank"','L"QYNX QBank"');runner.write_text(source)
+runner=root/'windows/runner/main.cpp'
+source=runner.read_text().replace('L"qynx_qbank"','L"QYNX QBank"')
+sizing = """RECT workArea = {0, 0, 1280, 800};
+  ::SystemParametersInfo(SPI_GETWORKAREA, 0, &workArea, 0);
+  const UINT dpi = ::GetDpiForSystem();
+  const double scale = dpi > 0 ? dpi / 96.0 : 1.0;
+  const double availableWidth = (workArea.right - workArea.left) / scale - 32;
+  const double availableHeight = (workArea.bottom - workArea.top) / scale - 64;
+  const unsigned int clientWidth = static_cast<unsigned int>(availableWidth > 1280 ? 1280 : availableWidth > 320 ? availableWidth : 320);
+  const unsigned int clientHeight = static_cast<unsigned int>(availableHeight > 800 ? 800 : availableHeight > 360 ? availableHeight : 360);
+  Win32Window::Size size(clientWidth, clientHeight);"""
+source,count=re.subn(r'Win32Window::Size size\(\d+,\s*\d+\);',sizing,source)
+assert count==1,'Unknown Windows initial-size template'
+runner.write_text(source)
 print('Prepared stable Windows QYNXQBank identity; Auth credentials remain in OS secure storage.')
 # Apply to the actual top-level HWND before the Flutter view is made visible.
 # WDA_EXCLUDEFROMCAPTURE is supported from Windows 10 version 2004; older
