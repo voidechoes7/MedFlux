@@ -1,36 +1,12 @@
+import 'package:qynx_qbank/src/presentation/widgets/palette_gallery.dart';
 import 'package:flutter/material.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
 import 'package:qynx_qbank/src/presentation/qynx_appearance.dart';
 import 'package:qynx_qbank/src/presentation/qynx_design.dart';
-import 'package:qynx_qbank/src/presentation/theme.dart';
 
 class QynxSettings extends StatelessWidget {
   const QynxSettings({this.onResetProgress, super.key});
   final Future<void> Function()? onResetProgress;
-
-  Widget _paletteCard(BuildContext context,QynxAppearance appearance,NeoPalette palette,{required bool night}) {
-    final preview=buildNeoTheme(night?Brightness.dark:Brightness.light,palette).colorScheme;
-    final active=(night?appearance.nightPalette:appearance.dayPalette)==palette;
-    return Semantics(selected:active,button:true,label:palette.label,child:InkWell(
-      borderRadius:BorderRadius.circular(20),onTap:()=>appearance.setPaletteFor(palette,night:night),
-      child:Container(width:(MediaQuery.sizeOf(context).width-76)/2,
-        constraints:const BoxConstraints(minHeight:124),padding:const EdgeInsets.all(13),
-        decoration:BoxDecoration(borderRadius:BorderRadius.circular(20),
-          gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[
-            Color.alphaBlend(preview.primary.withValues(alpha:.16),preview.surface),preview.surface]),
-          border:Border.all(color:active?preview.primary:preview.outlineVariant,width:active?2:1)),
-        child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Row(children:[CircleAvatar(backgroundColor:preview.primary,radius:10),const SizedBox(width:5),
-            CircleAvatar(backgroundColor:preview.tertiary,radius:7),const Spacer(),
-            if(active) Icon(Icons.check_circle_rounded,color:preview.primary,size:18)]),
-          const SizedBox(height:12),
-          Text(palette.label,style:TextStyle(color:preview.onSurface,fontSize:13,fontWeight:FontWeight.w800)),
-          const SizedBox(height:5),
-          Text(night?'Night palette':'Day palette',style:TextStyle(color:preview.onSurfaceVariant,fontSize:11)),
-        ]),
-      ),
-    ));
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +14,7 @@ class QynxSettings extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
-      body: QynxBackdrop(child: ListView(
+      body: QynxBackdrop(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1220), child: ListView(
         padding: const EdgeInsets.fromLTRB(18, 12, 18, 40),
         children: [
           const QynxIntro(title: 'Make study your own',
@@ -73,19 +49,14 @@ class QynxSettings extends StatelessWidget {
               const SizedBox(height: 8),
               const Text('Bright, clear surfaces for daytime study.'),
               const SizedBox(height: 17),
-              Wrap(spacing: 10, runSpacing: 10, children: [
-                for (final palette in NeoPalette.featured.where((p)=>!p.darkOnly))
-                  _paletteCard(context,appearance,palette,night:false),
-              ]),
+              QynxPaletteGallery(appearance: appearance, night: false),
             ],
           )),
           const SizedBox(height: 16),
           QynxPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text('Night themes',style:Theme.of(context).textTheme.titleLarge),
             const SizedBox(height:8),const Text('Dark surfaces, neon accents and signature palettes.'),
-            const SizedBox(height:17),Wrap(spacing:10,runSpacing:10,children:[
-              for(final palette in NeoPalette.featured) _paletteCard(context,appearance,palette,night:true),
-            ]),
+            const SizedBox(height:17),QynxPaletteGallery(appearance: appearance, night: true),
           ])),
           const SizedBox(height:16),
           QynxPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -137,7 +108,7 @@ class QynxSettings extends StatelessWidget {
             'Question content is loaded for the active block only. '
             'Progress and account access are checked with the QYNX server.')),
         ],
-      )),
+      )))),
     );
   }
 }
@@ -193,3 +164,4 @@ class _ResetProgressDialogState extends State<_ResetProgressDialog> {
       ],
     ));
 }
+
