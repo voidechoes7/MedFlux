@@ -14,6 +14,7 @@ import 'package:qynx_qbank/src/data/qynx_api.dart';
 import 'package:qynx_qbank/src/presentation/qynx_home.dart';
 import 'package:qynx_qbank/src/presentation/qynx_appearance.dart';
 import 'package:qynx_qbank/src/presentation/theme.dart';
+import 'package:qynx_qbank/src/presentation/qynx_settings.dart';
 
 class DesktopApi implements QynxApi {
  @override Future<Map<String,dynamic>> me()async=>{'access':'paid','expiresAt':'2070-01-01T00:00:00Z','serverTime':'2069-12-01T00:00:00Z'};
@@ -35,6 +36,24 @@ void main(){
   await tester.runAsync(()async{final dir=Platform.environment['QYNX_WINDOWS_REVIEW_DIR'];if(dir!=null){final img=await(boundary.currentContext!.findRenderObject() as RenderRepaintBoundary).toImage();final bytes=await img.toByteData(format:ui.ImageByteFormat.png);await Directory(dir).create(recursive:true);await File('$dir/windows-dashboard.png').writeAsBytes(bytes!.buffer.asUint8List());img.dispose();}});
   await tester.tap(find.byTooltip('Start session'));await tester.pumpAndSettle();expect(find.text('Study mode'),findsOneWidget);expect(tester.takeException(),isNull);
   await tester.pumpWidget(const SizedBox.shrink());
+ });
+ testWidgets('desktop appearance gallery renders distinct themes without layout errors',(tester)async{
+  final appearance=QynxAppearance(SharedPreferencesAsync());
+  await appearance.load();
+  for(final palette in [NeoPalette.qynxCyber,NeoPalette.noirGold,NeoPalette.ultraviolet]){
+   appearance.nightPalette=palette;appearance.mode=ThemeMode.dark;
+   final boundary=GlobalKey();
+   await tester.pumpWidget(QynxAppearanceScope(appearance:appearance,child:MaterialApp(
+    theme:buildNeoTheme(Brightness.dark,palette),home:RepaintBoundary(key:boundary,child:const QynxSettings()))));
+   await tester.pumpAndSettle();expect(tester.takeException(),isNull);
+   await tester.runAsync(()async{final dir=Platform.environment['QYNX_WINDOWS_REVIEW_DIR'];if(dir!=null){
+    final image=await(boundary.currentContext!.findRenderObject() as RenderRepaintBoundary).toImage();
+    final bytes=await image.toByteData(format:ui.ImageByteFormat.png);
+    await Directory(dir).create(recursive:true);
+    await File('$dir/theme-${palette.name}.png').writeAsBytes(bytes!.buffer.asUint8List());image.dispose();
+   }});
+   await tester.pumpWidget(const SizedBox.shrink());
+  }
  });
  testWidgets('Windows multimedia backend forwards authorization and plays a ranged source',(tester)async{
   MediaKit.ensureInitialized();
@@ -67,3 +86,4 @@ void main(){
   finally{await tester.pumpWidget(const SizedBox.shrink());await tester.runAsync(()async{await server?.close(force:true);});}
  });
 }
+

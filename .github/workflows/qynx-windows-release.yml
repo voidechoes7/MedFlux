@@ -30,6 +30,8 @@ jobs:
           flutter create --platforms=windows --org=com.qynx --project-name=qynx_qbank .
           python tools/prepare_windows_release.py
           flutter pub get
+      - name: Verify desktop navigation, theme gallery and preference persistence
+        run: flutter test test/qynx_desktop_appearance_test.dart test/qynx_appearance_scope_test.dart test/page_frame_theme_test.dart --no-pub
       - name: Verify native Windows vault, subscriber UI and authenticated multimedia
         env:
           QYNX_WINDOWS_REVIEW_DIR: ${{ github.workspace }}\build\review\windows
@@ -54,14 +56,14 @@ jobs:
           Copy-Item pubspec.lock (Join-Path $release 'dependency-lock.txt')
       - uses: actions/upload-artifact@v4
         with:
-          name: qynx-qbank-windows-0.8.3
+          name: qynx-qbank-windows-0.9.0
           path: build/windows/x64/runner/Release/
           retention-days: 7
           if-no-files-found: error
       - name: Build stable per-user Windows installer
         shell: pwsh
         env:
-          QYNX_VERSION: '0.8.3'
+          QYNX_VERSION: '0.9.0'
         run: |
           $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $compiler)) { throw 'Official Inno Setup compiler missing on runner.' }
@@ -88,7 +90,7 @@ jobs:
           if ((Get-Content $sentinel) -ne 'synthetic pairing marker') { throw 'Independent backup settings changed.' }
       - uses: actions/upload-artifact@v4
         with:
-          name: qynx-windows-installer-0.8.3
+          name: qynx-windows-installer-0.9.0
           path: build/windows-installer/*.exe
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
@@ -98,3 +100,4 @@ jobs:
           path: build/review/windows/
           retention-days: 7
           if-no-files-found: ignore
+

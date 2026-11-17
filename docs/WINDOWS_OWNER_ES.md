@@ -1,6 +1,6 @@
-# QYNX QBank — Windows 0.7.9
+# QYNX QBank — Windows 0.9.0
 
-1. Cierra QYNX y ejecuta el instalador QYNX-QBank-0.7.9-Windows-Setup.exe. No requiere privilegios de administrador de Windows.
+1. Cierra QYNX y ejecuta el instalador QYNX-QBank-0.9.0-Windows-Setup.exe. No requiere privilegios de administrador de Windows.
 2. Abre QYNX QBank desde el acceso directo nuevo. Inicia sesión con el mismo correo y contraseña de Android: tu historial sincronizado pertenece a esa cuenta.
 3. Las próximas versiones del instalador actualizan la misma aplicación. El primer instalador no elimina tu carpeta portátil anterior; deja de abrir esa copia para evitar confundir versiones.
 4. Si QYNXBackup ya está emparejado en esta computadora y cuenta de Windows, no vuelvas a configurarlo. Conserva su carpeta, su emparejamiento y la tarea semanal. El instalador de QBank no los modifica.
@@ -18,3 +18,11 @@ La utilidad QYNXBackup.exe es exclusiva del propietario y es distinta del client
 El instalador conserva las ubicaciones de datos y credenciales de la app. Requiere internet; no distribuye el banco de preguntas ni claves administrativas o privadas.
 
 Esta entrega no cuenta con certificado comercial Authenticode. Recíbela exclusivamente desde tu entrega privada QYNX y conserva el checksum. Las pruebas automatizadas no sustituyen la comprobación de correo real y de sincronización con tus cuentas en dos dispositivos.
+
+
+
+## Edición Desktop 0.9.0
+
+En ventanas de al menos 1080 píxeles lógicos, QYNX muestra navegación lateral permanente y una columna de contenido con ancho de lectura limitado. En ventanas pequeñas conserva la navegación compacta. Settings → Appearance ofrece las 37 paletas existentes en Night themes → All themes; Day themes excluye las seis paletas exclusivamente oscuras. El buscador muestra combinaciones y previsualizaciones, y los temas de día/noche se guardan por separado.
+
+No se incluye el banco completo ni claves administrativas en este cliente. Las preguntas autorizadas y la multimedia se transfieren temporalmente para mostrarlas o reproducirlas; esto no equivale a impedir toda copia en el dispositivo.

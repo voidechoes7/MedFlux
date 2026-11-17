@@ -1,3 +1,4 @@
+import 'package:qynx_qbank/src/presentation/widgets/desktop_workspace.dart';
 import 'package:flutter/foundation.dart';
 import 'package:qynx_qbank/src/presentation/app_lock_gate.dart';
 import 'dart:convert';
@@ -916,8 +917,14 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       ],
       if (content is Column) ...content.children else content,
     ];
+    final desktop = !kIsWeb && defaultTargetPlatform == TargetPlatform.windows && MediaQuery.sizeOf(context).width >= 1080;
+    final scrollBody = QynxBackdrop(child: RefreshIndicator(
+      onRefresh: () => _tab == 6 ? _openReview(_reviewKind) : _refresh(),
+      child: RepaintBoundary(child: ListView.builder(controller: _pageScroll,
+        padding: EdgeInsets.fromLTRB(desktop ? 36 : 19, desktop ? 16 : 0, desktop ? 36 : 19, desktop ? 36 : kIsWeb ? 24 : 102),
+        itemCount: pageChildren.length, itemBuilder: (context, index) => pageChildren[index]))));
     return Scaffold(
-      extendBody: !kIsWeb,
+      extendBody: !desktop && !kIsWeb,
       appBar: AppBar(
         title: Text(titles[_tab]),
         actions: [
@@ -936,7 +943,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
             icon: const Icon(Icons.account_circle_outlined)),
         ],
       ),
-      drawer: Drawer(child: SafeArea(child: ListView(children: [
+      drawer: desktop ? null : Drawer(child: SafeArea(child: ListView(children: [
         Padding(padding: const EdgeInsets.all(19),
           child: Container(padding: const EdgeInsets.all(17),
             decoration: BoxDecoration(
@@ -999,16 +1006,13 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
           }),
         const SizedBox(height: 25),
       ]))),
-      bottomNavigationBar: QynxDock(
+      bottomNavigationBar: desktop ? null : QynxDock(
         selected: _tab <= 3 ? _tab : null, onSelect: _select),
-      body: QynxBackdrop(child: RefreshIndicator(
-        onRefresh: () => _tab == 6 ? _openReview(_reviewKind) : _refresh(),
-        child: RepaintBoundary(child: ListView.builder(controller:_pageScroll,
-          padding: EdgeInsets.fromLTRB(19, 0, 19, kIsWeb ? 24 : 102),
-          itemCount: pageChildren.length,
-          itemBuilder: (context, index) => pageChildren[index],
-        )),
-      )),
+      body: desktop ? QynxDesktopWorkspace(child: scrollBody, selected: _tab,
+        reviewKind: _reviewKind, onSelect: _select,
+        onReview: (kind) => unawaited(_openReview(kind)),
+        onSettings: () => unawaited(_openSettings()),
+        onFind: () => unawaited(_findQuestion())) : scrollBody,
     );
   }
 
@@ -1041,6 +1045,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         },
       ));
 }
+
 
 
 
