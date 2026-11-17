@@ -1,3 +1,4 @@
+import 'package:qynx_qbank/src/presentation/widgets/auth_workspace.dart';
 import 'package:qynx_qbank/src/security/account_entry.dart';
 import 'package:qynx_qbank/src/presentation/app_lock_gate.dart';
 import 'dart:convert';
@@ -134,22 +135,22 @@ class _AccountGateState extends State<_AccountGate> {
   @override
   Widget build(BuildContext context) => _session == null
       ? _forcedLogin&&_logoutTask!=null ? FutureBuilder<void>(future:_logoutTask,builder:(context,snapshot)=>snapshot.connectionState==ConnectionState.done
-          ? const _LoginPage() : const Scaffold(body:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[
+          ? const QynxLoginPage() : const Scaffold(body:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[
             Text('Subscription required · Approval needed'),SizedBox(height:16),CircularProgressIndicator(),
-          ])))) : const _LoginPage()
+          ])))) : const QynxLoginPage()
       : EnrollmentGate(key:ValueKey('enrollment-${_session!.user.id}'),api:_guardApi,email:_session!.user.email??'',onSignOut:()=>_leaveAccount('session_closed'),
         child:AccessSessionGuard(key:ValueKey('guard-${_session!.user.id}'),api:_guardApi,
           onExpired:()=>_leaveAccount('access_required'),onEnded:_leaveAccount,
           child:ProfileGate(key:ValueKey('profile-${_session!.user.id}'),api:_guardApi,child:OwnerSignupNotices(api:_guardApi,userId:_session!.user.id,child:QynxHome(key:ValueKey(_session!.user.id))))));
 }
 
-class _LoginPage extends StatefulWidget {
-  const _LoginPage();
+class QynxLoginPage extends StatefulWidget {
+  const QynxLoginPage({super.key});
   @override
-  State<_LoginPage> createState() => _LoginPageState();
+  State<QynxLoginPage> createState() => _QynxLoginPageState();
 }
 
-class _LoginPageState extends State<_LoginPage> {
+class _QynxLoginPageState extends State<QynxLoginPage> {
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
@@ -185,32 +186,13 @@ class _LoginPageState extends State<_LoginPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: QynxBackdrop(child: SafeArea(child: Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(22),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+    body: QynxAuthWorkspace(child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if(_accessNotice) Padding(padding:const EdgeInsets.only(bottom:18),child:QynxPanel(child:Column(children:[
             Icon(Icons.lock_clock_outlined,color:Theme.of(context).colorScheme.primary,size:34),
             const SizedBox(height:10),Text(_accessReason=='session_closed'?'Session signed out':_accessReason=='trial_expired'?'Free trial expired':'Subscription required',style:const TextStyle(fontWeight:FontWeight.w800,fontSize:20)),
             Text(_accessReason=='session_closed'?'This device was signed out. Sign in again to continue. Your study progress is saved.':'Subscription required · Approval needed. Contact the QYNX owner to activate your access. Your study progress is saved.',textAlign:TextAlign.center),
           ]))),
-              const SizedBox(height: 18),
-              Center(child: ClipRRect(
-                borderRadius: BorderRadius.circular(24),
-                child: Image.asset('assets/branding/qynx_logo.jpg',
-                  width: 230, height: 213, fit: BoxFit.cover))),
-              const SizedBox(height: 22),
-              Text('QYNX QBank', textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                  fontWeight: FontWeight.w500)),
-              const SizedBox(height: 6),
-              const Text('A focused space for Step 1.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Color(0xFF58788C))),
-              const SizedBox(height: 30),
               QynxPanel(child: AutofillGroup(child: Form(key: _form,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -267,15 +249,9 @@ class _LoginPageState extends State<_LoginPage> {
                     ),
                   ]),
               ))),
-              const SizedBox(height: 20),
-              const Text('Questions load only when you study.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Color(0xFF617E8E), fontSize: 12)),
-            ]),
-        ),
-      ),
-    ))),
+      const SizedBox(height: 16),
+      Text('Questions load only when you study.', textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.bodySmall),
+    ])),
   );
 }
-
-

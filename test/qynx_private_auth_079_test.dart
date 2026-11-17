@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
@@ -14,7 +15,25 @@ class EnrollmentApi implements QynxApi {
   @override Future<Map<String,dynamic>> recoverPassword(String email,String key,String password)async{recoveryCalls++;return {'key':'B'*52};}
   @override dynamic noSuchMethod(Invocation invocation)=>super.noSuchMethod(invocation);
 }
+class PendingEnrollmentApi extends EnrollmentApi {
+ final pending=Completer<Map<String,dynamic>>();
+ @override Future<Map<String,dynamic>> me()=>pending.future;
+}
 void main(){
+ testWidgets('restored account email and private content stay hidden before session validation',(t)async{
+  final api=PendingEnrollmentApi();var ended=false;
+  await t.pumpWidget(MaterialApp(home:EnrollmentGate(api:api,email:'private-owner@example.invalid',onSignOut:()async{ended=true;},child:const Text('Private study content'))));
+  await t.pump();
+  expect(find.text('private-owner@example.invalid'),findsNothing);
+  expect(find.text('Private study content'),findsNothing);
+  expect(find.text('Opening QYNX securely'),findsOneWidget);
+  api.pending.completeError(const QynxApiException('Session revoked',sessionEnded:true));
+  await t.pump();await t.pump();
+  expect(ended,isTrue);expect(find.text('private-owner@example.invalid'),findsNothing);
+  expect(find.text('Private study content'),findsNothing);
+  await t.pumpWidget(const SizedBox.shrink());
+ });
+
  testWidgets('registration remains pending, recovery must be saved, and only redeem starts study access',(t)async{
   final api=EnrollmentApi();
   await t.pumpWidget(MaterialApp(home:EnrollmentGate(api:api,email:'student@example.invalid',onSignOut:()async{},child:const Text('Private study content'))));await t.pumpAndSettle();

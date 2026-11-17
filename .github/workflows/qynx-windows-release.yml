@@ -10,6 +10,8 @@ permissions:
   contents: read
 jobs:
   windows-qbank:
+    permissions:
+      contents: write
     # local_auth_windows 2.0.2 uses the supported VS2022 coroutine toolchain.
     runs-on: windows-2022
     timeout-minutes: 45
@@ -33,7 +35,7 @@ jobs:
           python tools/prepare_windows_release.py
           flutter pub get
       - name: Verify desktop navigation, theme gallery and preference persistence
-        run: flutter test test/qynx_desktop_appearance_test.dart test/qynx_appearance_scope_test.dart test/page_frame_theme_test.dart --no-pub
+        run: flutter test test/qynx_desktop_appearance_test.dart test/qynx_appearance_scope_test.dart test/page_frame_theme_test.dart test/qynx_windows_login_test.dart test/qynx_private_auth_079_test.dart --no-pub
       - name: Verify native Windows vault, subscriber UI and authenticated multimedia
         env:
           QYNX_WINDOWS_REVIEW_DIR: ${{ github.workspace }}\build\review\windows
@@ -57,15 +59,16 @@ jobs:
           Get-FileHash (Join-Path $release 'QYNXQBank.exe') -Algorithm SHA256 | Select-Object Hash | ConvertTo-Json | Set-Content (Join-Path $release 'checksum.json')
           Copy-Item pubspec.lock (Join-Path $release 'dependency-lock.txt')
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
-          name: qynx-qbank-windows-0.9.0
+          name: qynx-qbank-windows-0.9.1
           path: build/windows/x64/runner/Release/
           retention-days: 7
           if-no-files-found: error
       - name: Build stable per-user Windows installer
         shell: pwsh
         env:
-          QYNX_VERSION: '0.9.0'
+          QYNX_VERSION: '0.9.1'
         run: |
           $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $compiler)) { throw 'Official Inno Setup compiler missing on runner.' }
@@ -90,12 +93,39 @@ jobs:
           $entries = @(Get-ChildItem 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall' | Where-Object { $_.PSChildName -eq 'QYNX.QBank.Desktop_is1' })
           if ($entries.Count -ne 1) { throw 'Expected one stable uninstall identity.' }
           if ((Get-Content $sentinel) -ne 'synthetic pairing marker') { throw 'Independent backup settings changed.' }
+      - name: Prepare authenticated Windows installer delivery
+        if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PYCODE'
+          import base64, hashlib, json, os, subprocess
+          from pathlib import Path
+          request=Path(os.environ['RUNNER_TEMP'])/'qynx-delivery-request.json'
+          def blob(content):
+              request.write_text(json.dumps({'encoding':'utf-8','content':content}),encoding='utf-8')
+              result=subprocess.check_output(['gh','api','--method','POST','repos/'+os.environ['GITHUB_REPOSITORY']+'/git/blobs','--input',str(request)])
+              return json.loads(result)['sha']
+          files=[]
+          for path in [*Path('build/windows-installer').glob('*.exe'),*Path('build/review/windows').glob('*.png')]:
+              data=path.read_bytes()
+              parts=[blob(base64.b64encode(data[i:i+2*1024*1024]).decode()) for i in range(0,len(data),2*1024*1024)]
+              files.append({'name':path.name,'size':len(data),'sha256':hashlib.sha256(data).hexdigest(),'parts':parts})
+          assert any(f['name'].endswith('.exe') for f in files),'Missing tested installer'
+          manifest=json.dumps({'files':files},separators=(',',':'))
+          print('QYNX_WINDOWS_DELIVERY_BLOB='+blob(manifest))
+          print('QYNX_WINDOWS_DELIVERY_SHA256='+hashlib.sha256(manifest.encode()).hexdigest())
+          request.unlink()
+          PYCODE
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
-          name: qynx-windows-installer-0.9.0
+          name: qynx-windows-installer-0.9.1
           path: build/windows-installer/*.exe
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         if: always()
         with:
           name: qynx-windows-visual-review

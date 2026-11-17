@@ -1,3 +1,4 @@
+import 'package:qynx_qbank/main.dart' show QynxLoginPage;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -27,6 +28,21 @@ class DesktopApi implements QynxApi {
 }
 void main(){
  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+ testWidgets('native Windows sign-in is desktop sized and contains no saved identity',(tester)async{
+  final boundary=GlobalKey();
+  await tester.pumpWidget(MaterialApp(theme:buildNeoTheme(Brightness.dark,NeoPalette.qynxCyber),home:RepaintBoundary(key:boundary,child:const QynxLoginPage())));
+  await tester.pumpAndSettle();
+  expect(find.byKey(const Key('qynx-desktop-auth')),findsOneWidget);
+  for(final field in tester.widgetList<TextFormField>(find.byType(TextFormField)))expect(field.controller!.text,isEmpty);
+  expect(tester.takeException(),isNull);
+  await tester.runAsync(()async{final dir=Platform.environment['QYNX_WINDOWS_REVIEW_DIR'];if(dir!=null){
+   final image=await(boundary.currentContext!.findRenderObject() as RenderRepaintBoundary).toImage();
+   final bytes=await image.toByteData(format:ui.ImageByteFormat.png);await Directory(dir).create(recursive:true);
+   await File('$dir/windows-sign-in.png').writeAsBytes(bytes!.buffer.asUint8List());image.dispose();
+  }});
+  await tester.pumpWidget(const SizedBox.shrink());
+ });
+
  testWidgets('native Windows vault and subscriber dashboard work without owner controls',(tester)async{
   const vault=FlutterSecureStorage();final key='qynx.test.vault.${DateTime.now().microsecondsSinceEpoch}';
   await tester.runAsync(()async{try{await vault.write(key:key,value:'synthetic-only');expect(await vault.read(key:key),'synthetic-only');}finally{await vault.delete(key:key);}});
