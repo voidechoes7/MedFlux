@@ -106,13 +106,13 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   Future<void> _refresh() async {
     if (_refreshingDashboard) return;
     setState(() { _refreshingDashboard = true; _error = null; _availabilityCurrent = false; });
-    Future<Map<String, dynamic>?> optional(Future<Map<String, dynamic>> task) async {
-      try { return await task; } catch (_) { return null; }
+    Future<Map<String, dynamic>?> optional(Future<Map<String, dynamic>> Function() task) async {
+      try { return await task(); } catch (_) { return null; }
     }
     // Start independent services together. Slow profile/progress responses must
     // not hold account/catalog updates or disable navigation and other actions.
-    final profileTask = optional(_api.profile());
-    final progressTask = optional(_api.progress());
+    final profileTask = optional(_api.profile);
+    final progressTask = optional(_api.progress);
     try {
       final results = await Future.wait([_api.me(), _api.catalog(), _api.blocks()]);
       if (!mounted) return;
@@ -689,7 +689,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
             onTap: _chooseSystems,
           ),
           Text(_availabilityCurrent ? '$_availableQuestions unused questions available for these filters'
-            : _busy ? 'Refreshing unused questions…' : 'Unused question counts are unavailable. Refresh to retry.',
+            : _refreshingDashboard ? 'Refreshing unused questions…' : 'Unused question counts are unavailable. Refresh to retry.',
             style: TextStyle(color: Theme.of(context).colorScheme.primary)),
           if(_availabilityCurrent) ...[
             const SizedBox(height:6),
