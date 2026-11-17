@@ -30,7 +30,7 @@ class QynxAppearance extends ChangeNotifier {
     final savedMode = await _prefs.getString('qynx_theme_mode');
     mode = ThemeMode.values.where((value) => value.name == savedMode)
         .firstOrNull ?? ThemeMode.system;
-    NeoPalette parse(String? name,NeoPalette fallback)=>NeoPalette.featured.where((p)=>p.name==name).firstOrNull??fallback;
+    NeoPalette parse(String? name,NeoPalette fallback)=>NeoPalette.values.where((p)=>p.name==name).firstOrNull??fallback;
     final previous=parse(await _prefs.getString('qynx_palette'),NeoPalette.qynxCyber);
     dayPalette=parse(await _prefs.getString('qynx_day_palette'),previous.darkOnly?NeoPalette.qynxCyber:previous);
     if(dayPalette.darkOnly) dayPalette=NeoPalette.qynxCyber;
