@@ -61,6 +61,12 @@ void main() {
 
     await tester.tap(find.widgetWithText(ChoiceChip, 'Step 1'));
     await tester.pumpAndSettle();
+    expect(find.text('42'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Microbiology'),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Microbiology'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
