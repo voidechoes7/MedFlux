@@ -1,0 +1,73 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:qynx_qbank/src/data/qynx_api.dart';
+import 'package:qynx_qbank/src/presentation/qynx_home.dart';
+
+class _Step1Api implements QynxApi {
+  @override
+  Future<Map<String, dynamic>> me() async => {'access': 'paid'};
+
+  @override
+  Future<Map<String, dynamic>> catalog() async => {
+    'subjects': [
+      {'id': 1, 'name': 'Microbiology', 'questionCount': 42},
+    ],
+  };
+
+  @override
+  Future<Map<String, dynamic>> blocks() async => {'blocks': []};
+
+  @override
+  Future<Map<String, dynamic>> profile() async => {'profile': {}};
+
+  @override
+  Future<Map<String, dynamic>> progress() async => {};
+
+  @override
+  void close() {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      super.noSuchMethod(invocation);
+}
+
+void main() {
+  testWidgets('pending exams never display or start the Step 1 bank', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(home: QynxHome(api: _Step1Api())));
+    await tester.pumpAndSettle();
+
+    tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Study library'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Step 1 QBank'), findsOneWidget);
+    expect(find.text('42'), findsOneWidget);
+    expect(find.byTooltip('Start session'), findsOneWidget);
+
+    for (final exam in ['Step 2 CK', 'Step 3']) {
+      await tester.tap(find.widgetWithText(ChoiceChip, exam));
+      await tester.pumpAndSettle();
+      expect(find.text('$exam QBank'), findsOneWidget);
+      expect(find.text('Pending publication'), findsOneWidget);
+      expect(find.text('42'), findsNothing);
+      expect(find.widgetWithText(FilledButton, 'Create test'), findsNothing);
+      expect(find.byTooltip('Start session'), findsNothing);
+    }
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Step 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('42'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Microbiology'),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Microbiology'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+}

@@ -1,4 +1,5 @@
 import 'package:qynx_qbank/src/presentation/widgets/desktop_workspace.dart';
+import 'package:qynx_qbank/src/presentation/widgets/study_library_sections.dart';
 import 'package:flutter/foundation.dart';
 import 'package:qynx_qbank/src/presentation/app_lock_gate.dart';
 import 'dart:convert';
@@ -40,6 +41,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   Set<int> _subjects = {};
   Set<int> _systems = {};
   int _tab = 0;
+  QynxExam _libraryExam = QynxExam.step1;
   int _size = 20;
   int get _blockSize => _size.clamp(0, _availableQuestions).toInt();
   String _mode = 'tutor';
@@ -587,28 +589,41 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     final total = _subjectRows.fold<int>(0, (sum, item) =>
       sum + (item is Map ? (item['questionCount'] as int? ?? 0) : 0));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const QynxPanel(child:ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.schedule_rounded),title:Text('USMLE Step 2 CK'),subtitle:Text('Coming soon'),enabled:false)),
+      StudyLibraryExamPicker(
+        selected: _libraryExam,
+        onChanged: (exam) {
+          if (exam == _libraryExam) return;
+          setState(() => _libraryExam = exam);
+        },
+      ),
       const SizedBox(height:18),
-      _intro('Step 1 QBank',
-        'Browse the complete catalog. Questions load from QYNX when a block is open.'),
-      QynxMetric(icon: Icons.quiz_outlined, value: '$total', label: 'Questions'),
-      const SizedBox(height: 12),
-      Row(children: [
-        Expanded(child: QynxMetric(icon: Icons.category_outlined,
-          value: '${_subjectRows.length}', label: 'Subjects')),
-        const SizedBox(width: 12),
-        Expanded(child: QynxMetric(icon: Icons.account_tree_outlined,
-          value: '${_systemGroups.length}', label: 'Systems')),
-      ]),
-      const SizedBox(height: 20),
-      FilledButton.icon(onPressed: _canStudy ? () => _select(2) : null,
-        icon: const Icon(Icons.play_arrow_rounded),
-        label: const Text('Create test')),
-      const SizedBox(height: 21),
-      Text('Subjects', style: Theme.of(context).textTheme.titleLarge),
-      const Text('Accuracy shows correct answers among scored responses, not bank completion.'),
-      const SizedBox(height: 10),
-      for(final item in _subjectRows) if(item is Map) _subjectCard(item),
+      _intro('${_libraryExam.label} QBank', _libraryExam.focus),
+      if (_libraryExam == QynxExam.step1) ...[
+        if (_catalog != null) ...[
+          QynxMetric(icon: Icons.quiz_outlined, value: '$total', label: 'Questions'),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: QynxMetric(icon: Icons.category_outlined,
+              value: '${_subjectRows.length}', label: 'Subjects')),
+            const SizedBox(width: 12),
+            Expanded(child: QynxMetric(icon: Icons.account_tree_outlined,
+              value: '${_systemGroups.length}', label: 'System groups')),
+          ]),
+          const SizedBox(height: 20),
+        ],
+        FilledButton.icon(onPressed: _canStudy ? () => _select(2) : null,
+          icon: const Icon(Icons.play_arrow_rounded),
+          label: const Text('Create test')),
+        const SizedBox(height: 21),
+        if (_subjectRows.isNotEmpty) ...[
+          Text('Subjects', style: Theme.of(context).textTheme.titleLarge),
+          const Text('Accuracy shows correct answers among scored responses, not bank completion.'),
+          const SizedBox(height: 10),
+          for(final item in _subjectRows) if(item is Map) _subjectCard(item),
+        ],
+        const SizedBox(height: 12),
+      ],
+      StudyLibraryPendingCollections(exam: _libraryExam),
     ]);
   }
 
@@ -902,6 +917,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     const titles = ['Dashboard', 'Study library', 'Create test',
       'Progress', 'Previous tests', 'Account', 'Review'];
+    final showStep1Actions = _tab != 1 || _libraryExam == QynxExam.step1;
     final content = !_canStudy && _account!=null && _tab!=5 ? _subscriptionRequired() : switch (_tab) {
       1 => _libraryPage(),
       2 => _testPage(),
@@ -934,11 +950,13 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         actions: [
           IconButton(tooltip: 'Lock app', onPressed: AppLockScope.maybeOf(context)?.lock,
             icon: const Icon(Icons.lock_outline_rounded)),
-          IconButton(tooltip: 'Find question',
-            onPressed: _busy ? null : _findQuestion,
-            icon: const Icon(Icons.manage_search_rounded)),
-          IconButton(tooltip: 'Start session', onPressed: _busy?null:() => _select(2),
-            icon: const Icon(Icons.add_circle_outline_rounded)),
+          if (showStep1Actions) ...[
+            IconButton(tooltip: 'Find question',
+              onPressed: _busy ? null : _findQuestion,
+              icon: const Icon(Icons.manage_search_rounded)),
+            IconButton(tooltip: 'Start session', onPressed: _busy ? null : () => _select(2),
+              icon: const Icon(Icons.add_circle_outline_rounded)),
+          ],
           IconButton(tooltip: 'Refresh',
             onPressed: _busy ? null : _refresh,
             icon: const Icon(Icons.refresh_rounded)),
