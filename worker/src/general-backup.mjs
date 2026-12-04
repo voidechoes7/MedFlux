@@ -1,6 +1,6 @@
 const digest=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,'0')).join('');
 const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
-async function smallBody(request){
+export async function smallBody(request){
  const reader=request.body?.getReader();if(!reader)throw new Error('INVALID_REQUEST');
  let text='',size=0;const decoder=new TextDecoder();
  while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>512){await reader.cancel();throw new Error('INVALID_REQUEST');}text+=decoder.decode(value,{stream:true});}
@@ -42,3 +42,4 @@ export async function computerBackup(request,path,env,base,fetcher){
  if(!/^[a-f0-9]{64}$/.test(token))return {error:'UNAUTHORIZED'};
  return rpc('qynx_backup_collect',{p_code_hash:null,p_token_hash:await digest(token),p_new_token_hash:null},env,base,fetcher);
 }
+
