@@ -47,6 +47,23 @@ void main() {
       weekdays: {1}, remaining: 0).single.questions, 0);
   });
 
+  test('daily capacity accounts for off days and partial last days', () {
+    final monday = DateTime(2026, 12, 7);
+    DateTime? finish(int questions, {Set<int> days = const {1, 4}}) =>
+        earliestStudyFinish(
+          today: monday,
+          weekdays: days,
+          remaining: questions,
+          dailyLimit: 20,
+        );
+    expect(finish(20), monday);
+    expect(finish(40), DateTime(2026, 12, 10));
+    expect(finish(41), DateTime(2026, 12, 14));
+    expect(finish(20, days: {7}), DateTime(2026, 12, 13));
+    expect(finish(20, days: {}), isNull);
+    expect(finish(0), isNull);
+  });
+
   test('assessments and specialty banks are grouped under their provider', () {
     expect(QynxBank.fromCollection({'title':'UWorld Self-Assessment 2'}), QynxBank.uworld);
     expect(QynxBank.fromCollection({'title':'Mehlman Pediatrics'}), QynxBank.mehlman);

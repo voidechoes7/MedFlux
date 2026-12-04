@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
 import 'package:qynx_qbank/src/domain/qynx_catalog.dart';
 import 'package:qynx_qbank/src/domain/study_schedule.dart';
@@ -28,6 +29,7 @@ class StudyPlanPage extends StatefulWidget {
 
 class _StudyPlanPageState extends State<StudyPlanPage> {
   final _preferences = SharedPreferencesAsync();
+  final _dailyLimitInput = TextEditingController();
   late String _collection = widget.collections.first['id'] as String;
   late DateTime _deadline = _calendarDay(28);
   Set<int> _weekdays = {1, 2, 3, 4, 5, 6, 7};
@@ -38,8 +40,10 @@ class _StudyPlanPageState extends State<StudyPlanPage> {
   var _saving = false;
   String? _loadError;
 
-  // Stores the date, collection ID and study weekdays only.
+  // Stores study preferences on this device.
   String get _key => 'qynx.studyPlan.${widget.accountId}';
+
+  int? get _dailyLimit => int.tryParse(_dailyLimitInput.text);
 
   DateTime _calendarDay([int ahead = 0]) {
     final now = DateTime.now();
@@ -50,6 +54,12 @@ class _StudyPlanPageState extends State<StudyPlanPage> {
   void initState() {
     super.initState();
     _restore();
+  }
+
+  @override
+  void dispose() {
+    _dailyLimitInput.dispose();
+    super.dispose();
   }
 
   Future<void> _restore() async {
@@ -67,6 +77,10 @@ class _StudyPlanPageState extends State<StudyPlanPage> {
         if (savedDays is List) {
           final valid = savedDays.whereType<int>().where((day) => day >= 1 && day <= 7).toSet();
           if (valid.isNotEmpty) _weekdays = valid;
+        }
+        final savedLimit = saved['dailyLimit'];
+        if (savedLimit is int && savedLimit >= 1 && savedLimit <= 999) {
+          _dailyLimitInput.text = '$savedLimit';
         }
       }
     } catch (_) {
@@ -117,6 +131,7 @@ class _StudyPlanPageState extends State<StudyPlanPage> {
         'collection': collection,
         'deadline': _deadline.toIso8601String(),
         'weekdays': _weekdays.toList()..sort(),
+        'dailyLimit': _dailyLimit,
       }));
       if (!mounted) return;
       if (blockSize == null) {
@@ -152,7 +167,20 @@ class _StudyPlanPageState extends State<StudyPlanPage> {
     );
     final target = schedule.isNotEmpty && schedule.first.date == today
         ? schedule.first.questions : 0;
-    final valid = _weekdays.isNotEmpty && !_deadline.isBefore(today);
+    final capacity = _dailyLimit;
+    final invalidCapacity = _dailyLimitInput.text.isNotEmpty &&
+        (capacity == null || capacity < 1);
+    final earliestFinish = capacity == null || _remaining == null
+        ? null
+        : earliestStudyFinish(
+            today: today,
+            weekdays: _weekdays,
+            remaining: _remaining!,
+            dailyLimit: capacity,
+          );
+    final validCalendar = _weekdays.isNotEmpty && !_deadline.isBefore(today);
+    final valid = validCalendar && !invalidCapacity;
+    final blockSize = target.clamp(0, (capacity ?? 40).clamp(1, 40)).toInt();
     return Scaffold(
       appBar: AppBar(title: const Text('Study planner')),
       body: QynxBackdrop(child: Center(child: ConstrainedBox(
@@ -204,6 +232,21 @@ class _StudyPlanPageState extends State<StudyPlanPage> {
                       }),
                     ),
                 ]),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _dailyLimitInput,
+                  enabled: !_saving,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(3),
+                  ],
+                  decoration: InputDecoration(
+                    labelText: 'Daily question capacity (optional)',
+                    errorText: invalidCapacity ? 'Enter a number from 1 to 999.' : null,
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
               ],
             )),
             const SizedBox(height: 12),
@@ -218,8 +261,20 @@ class _StudyPlanPageState extends State<StudyPlanPage> {
                 if (_remaining != null)
                   Text('$_remaining unused questions in this bank',
                     style: Theme.of(context).textTheme.titleMedium),
-                if (!valid || (_remaining != null && schedule.isEmpty))
+                if (!validCalendar || (_remaining != null && schedule.isEmpty))
                   const Text('Choose study days between today and your finish date.'),
+                if (earliestFinish != null && earliestFinish.isAfter(_deadline)) ...[
+                  Text(
+                    'At $capacity questions per study day, the earliest finish is '
+                    '${dates.formatFullDate(earliestFinish)}.',
+                  ),
+                  if (!earliestFinish.isAfter(_calendarDay(365)))
+                    TextButton(
+                      onPressed: _saving ? null :
+                        () => setState(() => _deadline = earliestFinish),
+                      child: const Text('Use earliest finish date'),
+                    ),
+                ],
                 if (schedule.isNotEmpty) ...[
                   const Text('Targets adjust to the current unused question pool.'),
                   for (final day in schedule.take(7))
@@ -228,8 +283,8 @@ class _StudyPlanPageState extends State<StudyPlanPage> {
                       title: Text(day.date == today ? 'Today' : dates.formatShortDate(day.date)),
                       trailing: Text('${day.questions} questions'),
                     ),
-                  if (target > 40)
-                    const Text('Today’s target takes multiple blocks of up to 40 questions.'),
+                  if (target > blockSize && !invalidCapacity)
+                    Text('Today’s first block will contain $blockSize questions.'),
                 ],
               ],
             )),
@@ -240,8 +295,8 @@ class _StudyPlanPageState extends State<StudyPlanPage> {
                 child: const Text('Save plan'),
               ),
               FilledButton.icon(
-                onPressed: _saving || target == 0 ? null :
-                  () => _save(blockSize: target.clamp(1, 40).toInt()),
+                onPressed: _saving || !valid || blockSize == 0 ? null :
+                  () => _save(blockSize: blockSize),
                 icon: const Icon(Icons.play_arrow),
                 label: const Text('Prepare today’s block'),
               ),
