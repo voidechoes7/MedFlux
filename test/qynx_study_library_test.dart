@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
+import 'package:qynx_qbank/src/domain/study_schedule.dart';
 import 'package:qynx_qbank/src/presentation/qynx_home.dart';
 import 'package:qynx_qbank/src/presentation/widgets/study_library_sections.dart';
 
@@ -33,6 +34,19 @@ class _Step1Api implements QynxApi {
 }
 
 void main() {
+  test('the planner spreads the unused pool across selected days', () {
+    final monday = DateTime(2026, 12, 7);
+    final friday = DateTime(2026, 12, 11);
+    final plan = studySchedule(today: monday, deadline: friday,
+      weekdays: {1, 3, 5}, remaining: 41);
+    expect(plan.map((day) => day.date.weekday), [1, 3, 5]);
+    expect(plan.map((day) => day.questions), [14, 14, 13]);
+    expect(studySchedule(today: friday, deadline: monday,
+      weekdays: {1, 2, 3, 4, 5}, remaining: 12), isEmpty);
+    expect(studySchedule(today: monday, deadline: monday,
+      weekdays: {1}, remaining: 0).single.questions, 0);
+  });
+
   test('assessments and specialty banks are grouped under their provider', () {
     expect(QynxBank.fromCollection({'title':'UWorld Self-Assessment 2'}), QynxBank.uworld);
     expect(QynxBank.fromCollection({'title':'Mehlman Pediatrics'}), QynxBank.mehlman);

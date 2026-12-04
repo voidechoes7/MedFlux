@@ -19,6 +19,7 @@ import 'package:qynx_qbank/src/presentation/qynx_design.dart';
 import 'package:qynx_qbank/src/presentation/qynx_settings.dart';
 import 'package:qynx_qbank/src/presentation/study_page.dart';
 import 'package:qynx_qbank/src/presentation/study_resources_page.dart';
+import 'package:qynx_qbank/src/presentation/study_plan_page.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class QynxHome extends StatefulWidget {
@@ -396,7 +397,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     if (selected != null && mounted) setState(() => _systems = selected);
   }
 
-  void _choosePersonalCollection(Map<String, dynamic> collection, {int? subject}) {
+  void _choosePersonalCollection(Map<String, dynamic> collection, {int? subject, int? initialSize}) {
     if (_busy) return;
     setState(() {
       _error = null;
@@ -406,7 +407,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       _systems = {};
       _availabilityCurrent = _personalCollection == null && _scopedCatalog.hasAvailability;
       _mode = collection['kind'] == 'assessment' ? 'exam' : 'tutor';
-      _size = collection['kind'] == 'assessment' ? 40 : 20;
+      _size = initialSize ?? (collection['kind'] == 'assessment' ? 40 : 20);
     });
     _select(2, keepCollection: true);
     if (_personalCollection != null) {
@@ -639,6 +640,23 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       StudyResourcesPage(api: _api, exam: _libraryExam)));
   }
 
+  Future<void> _openStudyPlan() async {
+    final accountId = _account?['userId'];
+    if (accountId is! String || !_canStudy) return;
+    final collections = [
+      _originalCollection,
+      if (_hasMultipleBanks)
+        ..._personalCollections.where((row) => row['kind'] == 'practice'),
+    ];
+    final choice = await Navigator.of(context).push(MaterialPageRoute<PlannedBlock>(
+      builder: (_) => StudyPlanPage(api: _api, accountId: accountId,
+        collections: collections),
+    ));
+    if (!mounted || !_canStudy || choice == null) return;
+    final collection = collections.firstWhere((row) => row['id'] == choice.collection);
+    _choosePersonalCollection(collection, initialSize: choice.size);
+  }
+
   Widget _homePage() {
     final originalTotal=_subjectRows.fold<int>(0,(sum,item)=>sum+(item is Map?(item['questionCount'] as int? ?? 0):0));
     final total=originalTotal+_personalCollections.fold<int>(0,(sum,item)=>sum+(item['questionCount'] as int? ?? 0));
@@ -676,6 +694,12 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       OutlinedButton.icon(onPressed: _openStudyResources,
         icon: const Icon(Icons.auto_stories_outlined),
         label: const Text('Flashcards, library & anatomy')),
+      if (_canStudy) ...[
+        const SizedBox(height: 8),
+        OutlinedButton.icon(onPressed: _openStudyPlan,
+          icon: const Icon(Icons.event_note_outlined),
+          label: const Text('Study planner')),
+      ],
       const SizedBox(height:18),
       if(_progress!=null) ProgressOverview(progress:_progress!,total:total),
       if(_progressUnavailable) const Padding(padding:EdgeInsets.only(top:10),child:Text('Progress could not refresh. Your saved history remains in your account. Pull down to retry.')),
