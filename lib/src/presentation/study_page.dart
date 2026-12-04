@@ -619,13 +619,15 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
 
   void _shortcutMove(int? position) {
     if (_busy || _paused || position == null ||
-        ModalRoute.of(context)?.isCurrent != true) return;
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
     unawaited(_loadQuestion(position));
   }
 
   void _showNavigator(int size) {
     showModalBottomSheet<void>(context: context, isScrollControlled: true,
-      builder: (sheet) => SafeArea(child: Padding(
+      builder: (sheet) => SafeArea(child: SingleChildScrollView(child: Padding(
         padding: const EdgeInsets.fromLTRB(22, 22, 22, 28),
         child: Column(mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -656,7 +658,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
                 )),
           ]),
         ]),
-      )));
+      ))));
   }
 
   Widget _attachments(Map<String, dynamic> question) {
