@@ -15,6 +15,9 @@ def publish(root):
     manifest = json.loads((root / "catalog.json").read_text())
     rows = [json.loads(line) for line in (root / "questions.ndjson").read_text().splitlines()]
     collections = [row for row in manifest["collections"] if manifest["counts"].get(row["id"])]
+    for row in collections:
+        if row["kind"] == "assessment" and manifest["rejectedCounts"].get(row["id"], 0):
+            row["title"] = row["title"][:90] + " (partial)"
     allowed = {row["id"] for row in collections}
     if any(not row["id"].startswith("arena-") or not row["owner_only"] for row in collections):
         raise ValueError("This import is limited to personal collections.")

@@ -420,7 +420,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     setState(() {
       _tab = tab;
       _error = null;
-      if (tab == 2 && !keepCollection && _personalCollection != null) {
+      if (!keepCollection && _personalCollection != null) {
         _personalCollection = null;
         _personalCatalog = null;
         _subjects = {};
