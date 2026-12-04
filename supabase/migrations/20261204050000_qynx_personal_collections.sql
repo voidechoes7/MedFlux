@@ -12,6 +12,8 @@ create table public.qynx_collections (
 alter table public.qynx_collections enable row level security;
 revoke all on public.qynx_collections from public, anon, authenticated;
 grant select, insert, update, delete on public.qynx_collections to service_role;
+create policy qynx_collections_worker_read on public.qynx_collections
+  for select to service_role using (true);
 
 insert into public.qynx_collections (id, exam, title, kind, owner_only, published)
 values ('step1-main', 'step1', 'Step 1 QBank', 'practice', false, true);
