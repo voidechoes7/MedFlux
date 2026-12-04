@@ -113,7 +113,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     } catch (_) { /* Server metadata remains authoritative. */ }
   }
   Future<void> _warmQuestions() async {
-    if(_warming || !_foreground || !mounted) return;
+    if(_warming || !_foreground || !mounted || _block?['prefetchAllowed'] == false) return;
     _warming=true;
     final epoch=_epoch;
     try { await _api.warmBlock(widget.blockId);

@@ -42,6 +42,13 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   Set<int> _systems = {};
   int _tab = 0;
   QynxExam _libraryExam = QynxExam.step1;
+  List<Map<String, dynamic>> _personalCollections = const [];
+  Map<String, dynamic>? _personalCollection;
+  Map<String, dynamic>? _personalCatalog;
+
+  bool get _isAssessment => _personalCollection?['kind'] == 'assessment';
+  String get _testSource => _personalCollection?['title'] as String? ?? 'QYNX · USMLE Step 1 QBank';
+  Map<String, dynamic>? get _testCatalog => _personalCollection == null ? _catalog : _personalCatalog;
   int _size = 20;
   int get _blockSize => _size.clamp(0, _availableQuestions).toInt();
   String _mode = 'tutor';
@@ -60,7 +67,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
 
   List<dynamic> get _subjectRows =>
     (_catalog?['subjects'] as List?) ?? const [];
-  QynxCatalog get _scopedCatalog => QynxCatalog(_catalog ?? {}, unusedOnly: true);
+  QynxCatalog get _scopedCatalog => QynxCatalog(_testCatalog ?? {}, unusedOnly: true);
   Map<int, int> get _subjectSystemCounts =>
       _scopedCatalog.systemCounts(_subjects);
   int get _availableQuestions => _availabilityCurrent ? _scopedCatalog.available(_subjects, _systems) : 0;
@@ -124,13 +131,26 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         _availabilityCurrent = _scopedCatalog.hasAvailability;
         _blocks = (results[2]['blocks'] as List?) ?? const [];
       });
-      final extra = await Future.wait([profileTask, progressTask]);
+      final collection = _personalCollection?['id'] as String?;
+      final extra = await Future.wait([
+        profileTask, progressTask,
+        optional(() => _access == 'owner' ? _api.personalCollections()
+            : Future.value(<String, dynamic>{})),
+        if (collection != null && _access == 'owner')
+          optional(() => _api.personalCatalog(collection)),
+      ]);
       if (!mounted) return;
       final rawProfile = extra[0]?['profile'];
       setState(() {
         _progressUnavailable = extra[1] == null;
         _progress = extra[1] ?? _progress;
         if (rawProfile is Map) _profile = Map<String, dynamic>.from(rawProfile);
+        _personalCollections = (extra[2]?['collections'] as List? ?? const [])
+            .whereType<Map<String, dynamic>>().toList();
+        if (collection != null && _personalCollection?['id'] == collection) {
+          _personalCatalog = extra.length > 3 ? extra[3] : null;
+        }
+        _availabilityCurrent = _scopedCatalog.hasAvailability;
       });
     } on QynxApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
@@ -197,7 +217,8 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     if(count<1) return;
     final selectedSubjects = _subjects.toList()..sort();
     final selectedSystems = _systems.toList()..sort();
-    final fingerprint = jsonEncode([_mode, count, selectedSubjects,
+    final collection = _personalCollection?['id'] as String?;
+    final fingerprint = jsonEncode([collection, _mode, count, selectedSubjects,
       selectedSystems]);
     if (_pendingKey == null || _pendingFingerprint != fingerprint) {
       final random = Random.secure();
@@ -207,10 +228,15 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     }
     setState(() { _busy = true; _error = null; });
     try {
-      final block = await _api.createBlock(
+      final block = collection == null ? await _api.createBlock(
         mode: _mode, size: count, idempotencyKey: _pendingKey!,
         subjectIds: selectedSubjects.isEmpty ? null : selectedSubjects,
-        systemIds: selectedSystems.isEmpty ? null : selectedSystems);
+        systemIds: selectedSystems.isEmpty ? null : selectedSystems)
+          : await _api.createPersonalBlock(
+              collectionId: collection, mode: _mode, size: count,
+              idempotencyKey: _pendingKey!,
+              subjectIds: selectedSubjects.isEmpty ? null : selectedSubjects,
+              systemIds: selectedSystems.isEmpty ? null : selectedSystems);
       _pendingKey = null;
       _pendingFingerprint = null;
       final id = block['id'] as String;
@@ -220,10 +246,15 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     } on QynxApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
       try {
-        final catalog = await _api.catalog();
-        if(mounted) {
+        final catalog = collection == null
+            ? await _api.catalog() : await _api.personalCatalog(collection);
+        if(mounted && _personalCollection?['id'] == collection) {
           setState(() {
-          _catalog=catalog;
+          if (collection == null) {
+            _catalog = catalog;
+          } else {
+            _personalCatalog = catalog;
+          }
           _availabilityCurrent=_scopedCatalog.hasAvailability;
           });
         }
@@ -260,7 +291,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
                 const Text('Select none to include every subject.'),
                 const SizedBox(height: 16),
                 Expanded(child: ListView(children: [
-                  for (final item in _subjectRows)
+                  for (final item in (_testCatalog?["subjects"] as List? ?? const []))
                     if (item is Map && item['id'] is int)
                       CheckboxListTile(
                         value: choice.contains(item['id']),
@@ -350,11 +381,57 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     if (selected != null && mounted) setState(() => _systems = selected);
   }
 
-  void _select(int tab) {
+  void _choosePersonalCollection(Map<String, dynamic> collection) {
+    if (_busy) return;
+    setState(() {
+      _personalCollection = collection;
+      _personalCatalog = null;
+      _subjects = {};
+      _systems = {};
+      _availabilityCurrent = false;
+      _mode = collection['kind'] == 'assessment' ? 'exam' : 'tutor';
+      _size = collection['kind'] == 'assessment' ? 40 : 20;
+    });
+    _select(2, keepCollection: true);
+    unawaited(_loadPersonalCatalog(collection['id'] as String));
+  }
+
+  Future<void> _loadPersonalCatalog(String id) async {
+    try {
+      final catalog = await _api.personalCatalog(id);
+      if (!mounted || _personalCollection?['id'] != id) return;
+      setState(() {
+        _personalCatalog = catalog;
+        _availabilityCurrent = _scopedCatalog.hasAvailability;
+      });
+    } on QynxApiException catch (error) {
+      if (mounted && _personalCollection?['id'] == id) {
+        setState(() => _error = error.message);
+      }
+    } catch (_) {
+      if (mounted && _personalCollection?['id'] == id) {
+        setState(() => _error = 'Unable to load the collection. Refresh to retry.');
+      }
+    }
+  }
+
+  void _select(int tab, {bool keepCollection = false}) {
     if (_tab == tab) return;
-    setState(() { _tab = tab; _error = null; });
+    setState(() {
+      _tab = tab;
+      _error = null;
+      if (tab == 2 && !keepCollection && _personalCollection != null) {
+        _personalCollection = null;
+        _personalCatalog = null;
+        _subjects = {};
+        _systems = {};
+        _size = 20;
+        _mode = 'tutor';
+        _availabilityCurrent = _scopedCatalog.hasAvailability;
+      }
+    });
     if(_pageScroll.hasClients) _pageScroll.jumpTo(0);
-    if(tab==2) unawaited(_refresh());
+    if(tab==2 && !keepCollection) unawaited(_refresh());
   }
 
   Future<void> _openSettings() async {
@@ -518,7 +595,11 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     final correct=performance?['correct'] as int? ?? 0;
     return Padding(padding:const EdgeInsets.only(bottom:10),child:InkWell(
       borderRadius:BorderRadius.circular(22),onTap:(){
-        setState(() { _subjects={item['id'] as int}; _systems.clear(); _tab=2; });
+        setState(() {
+          _personalCollection = null;
+          _personalCatalog = null;
+          _subjects={item['id'] as int}; _systems.clear(); _tab=2;
+        });
         unawaited(_refresh());
       },child:QynxPanel(padding:const EdgeInsets.all(16),child:Row(children:[
         Container(width:46,height:46,decoration:BoxDecoration(
@@ -623,7 +704,16 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         ],
         const SizedBox(height: 12),
       ],
-      StudyLibraryPendingCollections(exam: _libraryExam),
+      if (_personalCollections.any((c) => c['exam'] == _libraryExam.name))
+        for (final collection in _personalCollections.where((c) => c['exam'] == _libraryExam.name))
+          QynxPanel(child: ListTile(
+            leading: Icon(collection['kind'] == 'assessment' ? Icons.timer_outlined : Icons.menu_book_outlined),
+            title: Text('${collection['title']}'),
+            subtitle: Text('${collection['questionCount']} questions'),
+            onTap: _busy ? null : () => _choosePersonalCollection(collection),
+          ))
+      else
+        StudyLibraryPendingCollections(exam: _libraryExam),
     ]);
   }
 
@@ -660,9 +750,8 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
 
   Widget _testPage() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _intro('Create a study block',
-        'Choose how to practice with the QYNX Step 1 catalog.'),
-      QynxPanel(child: Column(
+      _intro('Create a study block', _testSource),
+      if (!_isAssessment) QynxPanel(child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('Study mode', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 5),
@@ -679,12 +768,11 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('Question source', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 9),
-          const Text('QYNX · USMLE Step 1 QBank',
+          Text(_testSource,
             style: TextStyle(color: qynxBlue, fontWeight: FontWeight.w600)),
           const SizedBox(height:12),
-          const ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.schedule_rounded),title:Text('USMLE Step 2 CK'),subtitle:Text('Coming soon'),enabled:false),
           const Divider(height: 27),
-          ListTile(
+          if (!_isAssessment) ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.category_outlined, color: qynxBlue),
             title: const Text('Subjects'),
@@ -693,7 +781,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
             trailing: const Icon(Icons.chevron_right),
             onTap: _chooseSubjects,
           ),
-          ListTile(
+          if (!_isAssessment) ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.account_tree_outlined, color: qynxBlue),
             title: const Text('Systems'),
@@ -720,7 +808,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
           Text('Questions in this test',
             style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 12),
-          Wrap(spacing: 8, children: [
+          if (!_isAssessment) Wrap(spacing: 8, children: [
             for (final count in [10,20,40])
               ChoiceChip(label:Text('$count'),selected:_size==count,
                 onSelected:(_) => setState(() => _size=count)),
@@ -917,7 +1005,8 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     const titles = ['Dashboard', 'Study library', 'Create test',
       'Progress', 'Previous tests', 'Account', 'Review'];
-    final showStep1Actions = _tab != 1 || _libraryExam == QynxExam.step1;
+    final showStep1Actions = (_tab != 1 || _libraryExam == QynxExam.step1) &&
+        (_tab != 2 || _personalCollection == null);
     final content = !_canStudy && _account!=null && _tab!=5 ? _subscriptionRequired() : switch (_tab) {
       1 => _libraryPage(),
       2 => _testPage(),

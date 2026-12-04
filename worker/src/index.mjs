@@ -279,9 +279,9 @@ async function progress(userId, env, base, fetcher) {
 async function catalog(userId, env, base, fetcher) {
   const [subjects, systems, intersections] = await Promise.all([
     rows(base, env, 'qynx_catalog_subjects', 'id,name,question_count',
-      { order: 'id.asc', limit: '200' }, fetcher),
+      { order: 'id.asc', question_count: 'gt.0', limit: '200' }, fetcher),
     rows(base, env, 'qynx_catalog_systems', 'id,name,question_count',
-      { order: 'id.asc', limit: '500' }, fetcher),
+      { order: 'id.asc', question_count: 'gt.0', limit: '500' }, fetcher),
     rows(base, env, 'qynx_catalog_subject_system_counts',
       'subject_id,system_id,question_count',
       { order: 'subject_id.asc,system_id.asc', limit: '3000' }, fetcher),
@@ -309,6 +309,33 @@ async function catalog(userId, env, base, fetcher) {
       questionCount: question_count })) });
 }
 
+const COLLECTION_ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
+
+async function personalCatalog(userId, collection, env, base, fetcher) {
+  if (userId !== env.OWNER_USER_ID) {
+    return collection === null ? json({collections: []}) : json({error: 'ACCESS_REQUIRED'}, 403);
+  }
+  if (collection !== null && !COLLECTION_ID.test(collection)) {
+    return json({error: 'INVALID_REQUEST'}, 400);
+  }
+  const response = await fetcher(new URL('/rest/v1/rpc/qynx_personal_catalog', base), {
+    method: 'POST',
+    headers: {apikey: env.SUPABASE_SECRET_KEY, 'Content-Type': 'application/json'},
+    body: JSON.stringify({p_user_id: userId, p_owner_user_id: env.OWNER_USER_ID, p_collection: collection}),
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new Error('Personal catalog unavailable');
+  const result = await response.json();
+  if (!Array.isArray(result?.collections) || result.collections.length > 200) {
+    throw new Error('Invalid personal catalog');
+  }
+  if (collection === null) return json({collections: result.collections});
+  if (!result.collections.some(item => item.id === collection)) {
+    return json({error: 'COLLECTION_NOT_FOUND'}, 404);
+  }
+  return json(result);
+}
+
 async function createBlock(request, userId, env, base, fetcher) {
   if (Number(request.headers.get('content-length') || 0) > 1024) {
     return json({ error: 'INVALID_REQUEST' }, 400);
@@ -332,8 +359,17 @@ async function createBlock(request, userId, env, base, fetcher) {
           ids.every((id) => Number.isInteger(id) && id >= 0)))) {
     return json({ error: 'INVALID_REQUEST' }, 400);
   }
+  const collection = body.collectionId;
+  if (collection !== undefined && (typeof collection !== 'string' ||
+      !COLLECTION_ID.test(collection) || collection === 'step1-main')) {
+    return json({error: 'INVALID_REQUEST'}, 400);
+  }
+  if (collection && userId !== env.OWNER_USER_ID) {
+    return json({error: 'ACCESS_REQUIRED'}, 403);
+  }
   // The identity and owner ID come exclusively from verified server state.
-  const rpc = new URL('/rest/v1/rpc/qynx_create_filtered_block', base);
+  const rpcName = collection ? 'qynx_create_collection_block' : 'qynx_create_filtered_block';
+  const rpc = new URL('/rest/v1/rpc/' + rpcName, base);
   const response = await fetcher(rpc, {
     method: 'POST',
     headers: {
@@ -347,6 +383,7 @@ async function createBlock(request, userId, env, base, fetcher) {
         env.OWNER_USER_ID : null,
       p_subject_ids: body.subjectIds ?? null,
       p_system_ids: body.systemIds ?? null,
+      ...(collection ? {p_collection: collection} : {}),
     }),
     cache: 'no-store',
   });
@@ -356,7 +393,7 @@ async function createBlock(request, userId, env, base, fetcher) {
     INVALID_REQUEST: 400, ACCESS_REQUIRED: 403,
     TRIAL_BLOCK_SIZE: 403, TRIAL_MODE_USED: 403,
     IDEMPOTENCY_CONFLICT: 409, CATALOG_NOT_READY: 503,
-    NOT_ENOUGH_QUESTIONS: 409, BLOCK_RATE_LIMIT: 429,
+    NOT_ENOUGH_QUESTIONS: 409, BLOCK_RATE_LIMIT: 429, COLLECTION_NOT_FOUND: 404,
   };
   if (result?.error) {
     return json({ error: result.error },
@@ -375,12 +412,14 @@ async function blockSummary(userId, env, base, fetcher, blockId = null) {
     order: 'created_at.desc', limit: blockId ? '1' : '30' };
   if (blockId) filters.id = `eq.${blockId}`;
   const blocks = await rows(base, env, 'qynx_blocks',
-    'id,user_id,mode,access_source,trial_grant_id,question_count,status,created_at,finished_at,current_position,elapsed_seconds,session_state,clock_updated_at',
+    'id,user_id,mode,access_source,trial_grant_id,question_count,status,created_at,finished_at,current_position,elapsed_seconds,session_state,clock_updated_at,collection_id',
     filters, fetcher);
   if (blockId && !blocks.length) return json({ error: 'NOT_FOUND' }, 404);
   const clean = (block) => ({
     id: block.id, mode: block.mode, source: block.access_source,
     size: block.question_count, status: block.status,
+    collectionId: block.collection_id ?? 'step1-main',
+    prefetchAllowed: !block.collection_id || block.collection_id === 'step1-main',
     createdAt: block.created_at, finishedAt: block.finished_at,
     currentPosition: block.current_position, elapsedSeconds: block.elapsed_seconds ?? 0,
     sessionState: block.session_state ?? 'paused', clockUpdatedAt: block.clock_updated_at,
@@ -401,7 +440,8 @@ async function blockSummary(userId, env, base, fetcher, blockId = null) {
     userId:blocks[0].user_id, status:blocks[0].status,
     size:blocks[0].question_count, source:blocks[0].access_source,
     grantId:blocks[0].trial_grant_id}});
-  if (!allowed.allowed) return json(output);
+  if (!allowed.allowed || (blocks[0].collection_id &&
+      blocks[0].collection_id !== 'step1-main' && access.kind !== 'owner')) return json(output);
   const [items, scored, subjects, systems] = await Promise.all([
     rows(base,env,'qynx_block_items','position,question_id',
       {block_id:`eq.${blockId}`,order:'position.asc',limit:'40'},fetcher),
@@ -484,7 +524,7 @@ async function savePosition(request, userId, env, base, fetcher, blockId) {
     return json({ error: 'INVALID_REQUEST' }, 400);
   }
   const block = (await rows(base, env, 'qynx_blocks',
-    'id,user_id,mode,access_source,trial_grant_id,question_count,status',
+    'id,user_id,mode,access_source,trial_grant_id,question_count,status,collection_id',
     { id: `eq.${blockId}`, user_id: `eq.${userId}`, deleted_at: 'is.null', limit: '1' }, fetcher))[0];
   if (!block) return json({ error: 'NOT_FOUND' }, 404);
   const access = await accessFor(userId, env, base, fetcher);
@@ -538,10 +578,10 @@ async function finishBlock(userId, env, base, fetcher, blockId) {
     replay: result.replay });
 }
 
-async function enrichCase(content,env,base,fetcher) {
+async function enrichCase(content,env,base,fetcher,collection = 'step1-main') {
  return withCaseContext(content,async(id)=>{
-  const r=(await rows(base,env,'qynx_catalog_questions','id,r2_object_key,published',{id:`eq.${id}`,limit:'1'},fetcher))[0];
-  if(!r?.published||!/^private\/v[1-9][0-9]*\/questions\/[0-9a-f-]{36}\.json$/.test(r.r2_object_key)) throw new Error('Case unavailable');
+  const r=(await rows(base,env,'qynx_catalog_questions','id,r2_object_key,published,collection_id',{id:`eq.${id}`,limit:'1'},fetcher))[0];
+  if(!r?.published||(r.collection_id ?? 'step1-main') !== collection||!/^private\/v[1-9][0-9]*\/questions\/[0-9a-f-]{36}\.json$/.test(r.r2_object_key)) throw new Error('Case unavailable');
   const o=await env.CONTENT.get(r.r2_object_key);if(!o||o.size>200000)throw new Error('Case unavailable');return o.json();
  });
 }
@@ -551,11 +591,14 @@ async function resolveQuestion(userId, env, base, fetcher, blockId, index) {
   if (!UUID.test(blockId) || !/^(0|[1-9][0-9]?)$/.test(index) ||
       position >= 40) return json({ error: 'NOT_FOUND' }, 404);
   const block = (await rows(base, env, 'qynx_blocks',
-    'id,user_id,mode,access_source,trial_grant_id,question_count,status',
+    'id,user_id,mode,access_source,trial_grant_id,question_count,status,collection_id',
     { id: `eq.${blockId}`, user_id: `eq.${userId}`, deleted_at: 'is.null', limit: '1' },
     fetcher))[0];
   if (!block) return json({ error: 'NOT_FOUND' }, 404);
   const access = await accessFor(userId, env, base, fetcher);
+  if (block.collection_id && block.collection_id !== 'step1-main' && access.kind !== 'owner') {
+    return json({error: 'ACCESS_REQUIRED'}, 403);
+  }
   const decision = decideQuestionRead({
     userId,
     block: { userId: block.user_id, status: block.status,
@@ -571,9 +614,10 @@ async function resolveQuestion(userId, env, base, fetcher, blockId, index) {
       limit: '1' }, fetcher))[0];
   if (!item) return json({ error: 'NOT_FOUND' }, 404);
   const selected = (await rows(base, env, 'qynx_catalog_questions',
-    'id,source_id,r2_object_key,published',
+    'id,source_id,r2_object_key,published,collection_id',
     { id: `eq.${item.question_id}`, limit: '1' }, fetcher))[0];
-  if (!selected?.published ||
+  if (!selected?.published || (selected.collection_id ?? 'step1-main') !==
+      (block.collection_id ?? 'step1-main') ||
       !/^private\/v[1-9][0-9]*\/questions\/[0-9a-f-]{36}\.json$/.test(
         selected.r2_object_key)) {
     throw new Error('Content record unavailable');
@@ -584,7 +628,7 @@ async function resolveQuestion(userId, env, base, fetcher, blockId, index) {
   if (content.id !== item.question_id || !Array.isArray(content.choices)) {
     throw new Error('Question mismatch');
   }
-  content=await enrichCase(content,env,base,fetcher);
+  content=await enrichCase(content,env,base,fetcher,block.collection_id);
   return { block, content, position, sourceId: selected.source_id };
 }
 
@@ -835,7 +879,7 @@ async function media(userId, env, base, fetcher, blockId, index, mediaId,
   if (resolved instanceof Response) return resolved;
   const record = (resolved.content.media ?? []).find(
     (entry) => entry.id === mediaId);
-  if (!record || !/^private\/v[1-9][0-9]*\/media\/[0-9a-f-]{36}\.(jpg|png|gif|mp4|mp3)$/.test(
+  if (!record || !/^private\/v[1-9][0-9]*\/media\/[0-9a-f-]{36}\.(jpg|png|gif|webp|mp4|mp3)$/.test(
     record.key ?? '')) return json({ error: 'NOT_FOUND' }, 404);
   if (!questionMediaIds(resolved.content).has(mediaId)) {
     return json({ error: 'NOT_FOUND' }, 404);
@@ -853,7 +897,7 @@ async function media(userId, env, base, fetcher, blockId, index, mediaId,
     }
   }
   const types = {
-    jpg: 'image/jpeg', png: 'image/png', gif: 'image/gif',
+    jpg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp',
     mp4: 'video/mp4', mp3: 'audio/mpeg',
   };
   const ext = record.key.split('.').pop();
@@ -924,10 +968,13 @@ async function ownerUsers(url,actor,env,base,fetcher) {
 
 async function prefetchBlock(userId,env,base,fetcher,blockId) {
   const [blocks,access]=await Promise.all([
-    rows(base,env,'qynx_blocks','id,user_id,mode,access_source,trial_grant_id,question_count,status',
+    rows(base,env,'qynx_blocks','id,user_id,mode,access_source,trial_grant_id,question_count,status,collection_id',
       {id:`eq.${blockId}`,user_id:`eq.${userId}`,deleted_at:'is.null',limit:'1'},fetcher),
     accessFor(userId,env,base,fetcher)]);
   const block=blocks[0];
+  if (block?.collection_id && block.collection_id !== 'step1-main') {
+    return json({error:'PREFETCH_DISABLED'},403);
+  }
   const decision=decideQuestionRead({userId,position:0,access,block:block && {
     userId:block.user_id,status:block.status,source:block.access_source,
     grantId:block.trial_grant_id,size:block.question_count}});
@@ -938,14 +985,14 @@ async function prefetchBlock(userId,env,base,fetcher,blockId) {
   if(!ids.length || ids.some(id=>!UUID.test(id))) throw new Error('Invalid manifest');
   const filter=`in.(${ids.join(',')})`;
   const [records,notes,marks]=await Promise.all([
-    rows(base,env,'qynx_catalog_questions','id,source_id,r2_object_key,published',{id:filter,limit:'40'},fetcher),
+    rows(base,env,'qynx_catalog_questions','id,source_id,r2_object_key,published,collection_id',{id:filter,limit:'40'},fetcher),
     rows(base,env,'qynx_notes','question_id,body',{user_id:`eq.${userId}`,question_id:filter,limit:'40'},fetcher),
     rows(base,env,'qynx_bookmarks','question_id',{user_id:`eq.${userId}`,question_id:filter,limit:'40'},fetcher)]);
   const questions=[]; const unavailablePositions=[]; let next=0;
   async function load() {
     while(next<items.length) {
       const item=items[next++]; const record=records.find(q=>q.id===item.question_id);
-      if(!record?.published || !/^private\/v[1-9][0-9]*\/questions\/[0-9a-f-]{36}\.json$/.test(record.r2_object_key)) continue;
+      if(!record?.published || (record.collection_id && record.collection_id !== 'step1-main') || !/^private\/v[1-9][0-9]*\/questions\/[0-9a-f-]{36}\.json$/.test(record.r2_object_key)) continue;
       const object=await env.CONTENT.get(record.r2_object_key);
       if(!object || object.size>200000) continue;
       let q=await object.json();
@@ -982,7 +1029,14 @@ async function handleCore(request, env, fetcher = fetch) {
           'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'" },
       });
     }
-    if (url.search && (url.pathname !== '/v1/admin/users' || [...url.searchParams.keys()].some(k=>!['search','offset'].includes(k)))) return json({ error: 'NOT_FOUND' }, 404);
+    if (url.search) {
+      const permitted = url.pathname === '/v1/admin/users' ? ['search', 'offset'] :
+        url.pathname === '/v1/collections' ? ['id'] : [];
+      const keys = [...url.searchParams.keys()];
+      if (keys.some(key => !permitted.includes(key)) || new Set(keys).size !== keys.length) {
+        return json({error: 'NOT_FOUND'}, 404);
+      }
+    }
     const item = /^\/v1\/blocks\/([0-9a-f-]{36})\/items\/([0-9]{1,2})$/i
       .exec(url.pathname);
     const answerItem = /^\/v1\/blocks\/([0-9a-f-]{36})\/items\/([0-9]{1,2})\/answer$/i
@@ -1009,7 +1063,7 @@ async function handleCore(request, env, fetcher = fetch) {
       .exec(url.pathname);
     const recoveryRoute=/^\/v1\/admin\/users\/([0-9a-f-]{36})\/recovery$/i.exec(url.pathname);
     const passkeyRoute = /^\/v1\/admin\/passkeys\/(status|remove|register\/(?:options|verify)|authenticate\/(?:options|verify))$/.exec(url.pathname);
-    const known = ['/v1/me', '/v1/catalog', '/v1/progress', '/v1/blocks',
+    const known = ['/v1/me', '/v1/catalog', '/v1/collections', '/v1/progress', '/v1/blocks',
       '/v1/progress/reset', '/v1/link-code', '/v1/admin/users', '/v1/admin/access','/v1/profile','/v1/sessions','/v1/admin/backups','/v1/backups/pair','/v1/backups/collect','/v1/admin/trials','/v1/trial/redeem','/v1/recovery-key','/v1/auth/recover'].includes(url.pathname);
     if (!passkeyRoute && !known && !item && !mediaItem && !adminLookup && !answerItem &&
         !solutionItem && !blockRoute && !finishRoute && !positionRoute && !deleteRoute && !flagItem &&
@@ -1125,6 +1179,10 @@ async function handleCore(request, env, fetcher = fetch) {
         positionRoute[1]);
     }
     if (prefetchRoute) return await prefetchBlock(userId,env,base,fetcher,prefetchRoute[1]);
+    if (url.pathname === '/v1/collections') {
+      if (request.method !== 'GET') return json({error: 'METHOD_NOT_ALLOWED'}, 405);
+      return await personalCatalog(userId, url.searchParams.get('id'), env, base, fetcher);
+    }
     if (request.method === 'POST') {
       return await createBlock(request, userId, env, base, fetcher);
     }

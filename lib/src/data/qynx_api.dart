@@ -142,6 +142,25 @@ class QynxApi {
     return _get('/v1/find/$sourceId');
   }
   Future<Map<String, dynamic>> linkCode() => _request('POST', '/v1/link-code');
+  Future<Map<String, dynamic>> personalCollections() => _get('/v1/collections');
+
+  Future<Map<String, dynamic>> personalCatalog(String collectionId) =>
+      _get('/v1/collections?id=${Uri.encodeQueryComponent(collectionId)}');
+
+  Future<Map<String, dynamic>> createPersonalBlock({
+    required String collectionId,
+    required String mode,
+    required int size,
+    required String idempotencyKey,
+    List<int>? subjectIds,
+    List<int>? systemIds,
+  }) => _request('POST', '/v1/blocks', {
+    'collectionId': collectionId, 'mode': mode, 'size': size,
+    'idempotencyKey': idempotencyKey,
+    if (subjectIds != null) 'subjectIds': subjectIds,
+    if (systemIds != null) 'systemIds': systemIds,
+  });
+
   Future<Map<String, dynamic>> createBlock({
     required String mode,
     required int size,
