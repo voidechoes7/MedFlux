@@ -10,6 +10,37 @@ enum QynxExam {
 
   final String label;
   final String focus;
+
+  static QynxExam fromId(Object? id) => switch (id) {
+    'step2ck' => step2ck,
+    'step3' => step3,
+    _ => step1,
+  };
+}
+
+enum QynxBank {
+  uworld('UWorld', Icons.menu_book_outlined),
+  amboss('AMBOSS', Icons.fact_check_outlined),
+  mehlman('Mehlman', Icons.description_outlined),
+  cms('CMS', Icons.assignment_outlined),
+  nbme('NBME', Icons.timer_outlined),
+  free120('Free 120', Icons.quiz_outlined),
+  other('Other collections', Icons.folder_outlined);
+
+  const QynxBank(this.label, this.icon);
+  final String label;
+  final IconData icon;
+
+  static QynxBank fromCollection(Map<String, dynamic> row) {
+    final title = ('${row['title'] ?? ''}').toLowerCase();
+    if (row['id'] == 'step1-main' || title.startsWith('uworld')) return uworld;
+    if (title.startsWith('amboss')) return amboss;
+    if (title.startsWith('mehlman')) return mehlman;
+    if (title == 'cms' || title.startsWith('cms ')) return cms;
+    if (title.startsWith('nbme')) return nbme;
+    if (title.startsWith('free 120')) return free120;
+    return other;
+  }
 }
 
 class StudyLibraryExamPicker extends StatelessWidget {
@@ -86,3 +117,4 @@ class StudyLibraryPendingCollections extends StatelessWidget {
     );
   }
 }
+

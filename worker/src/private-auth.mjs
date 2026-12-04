@@ -12,10 +12,10 @@ export function normalizeSecret(value,length){
  const v=typeof value==='string'?value.toUpperCase().replace(/[\s-]/g,''):'';
  return v.length===length&&/^[A-HJ-NP-Z2-9]+$/.test(v)?v:null;
 }
-async function body(request){
+async function body(request, maxBytes=4096){
  const reader=request.body?.getReader();if(!reader)throw new Error('INVALID_REQUEST');
  const chunks=[];let n=0;
- while(true){const {done,value}=await reader.read();if(done)break;n+=value.length;if(n>4096){await reader.cancel();throw new Error('INVALID_REQUEST');}chunks.push(value);}
+ while(true){const {done,value}=await reader.read();if(done)break;n+=value.length;if(n>maxBytes){await reader.cancel();throw new Error('INVALID_REQUEST');}chunks.push(value);}
  const bytes=new Uint8Array(n);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
  let data;try{data=JSON.parse(new TextDecoder().decode(bytes));}catch{throw new Error('INVALID_REQUEST');}
  if(!data||Array.isArray(data)||typeof data!=='object')throw new Error('INVALID_REQUEST');return data;
@@ -23,6 +23,76 @@ async function body(request){
 async function rpc(name,data,env,base,fetcher){
  const r=await fetcher(new URL('/rest/v1/rpc/'+name,base),{method:'POST',headers:{apikey:env.SUPABASE_SECRET_KEY,'Content-Type':'application/json'},body:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(10000)});
  if(!r.ok)throw new Error('UPSTREAM');return r.json();
+}
+
+function usernameOf(value){
+ const name=typeof value==='string'?value.trim().toLowerCase():'';
+ return /^[a-z0-9][a-z0-9_.-]{2,23}$/.test(name)?name:null;
+}
+function accountEmail(name,env,base,fetcher){
+ return rpc('qynx_username_account',{p_username:name},env,base,fetcher);
+}
+function authAdminHeaders(env){
+ const key=env.SUPABASE_SECRET_KEY;
+ return {apikey:key,'Content-Type':'application/json',
+   ...(key.startsWith('eyJ')?{Authorization:'Bearer '+key}:{})};
+}
+export async function usernameEntry(request,creating,env,base,fetcher){
+ const data=await body(request),name=usernameOf(data.username);
+ const size=typeof data.password==='string'?new TextEncoder().encode(data.password).length:0;
+ if(!name)return {error:creating?'INVALID_USERNAME':'LOGIN_REJECTED'};
+ if(size<1||size>72||(creating&&data.password.length<12))
+   return {error:creating?'INVALID_PASSWORD':'LOGIN_REJECTED'};
+ let email=await accountEmail(name,env,base,fetcher);
+ if(creating){
+   if(email)return {error:'USERNAME_UNAVAILABLE'};
+   email=crypto.randomUUID()+'@login.qynx.invalid';
+   const created=await fetcher(new URL('/auth/v1/admin/users',base),{
+     method:'POST',headers:authAdminHeaders(env),cache:'no-store',signal:AbortSignal.timeout(10000),
+     body:JSON.stringify({email,password:data.password,email_confirm:true,app_metadata:{qynx_username:name}}),
+   });
+   if(!created.ok){
+     if(await accountEmail(name,env,base,fetcher))return {error:'USERNAME_UNAVAILABLE'};
+     if(created.status===429)return {error:'RATE_LIMITED'};
+     if(created.status===422)return {error:'INVALID_PASSWORD'};
+     throw new Error('UPSTREAM');
+   }
+ }
+ if(typeof email!=='string'||!email)return {error:'LOGIN_REJECTED'};
+ const signed=await fetcher(new URL('/auth/v1/token?grant_type=password',base),{
+   method:'POST',headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'},
+   body:JSON.stringify({email,password:data.password}),cache:'no-store',signal:AbortSignal.timeout(10000),
+ });
+ if(signed.status===429)return {error:'RATE_LIMITED'};
+ if(!signed.ok){
+   if(signed.status>=500)throw new Error('UPSTREAM');
+   return {error:creating?'SIGN_IN_AFTER_REGISTRATION':'LOGIN_REJECTED'};
+ }
+ const token=await signed.json();
+ if(typeof token.refresh_token!=='string')throw new Error('UPSTREAM');
+ return {refreshToken:token.refresh_token};
+}
+
+export async function usernameProfile(request,user,env,base,fetcher){
+ const name=request.method==='GET'?null:usernameOf((await body(request)).username);
+ if(request.method!=='GET'&&!name)return {error:'INVALID_USERNAME'};
+ return rpc('qynx_username_profile',{p_user:user,p_username:name},env,base,fetcher);
+}
+
+export async function flashcards(request,user,env,base,fetcher){
+ if(request.method==='GET')return rpc('qynx_flashcard_action',
+   {p_user:user,p_action:'list',p_card:{}},env,base,fetcher);
+ const card=await body(request,12000);
+ if(!['create','edit','delete','review'].includes(card.action)||
+    (card.action!=='create'&&(!UUID.test(card.id??'')||!Number.isSafeInteger(card.revision)||
+      card.revision<0||card.revision>2147483647)))return {error:'INVALID_REQUEST'};
+ if(['create','edit'].includes(card.action)&&(
+   !['step1','step2ck','step3'].includes(card.exam)||
+   typeof card.front!=='string'||typeof card.back!=='string'||
+   !card.front.trim()||card.front.length>500||!card.back.trim()||card.back.length>2000))
+   return {error:'INVALID_REQUEST'};
+ if(card.action==='create')card.id=crypto.randomUUID();
+ return rpc('qynx_flashcard_action',{p_user:user,p_action:card.action,p_card:card},env,base,fetcher);
 }
 const recoveryRpc=(user,action,env,base,fetcher,extra={})=>rpc('qynx_recovery_key',{p_user_id:user,p_owner:env.OWNER_USER_ID,p_action:action,...extra},env,base,fetcher);
 export async function trialInvitation(request,user,env,base,fetcher){
@@ -63,10 +133,13 @@ export async function recoveryKey(request,user,env,base,fetcher){
 }
 export async function recoverPassword(request,env,base,fetcher){
  const d=await body(request),key=normalizeSecret(d.key,52);
- if(typeof d.email!=='string'||d.email.length>254||!d.email.includes('@')||!key)return {error:'INVALID_RECOVERY_KEY'};
+ if(!key)return {error:'INVALID_RECOVERY_KEY'};
  if(typeof d.password!=='string'||d.password.length<12||new TextEncoder().encode(d.password).length>72)return {error:'INVALID_PASSWORD'};
+ const name=usernameOf(d.username);
+ const email=name?await accountEmail(name,env,base,fetcher):d.email;
+ if(typeof email!=='string'||email.length>254||!email.includes('@'))return {error:'INVALID_RECOVERY_KEY'};
  const lease=crypto.randomUUID();
- const claim=await rpc('qynx_claim_recovery',{p_email:d.email.trim(),p_hash:await hashSecret('recovery',key),p_owner:env.OWNER_USER_ID,p_lease:lease},env,base,fetcher);
+ const claim=await rpc('qynx_claim_recovery',{p_email:email.trim(),p_hash:await hashSecret('recovery',key),p_owner:env.OWNER_USER_ID,p_lease:lease},env,base,fetcher);
  if(claim.error||!UUID.test(claim.userId??''))return {error:'INVALID_RECOVERY_KEY'};
  // Pending recovery blocks QYNX sessions until completion. An ambiguous failure
  // retains the old key for a retry after five minutes; it never unlocks old JWTs.
@@ -76,3 +149,4 @@ export async function recoverPassword(request,env,base,fetcher){
  if(result.error)throw new Error('UPSTREAM');
  return {ok:true,key:next};
 }
+

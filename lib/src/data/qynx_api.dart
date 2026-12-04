@@ -89,6 +89,10 @@ class QynxApi {
   }
   Future<Map<String,dynamic>> users({String search='',int offset=0}) =>
     _get('/v1/admin/users?${Uri(queryParameters:{'search':search,'offset':'$offset'}).query}');
+  Future<void> deleteInactiveUser(String userId) async {
+    await _request('POST', '/v1/admin/users/$userId/delete',
+      {'confirmation': 'DELETE_INACTIVE_ACCOUNT'});
+  }
   Future<Map<String,dynamic>> changeUserAccess({required String userId,required String action,int? months,String? reference,int? durationSeconds}) =>
     _request('POST','/v1/admin/access',{'userId':userId,'action':action,
       if(months!=null) 'months':months,if(reference!=null) 'reference':reference,
@@ -109,7 +113,27 @@ class QynxApi {
   Future<Map<String,dynamic>> recoveryKeyStatus()=>_get('/v1/recovery-key');
   Future<Map<String,dynamic>> issueRecoveryKey(String password)=>_request('POST','/v1/recovery-key',{'action':'issue','password':password});
   Future<Map<String,dynamic>> acknowledgeRecoveryKey(String key)=>_request('POST','/v1/recovery-key',{'action':'ack','key':key});
-  Future<Map<String,dynamic>> recoverPassword(String email,String key,String password)=>_request('POST','/v1/auth/recover',{'email':email,'key':key,'password':password},false);
+  Future<Map<String,dynamic>> recoverPassword(String login,String key,String password) =>
+    _request('POST','/v1/auth/recover',{
+      (login.contains('@')?'email':'username'):login,'key':key,'password':password},false);
+
+  Future<void> enterUsername(String username, String password, {required bool creating}) async {
+    final path = creating ? 'register' : 'login';
+    final data = await _request('POST', '/v1/auth/username/$path',
+      {'username':username,'password':password}, false);
+    final token = data['refreshToken'];
+    if (token is! String || token.isEmpty) {
+      throw const QynxApiException('Unable to establish a session. Try signing in again.');
+    }
+    await _client.auth.setSession(token);
+  }
+
+  Future<Map<String,dynamic>> username() => _get('/v1/username');
+  Future<Map<String,dynamic>> saveUsername(String value) =>
+    _request('POST', '/v1/username', {'username':value});
+  Future<Map<String,dynamic>> flashcards() => _get('/v1/flashcards');
+  Future<Map<String,dynamic>> changeFlashcard(Map<String,dynamic> action) =>
+    _request('POST', '/v1/flashcards', action);
 
   Future<Map<String, dynamic>> me() => _get('/v1/me');
   Future<Map<String,dynamic>> backupStatus()=>_get('/v1/admin/backups');
@@ -142,6 +166,25 @@ class QynxApi {
     return _get('/v1/find/$sourceId');
   }
   Future<Map<String, dynamic>> linkCode() => _request('POST', '/v1/link-code');
+  Future<Map<String, dynamic>> personalCollections() => _get('/v1/collections');
+
+  Future<Map<String, dynamic>> personalCatalog(String collectionId) =>
+      _get('/v1/collections?id=${Uri.encodeQueryComponent(collectionId)}');
+
+  Future<Map<String, dynamic>> createPersonalBlock({
+    required String collectionId,
+    required String mode,
+    required int size,
+    required String idempotencyKey,
+    List<int>? subjectIds,
+    List<int>? systemIds,
+  }) => _request('POST', '/v1/blocks', {
+    'collectionId': collectionId, 'mode': mode, 'size': size,
+    'idempotencyKey': idempotencyKey,
+    if (subjectIds != null) 'subjectIds': subjectIds,
+    if (systemIds != null) 'systemIds': systemIds,
+  });
+
   Future<Map<String, dynamic>> createBlock({
     required String mode,
     required int size,
@@ -295,7 +338,14 @@ class QynxApi {
       throw QynxApiException(switch(error){
         'INVALID_TRIAL_CODE'=>'This trial code is invalid, expired, already used, or belongs to another account.',
         'TRIAL_UNAVAILABLE'=>'This account is not eligible for a new trial.',
-        'INVALID_RECOVERY_KEY'=>'Check the email and recovery key. If a recovery was interrupted, wait five minutes before retrying.',
+        'INVALID_RECOVERY_KEY'=>'Check your account and recovery key. If a recovery was interrupted, wait five minutes before retrying.',
+        'INVALID_USERNAME'=>'Use 3–24 characters: letters, numbers, periods, hyphens or underscores. Start with a letter or number.',
+        'USERNAME_UNAVAILABLE'=>'That username is unavailable. Choose another one.',
+        'USERNAME_ALREADY_SET'=>'Your account already has a username. Sign in with that username.',
+        'LOGIN_REJECTED'=>'Check your username and password, then try again.',
+        'SIGN_IN_AFTER_REGISTRATION'=>'Account created. Switch to Sign in and enter your username and password.',
+        'FLASHCARD_CHANGED'=>'This card changed on another device. Refresh your deck and try again.',
+        'FLASHCARD_LIMIT'=>'This deck has reached 250 cards. Remove a card before adding another.',
         'INVALID_PASSWORD'=>'Use at least 12 characters. If the password is very long, shorten it.',
         'PASSWORD_REJECTED'=>'Your current password was not accepted.',
         'RECOVERY_UNAVAILABLE'=>'This account uses a separate recovery method.',
@@ -319,6 +369,12 @@ class QynxApi {
         'Access is pending, expired, or unavailable for this block.');
     }
     if (status == 409) {
+      if (body.contains('"ACCOUNT_NOT_INACTIVE"')) {
+        throw const QynxApiException('The account has recent activity, remaining access or an unused trial code.');
+      }
+      if (body.contains('"PROTECTED_ACCOUNT"')) {
+        throw const QynxApiException('Owner and administrator accounts are protected from deletion.');
+      }
       if (body.contains('NOT_ENOUGH_QUESTIONS')) {
         throw const QynxApiException(
           'There are not enough unused questions for these filters. Counts have been refreshed. Choose more categories or resume an open session.');
@@ -354,4 +410,5 @@ class QynxApiException implements Exception {
   final bool retryable;
   final bool sessionEnded;
 }
+
 

@@ -28,6 +28,14 @@
           "limit": 240,
           "period": 60
         }
+      },
+      {
+        "name": "QYNX_ENTRY_RATE",
+        "namespace_id": "8121004",
+        "simple": {
+          "limit": 12,
+          "period": 60
+        }
       }
     ]
   },
@@ -42,6 +50,14 @@
       "namespace_id": "8121001",
       "simple": {
         "limit": 240,
+        "period": 60
+      }
+    },
+    {
+      "name": "QYNX_ENTRY_RATE",
+      "namespace_id": "8121003",
+      "simple": {
+        "limit": 12,
         "period": 60
       }
     }

@@ -1,5 +1,6 @@
 import 'package:qynx_qbank/src/presentation/widgets/auth_workspace.dart';
 import 'package:qynx_qbank/src/security/account_entry.dart';
+import 'package:qynx_qbank/src/presentation/username_gate.dart';
 import 'package:qynx_qbank/src/presentation/app_lock_gate.dart';
 import 'dart:convert';
 import 'package:flutter/services.dart';
@@ -64,7 +65,7 @@ class QynxApp extends StatelessWidget {
     child: AnimatedBuilder(
     animation: appearance,
     builder: (context, _) => MaterialApp(
-    title: 'QYNX QBank',
+    title: 'QYNX Medical QBank',
     navigatorKey: _qynxNavigatorKey,
     debugShowCheckedModeBanner: false,
     theme: buildNeoTheme(Brightness.light, appearance.dayPalette),
@@ -138,10 +139,14 @@ class _AccountGateState extends State<_AccountGate> {
           ? const QynxLoginPage() : const Scaffold(body:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[
             Text('Subscription required · Approval needed'),SizedBox(height:16),CircularProgressIndicator(),
           ])))) : const QynxLoginPage()
-      : EnrollmentGate(key:ValueKey('enrollment-${_session!.user.id}'),api:_guardApi,email:_session!.user.email??'',onSignOut:()=>_leaveAccount('session_closed'),
+      : EnrollmentGate(key:ValueKey('enrollment-${_session!.user.id}'),api:_guardApi,email:'${_session!.user.appMetadata['qynx_username'] ?? 'Your QYNX account'}',onSignOut:()=>_leaveAccount('session_closed'),
         child:AccessSessionGuard(key:ValueKey('guard-${_session!.user.id}'),api:_guardApi,
           onExpired:()=>_leaveAccount('access_required'),onEnded:_leaveAccount,
-          child:ProfileGate(key:ValueKey('profile-${_session!.user.id}'),api:_guardApi,child:OwnerSignupNotices(api:_guardApi,userId:_session!.user.id,child:QynxHome(key:ValueKey(_session!.user.id))))));
+          child:UsernameGate(key:ValueKey('username-${_session!.user.id}'),
+            api:_guardApi, onSignOut:()=>_leaveAccount('session_closed'),
+            child:ProfileGate(key:ValueKey('profile-${_session!.user.id}'),api:_guardApi,
+              child:OwnerSignupNotices(api:_guardApi,userId:_session!.user.id,
+                child:QynxHome(key:ValueKey(_session!.user.id)))))));
 }
 
 class QynxLoginPage extends StatefulWidget {
@@ -152,15 +157,16 @@ class QynxLoginPage extends StatefulWidget {
 
 class _QynxLoginPageState extends State<QynxLoginPage> {
   final _form = GlobalKey<FormState>();
-  final _email = TextEditingController();
+  final _identifier = TextEditingController();
   final _password = TextEditingController();
   bool _creating = false;
+  bool _legacyEmail = false;
   bool _busy = false;
   String? _message;
 
   @override
   void dispose() {
-    _email.dispose();
+    _identifier.dispose();
     _password.dispose();
     super.dispose();
   }
@@ -170,13 +176,24 @@ class _QynxLoginPageState extends State<QynxLoginPage> {
     setState(() { _busy = true; _message = null; });
     final localLock = AppLockScope.maybeOf(context);
     try {
-      final auth = Supabase.instance.client.auth;
-      final email = _email.text.trim();
-      await enterQynxAccount(auth, email: email, password: _password.text, creating: _creating);
+      final client = Supabase.instance.client;
+      final identifier = _identifier.text.trim();
+      if (_legacyEmail) {
+        await enterQynxAccount(client.auth, email: identifier, password: _password.text, creating: false);
+      } else {
+        final api = QynxApi(client);
+        try {
+          await api.enterUsername(identifier, _password.text, creating: _creating);
+        } finally {
+          api.close();
+        }
+      }
       TextInput.finishAutofillContext(shouldSave: true);
       await localLock?.authenticated();
     } on AuthException catch (error) {
       if (mounted) setState(() => _message = accountEntryError(error));
+    } on QynxApiException catch (error) {
+      if (mounted) setState(() => _message = error.message);
     } catch (_) {
       if (mounted) setState(() => _message = 'Unable to connect. Try again.');
     } finally {
@@ -205,14 +222,16 @@ class _QynxLoginPageState extends State<QynxLoginPage> {
                       style: const TextStyle(color: Color(0xFF5E7685))),
                     const SizedBox(height: 23),
                     TextFormField(
-                      controller: _email,
-                      keyboardType: TextInputType.emailAddress,
-                      autofillHints: const [AutofillHints.username, AutofillHints.email],
+                      controller: _identifier,
+                      keyboardType: _legacyEmail ? TextInputType.emailAddress : TextInputType.text,
+                      autofillHints: [AutofillHints.username, if (_legacyEmail) AutofillHints.email],
                       autocorrect: false, enableSuggestions: false,
-                      decoration: const InputDecoration(
-                        labelText: 'Email', prefixIcon: Icon(Icons.mail_outline)),
-                      validator: (v) => v == null || !v.contains('@')
-                        ? 'Enter your email address.' : null,
+                      decoration: InputDecoration(
+                        labelText: _legacyEmail ? 'Previous account email' : 'Username',
+                        prefixIcon: Icon(_legacyEmail ? Icons.mail_outline : Icons.person_outline)),
+                      validator: _legacyEmail
+                        ? (v) => v?.contains('@') == true ? null : 'Enter the previous account email.'
+                        : validateQynxUsername,
                     ),
                     const SizedBox(height: 13),
                     TextFormField(
@@ -238,10 +257,18 @@ class _QynxLoginPageState extends State<QynxLoginPage> {
                       child: Text(_busy ? 'Please wait…'
                         : _creating ? 'Create account' : 'Sign in'),
                     ),
-                    if(!_creating) TextButton(onPressed:_busy?null:()async{final api=QynxApi(Supabase.instance.client);try{if(mounted)await Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>KeyPasswordRecoveryPage(initialEmail:_email.text.trim(),api:api)));}finally{api.close();}},child:const Text('Forgot password?')),
+                    if(!_creating) TextButton(onPressed:_busy?null:()async{final api=QynxApi(Supabase.instance.client);try{if(mounted)await Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>KeyPasswordRecoveryPage(initialEmail:_legacyEmail?_identifier.text.trim():'',initialUsername:_legacyEmail?'':_identifier.text.trim(),api:api)));}finally{api.close();}},child:const Text('Forgot password?')),
+                    if (!_creating) TextButton(
+                      onPressed: _busy ? null : () => setState(() {
+                        _legacyEmail = !_legacyEmail;
+                        _identifier.clear();
+                        _message = null;
+                      }),
+                      child: Text(_legacyEmail ? 'Use username' : 'Switch an existing email account'),
+                    ),
                     TextButton(
                       onPressed: _busy ? null : () => setState(() {
-                        _creating = !_creating; _message = null;
+                        _creating = !_creating; _legacyEmail = false; _message = null;
                       }),
                       child: Text(_creating
                         ? 'Already have an account? Sign in'
@@ -255,3 +282,4 @@ class _QynxLoginPageState extends State<QynxLoginPage> {
     ])),
   );
 }
+

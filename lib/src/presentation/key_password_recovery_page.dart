@@ -3,14 +3,16 @@ import 'package:flutter/material.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
 import 'package:qynx_qbank/src/presentation/enrollment_gate.dart';
 import 'package:qynx_qbank/src/presentation/qynx_design.dart';
+import 'package:qynx_qbank/src/security/account_entry.dart';
 class KeyPasswordRecoveryPage extends StatefulWidget {
-  const KeyPasswordRecoveryPage({super.key,required this.api,this.initialEmail=''});
-  final QynxApi api;final String initialEmail;
+  const KeyPasswordRecoveryPage({super.key,required this.api,this.initialEmail='',this.initialUsername=''});
+  final QynxApi api;final String initialEmail,initialUsername;
   @override State<KeyPasswordRecoveryPage> createState()=>_KeyPasswordRecoveryPageState();
 }
 class _KeyPasswordRecoveryPageState extends State<KeyPasswordRecoveryPage> with WidgetsBindingObserver {
   final _form=GlobalKey<FormState>();
-  late final _email=TextEditingController(text:widget.initialEmail);
+  late final _email=TextEditingController(text:widget.initialEmail.isEmpty?widget.initialUsername:widget.initialEmail);
+  late bool _legacy=widget.initialEmail.isNotEmpty;
   final _key=TextEditingController(),_password=TextEditingController(),_confirm=TextEditingController();
   bool _busy=false,_saved=false;String? _error,_newKey;
   @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);}
@@ -28,8 +30,14 @@ class _KeyPasswordRecoveryPageState extends State<KeyPasswordRecoveryPage> with 
     body:QynxBackdrop(child:SafeArea(child:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(22),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:480),child:QynxPanel(child:Form(key:_form,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       if(_newKey==null) ...[
         Text('Use your saved recovery key',style:Theme.of(context).textTheme.titleLarge),const SizedBox(height:10),
-        const Text('Enter the email you registered with and your private recovery key. Your owner approval, study history and trial dates will stay the same. Recovery signs out your other QYNX sessions.'),const SizedBox(height:18),
-        TextFormField(controller:_email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Account email'),validator:(v)=>v?.contains('@')==true?null:'Enter your account email.'),const SizedBox(height:12),
+        const Text('Enter your username and private recovery key. Your owner approval, study history and trial dates will stay the same. Recovery signs out your other QYNX sessions.'),const SizedBox(height:18),
+        TextFormField(controller:_email,autocorrect:false,
+          keyboardType:_legacy?TextInputType.emailAddress:TextInputType.text,
+          decoration:InputDecoration(labelText:_legacy?'Previous account email':'Username'),
+          validator:_legacy?(v)=>v?.contains('@')==true?null:'Enter your previous email.':validateQynxUsername),
+        TextButton(onPressed:_busy?null:()=>setState((){_legacy=!_legacy;_email.clear();}),
+          child:Text(_legacy?'Use username':'Recover an older email account')),
+        const SizedBox(height:12),
         TextFormField(controller:_key,obscureText:true,autocorrect:false,enableSuggestions:false,decoration:const InputDecoration(labelText:'Recovery key'),validator:(v)=>v==null||v.trim().isEmpty?'Enter your saved key.':null),const SizedBox(height:12),
         TextFormField(controller:_password,obscureText:true,autofillHints:const [AutofillHints.newPassword],decoration:const InputDecoration(labelText:'New password'),validator:(v)=>v!=null&&v.length>=12&&utf8.encode(v).length<=72?null:'Use at least 12 characters. Shorten very long passwords.'),const SizedBox(height:12),
         TextFormField(controller:_confirm,obscureText:true,decoration:const InputDecoration(labelText:'Confirm new password'),validator:(v)=>v==_password.text?null:'Passwords do not match.'),const SizedBox(height:18),
@@ -46,3 +54,4 @@ class _KeyPasswordRecoveryPageState extends State<KeyPasswordRecoveryPage> with 
       if(_error!=null)Padding(padding:const EdgeInsets.only(top:12),child:Text(_error!)),
     ]))))))))));
 }
+

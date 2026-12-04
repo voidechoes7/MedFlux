@@ -15,10 +15,10 @@ class QynxAuthWorkspace extends StatelessWidget {
         'assets/branding/qynx_logo.jpg', width: desktop ? 104 : 140,
         height: desktop ? 104 : 130, fit: BoxFit.cover)),
       const SizedBox(height: 24),
-      Text('QYNX QBank', textAlign: desktop ? TextAlign.left : TextAlign.center,
+      Text('QYNX Medical QBank', textAlign: desktop ? TextAlign.left : TextAlign.center,
         style: Theme.of(context).textTheme.headlineLarge),
       const SizedBox(height: 12),
-      Text('A focused space for Step 1.', style: Theme.of(context).textTheme.titleMedium),
+      Text('USMLE Step 1, Step 2 CK and Step 3.', style: Theme.of(context).textTheme.titleMedium),
       if (desktop) ...[
         const SizedBox(height: 36),
         for (final row in const [
@@ -54,3 +54,4 @@ class QynxAuthWorkspace extends StatelessWidget {
     }),
   ));
 }
+

@@ -102,7 +102,7 @@ class QynxPanel extends StatelessWidget {
 
 class QynxIntro extends StatelessWidget {
   const QynxIntro({required this.title, required this.subtitle,
-    this.kicker = 'QYNX  /  STEP 1', super.key});
+    this.kicker = 'QYNX  /  MEDICAL QBANK', super.key});
   final String title;
   final String subtitle;
   final String kicker;
@@ -162,4 +162,5 @@ class QynxDock extends StatelessWidget {
     ],
   ));
 }
+
 

@@ -22,12 +22,12 @@ function upstream({id=user,blocked=false,sent=[]}={}){return async(input,options
  if(u.pathname.endsWith('qynx_save_clock'))return Response.json({ok:true});
  return Response.json([]);
 };}
-test('prefetch strips solution fields, scopes block to caller and sends no public bucket URL',async()=>{
- const r=await handle(req(`/v1/blocks/${block}/prefetch`),{...env,CONTENT:{get:async()=>({size:500,json:async()=>({id:question,stemHtml:'<p>Question</p>',choices:[{id:9,html:'A',secret:'no'}],correctAnswerId:9,explanationHtml:'SECRET',references:['SECRET'],media:[]})})}},upstream());
+test('a single exam item strips solution fields and sends no public bucket URL',async()=>{
+ const r=await handle(req(`/v1/blocks/${block}/items/0`),{...env,CONTENT:{get:async()=>({size:500,json:async()=>({id:question,stemHtml:'<p>Question</p>',choices:[{id:9,html:'A',secret:'no'}],correctAnswerId:9,explanationHtml:'SECRET',references:['SECRET'],media:[]})})}},upstream());
  assert.equal(r.status,200); const data=await r.json();
- assert.equal(data.questions.length,1); assert.equal(data.questions[0].sourceId,88);
+ assert.equal(data.sourceId,88);
  assert.equal(JSON.stringify(data).includes('SECRET'),false); assert.equal(JSON.stringify(data).includes('private/v1'),false);
- assert.deepEqual(data.questions[0].choices,[{id:9,html:'A'}]);
+ assert.deepEqual(data.choices,[{id:9,html:'A'}]);
 });
 test('a linked stem exhibit is authorized before an exam answer; feedback images remain locked',async()=>{
  const clinical='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',feedback='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -45,19 +45,28 @@ test('upstream read errors return safe JSON instead of escaping as a Worker cras
  });
  assert.equal(response.status,503);assert.deepEqual(await response.json(),{error:'SERVICE_UNAVAILABLE'});
 });
-test('one broken case does not discard the remaining prefetched questions',async()=>{
+test('a broken case does not prevent another item from loading',async()=>{
  const second='55555555-5555-4555-8555-555555555555';
  const base=upstream();
  const fetcher=async(input,options)=>{
   const u=new URL(input);
   if(u.pathname.endsWith('qynx_blocks'))return Response.json([{id:block,user_id:user,mode:'exam',access_source:'paid',question_count:2,status:'active'}]);
-  if(u.pathname.endsWith('qynx_block_items'))return Response.json([{position:0,question_id:question},{position:1,question_id:second}]);
-  if(u.pathname.endsWith('qynx_catalog_questions'))return Response.json([question,second].map(id=>({id,source_id:88,published:true,r2_object_key:`private/v1/questions/${id}.json`})));
+  if(u.pathname.endsWith('qynx_block_items')){
+   const position=u.searchParams.get('position')==='eq.1'?1:0;
+   return Response.json([{position,question_id:position===1?second:question}]);
+  }
+  if(u.pathname.endsWith('qynx_catalog_questions')){
+   const id=u.searchParams.get('id')==='eq.'+second?second:question;
+   return Response.json([{id,source_id:88,published:true,r2_object_key:`private/v1/questions/${id}.json`}]);
+  }
   return base(input,options);
  };
  const content={get:async(key)=>({size:100,json:async()=>({id:key.includes(second)?second:question,stemHtml:'Question',choices:[{id:1,html:'A'}],parentQuestionId:key.includes(second)?'invalid-parent':null})})};
- const response=await handle(req(`/v1/blocks/${block}/prefetch`),{...env,CONTENT:content},fetcher);
- const data=await response.json();assert.equal(response.status,200);assert.equal(data.questions.length,1);assert.deepEqual(data.unavailablePositions,[1]);
+ const broken=await handle(req(`/v1/blocks/${block}/items/1`),{...env,CONTENT:content},fetcher);
+ assert.equal(broken.status,422);
+ const response=await handle(req(`/v1/blocks/${block}/items/0`),{...env,CONTENT:content},fetcher);
+ assert.equal(response.status,200);
+ assert.equal((await response.json()).id,question);
 });
 test('revoked access cannot prefetch a block even with a previously paid period',async()=>{
  let reads=0; const r=await handle(req(`/v1/blocks/${block}/prefetch`),{...env,CONTENT:{get:async()=>{reads++;}}},upstream({blocked:true}));
@@ -82,7 +91,7 @@ test('clock persistence accepts only bounded metadata and verified account ident
 });
 
 
-test('supplementary attachments never enter stems or prefetch, including legacy imports',async()=>{
+test('supplementary attachments never enter stems, including legacy imports',async()=>{
  const stem='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
  const option='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
  const gallery='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
@@ -91,11 +100,10 @@ test('supplementary attachments never enter stems or prefetch, including legacy 
    mediaRoleVersion:version,attachedMediaIds:version===2?[]:[stem,gallery],explanationMediaIds:[gallery],
    media:[stem,option,gallery].map(id=>({id,mime:'image/png',key:`private/v1/media/${id}.png`}))};
   const content={get:async()=>({size:1000,json:async()=>q})};
-  const r=await handle(req(`/v1/blocks/${block}/prefetch`),{...env,CONTENT:content},upstream());
+  const r=await handle(req(`/v1/blocks/${block}/items/0`),{...env,CONTENT:content},upstream());
   const data=await r.json();assert.equal(r.status,200);
-  assert.deepEqual(data.questions[0].media.map(m=>m.id),[stem,option]);
+  assert.deepEqual(data.media.map(m=>m.id),[stem,option]);
   assert.equal(JSON.stringify(data).includes(gallery),false);
-  assert.equal(data.expiresAt,'2099-01-01');
   const denied=await handle(req(`/v1/blocks/${block}/items/0/media/${gallery}`),{...env,CONTENT:content},upstream());
   assert.equal(denied.status,403);
  }

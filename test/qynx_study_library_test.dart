@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
+import 'package:qynx_qbank/src/domain/study_schedule.dart';
 import 'package:qynx_qbank/src/presentation/qynx_home.dart';
+import 'package:qynx_qbank/src/presentation/widgets/study_library_sections.dart';
 
 class _Step1Api implements QynxApi {
   @override
@@ -32,6 +34,27 @@ class _Step1Api implements QynxApi {
 }
 
 void main() {
+  test('the planner spreads the unused pool across selected days', () {
+    final monday = DateTime(2026, 12, 7);
+    final friday = DateTime(2026, 12, 11);
+    final plan = studySchedule(today: monday, deadline: friday,
+      weekdays: {1, 3, 5}, remaining: 41);
+    expect(plan.map((day) => day.date.weekday), [1, 3, 5]);
+    expect(plan.map((day) => day.questions), [14, 14, 13]);
+    expect(studySchedule(today: friday, deadline: monday,
+      weekdays: {1, 2, 3, 4, 5}, remaining: 12), isEmpty);
+    expect(studySchedule(today: monday, deadline: monday,
+      weekdays: {1}, remaining: 0).single.questions, 0);
+  });
+
+  test('assessments and specialty banks are grouped under their provider', () {
+    expect(QynxBank.fromCollection({'title':'UWorld Self-Assessment 2'}), QynxBank.uworld);
+    expect(QynxBank.fromCollection({'title':'Mehlman Pediatrics'}), QynxBank.mehlman);
+    expect(QynxBank.fromCollection({'title':'Amboss'}), QynxBank.amboss);
+    expect(QynxBank.fromCollection({'title':'NBME 12'}), QynxBank.nbme);
+    expect(QynxExam.fromId('step2ck'), QynxExam.step2ck);
+  });
+
   testWidgets('pending exams never display or start the Step 1 bank', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -42,18 +65,18 @@ void main() {
 
     tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Study library'));
+    await tester.tap(find.widgetWithText(ListTile, 'Medical QBank'));
     await tester.pumpAndSettle();
 
     expect(find.text('Step 1 QBank'), findsOneWidget);
-    expect(find.text('42'), findsOneWidget);
+    expect(find.text('UWorld'), findsOneWidget);
     expect(find.byTooltip('Start session'), findsOneWidget);
 
     for (final exam in ['Step 2 CK', 'Step 3']) {
       await tester.tap(find.widgetWithText(ChoiceChip, exam));
       await tester.pumpAndSettle();
       expect(find.text('$exam QBank'), findsOneWidget);
-      expect(find.text('Pending publication'), findsOneWidget);
+      expect(find.text('No collections are available for this Step on your account.'), findsOneWidget);
       expect(find.text('42'), findsNothing);
       expect(find.widgetWithText(FilledButton, 'Create test'), findsNothing);
       expect(find.byTooltip('Start session'), findsNothing);
@@ -61,7 +84,9 @@ void main() {
 
     await tester.tap(find.widgetWithText(ChoiceChip, 'Step 1'));
     await tester.pumpAndSettle();
-    expect(find.text('42'), findsOneWidget);
+    expect(find.text('UWorld'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ListTile, 'UWorld'));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Microbiology'),
       180,
@@ -71,3 +96,4 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }
+

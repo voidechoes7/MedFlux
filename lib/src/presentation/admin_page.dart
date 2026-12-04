@@ -261,6 +261,77 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     finally{if(mounted) setState(()=>_busy=false);}
   }
 
+  bool _mayBeInactive(Map user) {
+    if (user['access'] == 'owner' || user['access'] == 'paid' ||
+        user['access'] == 'trial') {
+      return false;
+    }
+    final created = DateTime.tryParse('${user['createdAt']}');
+    if (created == null) return false;
+    final cutoff = DateTime.now().subtract(const Duration(days: 90));
+    return [created, DateTime.tryParse('${user['lastSeen']}'),
+      DateTime.tryParse('${user['lastSignIn']}')]
+      .whereType<DateTime>().every((date) => !date.isAfter(cutoff));
+  }
+
+  Future<void> _deleteInactive(Map user) async {
+    if (_busy || !_mfaReady || !_mayBeInactive(user)) return;
+    var code = '';
+    final confirmed = await showDialog<bool>(context: context,
+      builder: (dialog) => StatefulBuilder(builder: (context, update) =>
+        AlertDialog(
+          scrollable: true,
+          title: const Text('Permanently delete this account?'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('${user['email']}\n\nThis removes sign-in access, study history, '
+              'notes, flashcards and QYNX access records. The server checks for '
+              '90 days of inactivity and remaining access before deleting.'),
+            TextField(
+              autofocus: true, keyboardType: TextInputType.number,
+              obscureText: true, enableSuggestions: false, autocorrect: false,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(6)],
+              decoration: const InputDecoration(labelText: 'Authenticator code'),
+              onChanged: (value) => update(() => code = value),
+            ),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialog, false),
+              child: const Text('Cancel')),
+            FilledButton(onPressed: code.length == 6 ? () => Navigator.pop(dialog, true) : null,
+              child: const Text('Delete account')),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted || !_visible || !_mfaReady) return;
+    setState(() { _busy = true; _message = null; });
+    try {
+      final auth = Supabase.instance.client.auth;
+      final factors = await auth.mfa.listFactors();
+      if (factors.totp.isEmpty) {
+        throw const QynxApiException('Set up your owner authenticator first.');
+      }
+      await auth.mfa.challengeAndVerify(factorId: factors.totp.first.id, code: code);
+      code = '';
+      if (!mounted || !_visible) return;
+      await _api.deleteInactiveUser(user['userId'] as String);
+      if (!mounted) return;
+      if (_users.length == 1 && _offset >= 50) _offset -= 50;
+      await _loadUsers(force: true);
+      if (mounted) setState(() => _message = 'Inactive account deleted.');
+    } on QynxApiException catch (error) {
+      if (mounted) setState(() => _message = error.message);
+    } on AuthException {
+      if (mounted) setState(() => _message = 'Authenticator verification failed.');
+    } catch (_) {
+      if (mounted) setState(() => _message = 'Could not confirm deletion. Refresh before retrying.');
+    } finally {
+      code = '';
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _details(Map user) async {
     final action=await showModalBottomSheet<String>(context:context,isScrollControlled:true,
       builder:(sheet)=>SafeArea(child:FractionallySizedBox(heightFactor:.85,child:ListView(
@@ -302,10 +373,18 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
             if(user['access']=='suspended') OutlinedButton(onPressed:()=>Navigator.pop(sheet,'resume:0'),child:const Text('Resume access')),
             if(['paid','trial'].contains(user['access'])) OutlinedButton(onPressed:()=>Navigator.pop(sheet,'suspend:0'),child:const Text('Suspend access')),
             OutlinedButton(onPressed:()=>Navigator.pop(sheet,'revoke:0'),child:const Text('Revoke study access')),
+            if (_mayBeInactive(user)) TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: Theme.of(sheet).colorScheme.error),
+              onPressed: () => Navigator.pop(sheet, 'delete:0'),
+              icon: const Icon(Icons.delete_outline),
+              label: const Text('Delete inactive account'),
+            ),
           ],
         ]))));
     if(action!=null && mounted) {
-      if(action=='recovery:0') {
+      if (action == 'delete:0') {
+        await _deleteInactive(user);
+      } else if(action=='recovery:0') {
         await Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>OwnerRecoveryPage(api:_api,userId:user['userId'] as String,label:'${user['email']}')));
       } else if(action=='invite:0') { await issueTrialCode(context,_api,user['userId'] as String,'${user['email']}'); } else if(action=='timed:0') { await _timedAccess(user); } else { final parts=action.split(':'); await _change(user,parts[0],int.parse(parts[1])); }
     }
@@ -368,4 +447,3 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       ])));
   }
 }
-
