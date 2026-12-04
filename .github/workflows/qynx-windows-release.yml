@@ -17,6 +17,13 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Read release version
+        id: release-version
+        shell: pwsh
+        run: |
+          $match = Select-String -Path pubspec.yaml -Pattern '^version:\s*(\d+\.\d+\.\d+)\+\d+\s*$'
+          if (!$match) { throw 'The release version is missing from pubspec.yaml.' }
+          "version=$($match.Matches[0].Groups[1].Value)" >> $env:GITHUB_OUTPUT
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.47.2'
@@ -61,14 +68,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
-          name: qynx-qbank-windows-0.9.1
+          name: qynx-qbank-windows-${{ steps.release-version.outputs.version }}
           path: build/windows/x64/runner/Release/
           retention-days: 7
           if-no-files-found: error
       - name: Build stable per-user Windows installer
         shell: pwsh
         env:
-          QYNX_VERSION: '0.9.1'
+          QYNX_VERSION: ${{ steps.release-version.outputs.version }}
         run: |
           $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $compiler)) { throw 'Official Inno Setup compiler missing on runner.' }
@@ -121,7 +128,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
-          name: qynx-windows-installer-0.9.1
+          name: qynx-windows-installer-${{ steps.release-version.outputs.version }}
           path: build/windows-installer/*.exe
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
