@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:qynx_qbank/src/domain/explanation_parts.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:flutter_html_table/flutter_html_table.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
@@ -41,6 +42,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
   Map<String, dynamic>? _question;
   Map<String, dynamic>? _feedback;
   final _attempts = <int, int>{};
+  final _revisit = <int>{};
   int _position = 0;
   int? _selected;
   final Set<int> _struck = {};
@@ -569,6 +571,58 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     return index < 0 ? '—' : String.fromCharCode(65 + index);
   }
 
+  void _showPace(int size) {
+    final unanswered = (size - _attempts.length).clamp(0, size);
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheet) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 20, 22, 24),
+          child: ValueListenableBuilder<int>(
+            valueListenable: _clock,
+            builder: (context, elapsed, _) {
+              final remaining = math.max(0, _budget - elapsed);
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Study pace', style: Theme.of(sheet).textTheme.titleLarge),
+                  const SizedBox(height: 12),
+                  Text('${_attempts.length} of $size answered'),
+                  Text('Active time · ${_clockText(elapsed)}'),
+                  if (_attempts.isNotEmpty)
+                    Text('Average per answer · ${_clockText(elapsed ~/ _attempts.length)}'),
+                  if (_exam && _budget > 0) ...[
+                    Text('Time remaining · ${_clockText(remaining)}'),
+                    if (unanswered > 0)
+                      Text('Time per remaining question · ${_clockText(remaining ~/ unanswered)}'),
+                  ],
+                  if (kIsWeb || defaultTargetPlatform == TargetPlatform.windows) ...[
+                    const SizedBox(height: 12),
+                    const Text('Shift + ← / → to navigate · Shift + R to toggle Revisit'),
+                  ],
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _toggleRevisit() {
+    if (_busy || _paused || _question == null) return;
+    setState(() {
+      if (!_revisit.add(_position)) _revisit.remove(_position);
+    });
+  }
+
+  void _shortcutMove(int? position) {
+    if (_busy || _paused || position == null ||
+        ModalRoute.of(context)?.isCurrent != true) return;
+    unawaited(_loadQuestion(position));
+  }
+
   void _showNavigator(int size) {
     showModalBottomSheet<void>(context: context, isScrollControlled: true,
       builder: (sheet) => SafeArea(child: Padding(
@@ -577,7 +631,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
           crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Questions', style: Theme.of(sheet).textTheme.headlineSmall),
           const SizedBox(height: 5),
-          const Text('Filled circles have a recorded answer.'),
+          const Text('Filled buttons have a saved answer. The flag marks questions to revisit.'),
           const SizedBox(height: 18),
           Wrap(spacing: 9, runSpacing: 9, children: [
             for (var i = 0; i < size; i++)
@@ -593,7 +647,12 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
                     Navigator.pop(sheet);
                     _loadQuestion(i);
                   },
-                  child: Text('${i + 1}'),
+                  child: _revisit.contains(i)
+                    ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        Text('${i + 1}'),
+                        const Icon(Icons.flag_outlined, size: 14, semanticLabel: 'Revisit'),
+                      ])
+                    : Text('${i + 1}'),
                 )),
           ]),
         ]),
@@ -734,7 +793,16 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     final source='${_feedback?['explanationHtml'] ?? ''}';
     if(source!=_explanationSource) { _explanationSource=source; _explanationParts=ExplanationParts.parse(source); }
     final explanation=_explanationParts!;
-    return PopScope(canPop:_canLeave, onPopInvokedWithResult:(didPop,result) { if(!didPop) unawaited(_leave()); },child:Scaffold(
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.arrowLeft, shift: true): () => _shortcutMove(previous),
+        const SingleActivator(LogicalKeyboardKey.arrowRight, shift: true): () => _shortcutMove(next),
+        const SingleActivator(LogicalKeyboardKey.keyR, shift: true): () {
+          if (ModalRoute.of(context)?.isCurrent == true) _toggleRevisit();
+        },
+      },
+      child: Focus(autofocus: true,
+      child: PopScope(canPop:_canLeave, onPopInvokedWithResult:(didPop,result) { if(!didPop) unawaited(_leave()); },child:Scaffold(
       backgroundColor: scheme.surfaceContainerLowest,
       appBar: AppBar(
         leading:IconButton(tooltip:finished?'Back to results':'Save and leave',onPressed:_leave,icon:const Icon(Icons.arrow_back)),
@@ -788,6 +856,14 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
                   TextButton.icon(onPressed: () => showStudyTools(context, calculator: true),
                     icon: const Icon(Icons.calculate_outlined, size: 19),
                     label: const Text('Calculator')),
+                  TextButton.icon(
+                    onPressed: size > 0 ? () => _showPace(size) : null,
+                    icon: const Icon(Icons.speed_outlined, size: 19),
+                    label: const Text('Pace')),
+                  TextButton.icon(
+                    onPressed: _question != null && !_busy && !_paused ? _toggleRevisit : null,
+                    icon: Icon(_revisit.contains(_position) ? Icons.flag : Icons.flag_outlined, size: 19),
+                    label: Text(_revisit.contains(_position) ? 'Revisit flagged' : 'Revisit')),
                   TextButton.icon(
                     style: TextButton.styleFrom(
                       backgroundColor: _strikeMode ? scheme.primaryContainer : null),
@@ -930,7 +1006,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
                 ],
               ],
             ])))),
-    ));
+    ))));
   }
 }
 

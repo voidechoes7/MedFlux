@@ -37,6 +37,7 @@ begin
     and i.position=0 and i.question_id='50000000-0000-4000-8000-000000000102'), 'fixed form order preserved';
   result := public.qynx_create_filtered_block(owner_id,'exam',2,'personal-exam-0001',owner_id,null,null);
   assert result->>'error'='IDEMPOTENCY_CONFLICT', 'cannot replay keys across collections';
+  delete from public.qynx_catalog_questions where id='50000000-0000-4000-8000-000000000101';
   assert not has_function_privilege('authenticated','public.qynx_personal_catalog(uuid,uuid,text)','EXECUTE'), 'RPC restricted to Worker role';
 end
 $test$;
