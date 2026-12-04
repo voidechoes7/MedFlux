@@ -44,7 +44,7 @@ class QynxDesktopWorkspace extends StatelessWidget {
           Expanded(child: ListView(children: [
             section('WORKSPACE'),
             destination('Dashboard', Icons.space_dashboard_outlined, selected == 0, () => onSelect(0)),
-            destination('Study library', Icons.menu_book_rounded, selected == 1, () => onSelect(1)),
+            destination('Medical QBank', Icons.menu_book_rounded, selected == 1, () => onSelect(1)),
             destination('Create test', Icons.add_circle_outline_rounded, selected == 2, () => onSelect(2)),
             destination('Progress', Icons.insights_rounded, selected == 3, () => onSelect(3)),
             destination('Previous tests', Icons.history_rounded, selected == 4, () => onSelect(4)),
@@ -63,7 +63,7 @@ class QynxDesktopWorkspace extends StatelessWidget {
           destination('Account & access', Icons.person_outline_rounded, selected == 5, () => onSelect(5)),
           destination('Appearance & settings', Icons.palette_outlined, false, onSettings),
           Padding(padding: const EdgeInsets.fromLTRB(24, 12, 20, 22),
-            child: Text('USMLE STEP 1', style: TextStyle(fontSize: 10,
+            child: Text('USMLE STEPS 1–3', style: TextStyle(fontSize: 10,
               letterSpacing: 1.8, color: s.onSurfaceVariant))),
         ]))),
       VerticalDivider(width: 1, thickness: 1, color: s.outlineVariant),
@@ -72,3 +72,4 @@ class QynxDesktopWorkspace extends StatelessWidget {
     ]);
   }
 }
+

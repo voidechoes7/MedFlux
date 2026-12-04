@@ -1,5 +1,9 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+String? validateQynxUsername(String? value) =>
+  RegExp(r'^[a-z0-9][a-z0-9_.-]{2,23}$').hasMatch((value ?? '').trim().toLowerCase())
+    ? null : 'Enter 3–24 letters, numbers, periods, hyphens or underscores.';
+
 /// A repeated registration may only continue after the password is verified.
 Future<void> enterQynxAccount(GoTrueClient auth, {
   required String email, required String password, required bool creating,
@@ -25,3 +29,4 @@ String accountEntryError(AuthException error) => switch (error.code) {
   'signup_disabled' => 'Registration is temporarily closed. Contact the QYNX owner.',
   _ => 'Unable to continue. Check your details and connection, then try again.',
 };
+

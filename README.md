@@ -1,6 +1,6 @@
 # QYNX QBank
 
-Independent Android USMLE Step 1 study app. This is a private development repository. The active Flutter entry point uses QYNX email/password accounts and a separate Cloudflare Worker and Supabase project. NEO-QBANK production is not modified.
+Independent USMLE Step 1, Step 2 CK and Step 3 study app. This is a private development repository. The active Flutter entry point uses QYNX username/password accounts with a migration path for existing accounts and a separate Cloudflare Worker and Supabase project. NEO-QBANK production is not modified.
 
 ## Current development build
 
@@ -19,3 +19,4 @@ See [architecture](docs/ARCHITECTURE.md), [content pipeline](docs/CONTENT_PIPELI
 ## Verification boundary
 
 Automated policy tests and Android build checks do not replace a real-device test of registration, owner MFA, trial approval, tutor/exam media and answers, paid access, expiry/revocation, and cross-device sync. A signed APK still requires real-device acceptance testing; automated checks do not establish that every device flow has passed. Admin operations require server-verified owner rights and MFA. Keep release signing credentials separate from NEO-QBANK and outside Git.
+

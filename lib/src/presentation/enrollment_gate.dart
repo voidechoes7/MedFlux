@@ -92,7 +92,7 @@ class _RecoveryKeySetupState extends State<RecoveryKeySetup> with WidgetsBinding
   }
   @override Widget build(BuildContext context)=>QynxPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     Text('Save your recovery key',style:Theme.of(context).textTheme.titleLarge),const SizedBox(height:10),
-    const Text('QYNX does not send password reset emails. Keep this key in a password manager. Anyone with it and your email can reset your password. If you lose both your password and key, automatic recovery is unavailable.'),
+    const Text('QYNX does not send password reset emails. Keep this key in a password manager. Anyone with it and your username can reset your password. If you lose both your password and key, automatic recovery is unavailable.'),
     const SizedBox(height:16),
     if(_key!=null) ...[
       SelectableText(_key!,key:const ValueKey('recovery-key'),style:const TextStyle(fontFamily:'monospace',fontSize:17)),
@@ -131,3 +131,4 @@ class _TrialEntryState extends State<TrialEntry>{
     if(_error!=null)Padding(padding:const EdgeInsets.only(top:12),child:Text(_error!)),
   ]));
 }
+

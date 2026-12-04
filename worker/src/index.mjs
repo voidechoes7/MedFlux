@@ -1,6 +1,6 @@
 import {ownerPasskeys} from './owner-passkeys.mjs';
 import {nativeMedia} from './native-media.mjs';
-import {trialInvitation,redeemTrial,recoveryKey,recoverPassword} from './private-auth.mjs';
+import {trialInvitation,redeemTrial,recoveryKey,recoverPassword,usernameEntry,usernameProfile,flashcards} from './private-auth.mjs';
 import {passwordResetPage} from './password-reset.mjs';
 import {generalBackup,computerBackup} from './general-backup.mjs';
 import { summarizeProgress } from './progress-summary.mjs';
@@ -1037,6 +1037,16 @@ async function handleCore(request, env, fetcher = fetch) {
         return json({error: 'NOT_FOUND'}, 404);
       }
     }
+    if (['/v1/auth/username/login','/v1/auth/username/register'].includes(url.pathname)) {
+      if(request.method!=='POST')return json({error:'METHOD_NOT_ALLOWED'},405);
+      const creating=url.pathname.endsWith('/register');
+      const limited=await env.QYNX_ENTRY_RATE.limit({
+        key:(creating?'register:':'login:')+(request.headers.get('CF-Connecting-IP')??'unknown'),
+      });
+      if(!limited.success)return json({error:'RATE_LIMITED'},429);
+      const result=await usernameEntry(request,creating,env,configured(env),fetcher);
+      return json(result,result.error?(result.error==='RATE_LIMITED'?429:400):200);
+    }
     const item = /^\/v1\/blocks\/([0-9a-f-]{36})\/items\/([0-9]{1,2})$/i
       .exec(url.pathname);
     const answerItem = /^\/v1\/blocks\/([0-9a-f-]{36})\/items\/([0-9]{1,2})\/answer$/i
@@ -1064,7 +1074,7 @@ async function handleCore(request, env, fetcher = fetch) {
     const recoveryRoute=/^\/v1\/admin\/users\/([0-9a-f-]{36})\/recovery$/i.exec(url.pathname);
     const passkeyRoute = /^\/v1\/admin\/passkeys\/(status|remove|register\/(?:options|verify)|authenticate\/(?:options|verify))$/.exec(url.pathname);
     const known = ['/v1/me', '/v1/catalog', '/v1/collections', '/v1/progress', '/v1/blocks',
-      '/v1/progress/reset', '/v1/link-code', '/v1/admin/users', '/v1/admin/access','/v1/profile','/v1/sessions','/v1/admin/backups','/v1/backups/pair','/v1/backups/collect','/v1/admin/trials','/v1/trial/redeem','/v1/recovery-key','/v1/auth/recover'].includes(url.pathname);
+      '/v1/progress/reset', '/v1/link-code', '/v1/admin/users', '/v1/admin/access','/v1/profile','/v1/sessions','/v1/admin/backups','/v1/backups/pair','/v1/backups/collect','/v1/admin/trials','/v1/trial/redeem','/v1/recovery-key','/v1/auth/recover','/v1/username','/v1/flashcards'].includes(url.pathname);
     if (!passkeyRoute && !known && !item && !mediaItem && !adminLookup && !answerItem &&
         !solutionItem && !blockRoute && !finishRoute && !positionRoute && !deleteRoute && !flagItem &&
         !reviewRoute && !findRoute && !prefetchRoute && !recoveryRoute) {
@@ -1073,7 +1083,7 @@ async function handleCore(request, env, fetcher = fetch) {
     if (request.method !== 'GET' &&
         !(request.method === 'POST' && (passkeyRoute || answerItem || finishRoute || positionRoute || deleteRoute || flagItem || recoveryRoute ||
           ['/v1/blocks', '/v1/link-code',
-            '/v1/progress/reset', '/v1/admin/access','/v1/profile','/v1/sessions','/v1/admin/backups','/v1/backups/pair','/v1/backups/collect','/v1/admin/trials','/v1/trial/redeem','/v1/recovery-key','/v1/auth/recover'].includes(url.pathname)))) {
+            '/v1/progress/reset', '/v1/admin/access','/v1/profile','/v1/sessions','/v1/admin/backups','/v1/backups/pair','/v1/backups/collect','/v1/admin/trials','/v1/trial/redeem','/v1/recovery-key','/v1/auth/recover','/v1/username','/v1/flashcards'].includes(url.pathname)))) {
       return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
     }
     if (request.method === 'GET' && ['/v1/link-code',
@@ -1106,6 +1116,11 @@ async function handleCore(request, env, fetcher = fetch) {
     if (!userId) return json({ error: 'UNAUTHORIZED' }, 401);
     const limit = await env.QYNX_RATE.limit({ key: userId });
     if (!limit.success) return json({ error: 'RATE_LIMITED' }, 429);
+    if(url.pathname==='/v1/username'||url.pathname==='/v1/flashcards'){
+      const handler=url.pathname.endsWith('/username')?usernameProfile:flashcards;
+      const result=await handler(request,userId,env,base,fetcher);
+      return json(result,result.error?400:200);
+    }
     if(passkeyRoute) {
       if(!await ownerAuthorized(request,userId,env,base,fetcher))return json({error:'FORBIDDEN'},403);
       const response=await ownerPasskeys(request,passkeyRoute[1],userId,env,base,fetcher);
@@ -1240,5 +1255,6 @@ export async function handle(request, env, fetcher = fetch) {
 }
 
 export default { fetch: (request, env) => handle(request, env) };
+
 
 

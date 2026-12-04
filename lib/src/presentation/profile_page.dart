@@ -55,9 +55,10 @@ class _ProfilePageState extends State<ProfilePage>{
         const SizedBox(height:14),DropdownButtonFormField<String>(initialValue:_exam,decoration:const InputDecoration(labelText:'Exam goal'),items:[
           for(final goal in ['step1','step2ck','step3'])DropdownMenuItem(value:goal,child:Text(examLabel(goal))),
         ],onChanged:_busy?null:(v)=>setState(()=>_exam=v??'step1')),
-        const SizedBox(height:12),const Text('Exam goal personalizes your profile. The available QBank is currently Step 1.',style:TextStyle(fontSize:12)),
+        const SizedBox(height:12),const Text('Your exam goal sets the default Step in Medical QBank.',style:TextStyle(fontSize:12)),
         if(_error!=null)Padding(padding:const EdgeInsets.only(top:12),child:Text(_error!)),const SizedBox(height:22),
         FilledButton(onPressed:_busy?null:_save,child:Text(_busy?'Saving…':widget.onSaved==null?'Save profile':'Start studying')),
       ])))))))),
   ));
 }
+

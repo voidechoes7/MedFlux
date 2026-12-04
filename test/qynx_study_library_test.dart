@@ -42,18 +42,18 @@ void main() {
 
     tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Study library'));
+    await tester.tap(find.widgetWithText(ListTile, 'Medical QBank'));
     await tester.pumpAndSettle();
 
     expect(find.text('Step 1 QBank'), findsOneWidget);
-    expect(find.text('42'), findsOneWidget);
+    expect(find.text('UWorld'), findsOneWidget);
     expect(find.byTooltip('Start session'), findsOneWidget);
 
     for (final exam in ['Step 2 CK', 'Step 3']) {
       await tester.tap(find.widgetWithText(ChoiceChip, exam));
       await tester.pumpAndSettle();
       expect(find.text('$exam QBank'), findsOneWidget);
-      expect(find.text('Pending publication'), findsOneWidget);
+      expect(find.text('No collections are available for this Step on your account.'), findsOneWidget);
       expect(find.text('42'), findsNothing);
       expect(find.widgetWithText(FilledButton, 'Create test'), findsNothing);
       expect(find.byTooltip('Start session'), findsNothing);
@@ -61,7 +61,9 @@ void main() {
 
     await tester.tap(find.widgetWithText(ChoiceChip, 'Step 1'));
     await tester.pumpAndSettle();
-    expect(find.text('42'), findsOneWidget);
+    expect(find.text('UWorld'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ListTile, 'UWorld'));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Microbiology'),
       180,
@@ -71,3 +73,4 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }
+

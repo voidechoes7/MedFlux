@@ -18,6 +18,7 @@ import 'package:qynx_qbank/src/presentation/account_panel.dart';
 import 'package:qynx_qbank/src/presentation/qynx_design.dart';
 import 'package:qynx_qbank/src/presentation/qynx_settings.dart';
 import 'package:qynx_qbank/src/presentation/study_page.dart';
+import 'package:qynx_qbank/src/presentation/study_resources_page.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class QynxHome extends StatefulWidget {
@@ -42,12 +43,16 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   Set<int> _systems = {};
   int _tab = 0;
   QynxExam _libraryExam = QynxExam.step1;
+  QynxBank? _libraryBank;
+  bool _examChosen = false;
   List<Map<String, dynamic>> _personalCollections = const [];
   Map<String, dynamic>? _personalCollection;
   Map<String, dynamic>? _personalCatalog;
 
   bool get _isAssessment => _personalCollection?['kind'] == 'assessment';
-  String get _testSource => _personalCollection?['title'] as String? ?? 'QYNX · USMLE Step 1 QBank';
+  String get _testSource => _personalCollection == null
+      ? 'Step 1 · Original QYNX bank'
+      : '${QynxExam.fromId(_personalCollection?['exam']).label} · ${_personalCollection?['title']}';
   Map<String, dynamic>? get _testCatalog => _personalCollection == null ? _catalog : _personalCatalog;
   int _size = 20;
   int get _blockSize => _size.clamp(0, _availableQuestions).toInt();
@@ -144,7 +149,10 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       setState(() {
         _progressUnavailable = extra[1] == null;
         _progress = extra[1] ?? _progress;
-        if (rawProfile is Map) _profile = Map<String, dynamic>.from(rawProfile);
+        if (rawProfile is Map) {
+          _profile = Map<String, dynamic>.from(rawProfile);
+          if (!_examChosen) _libraryExam = QynxExam.fromId(_profile?['examGoal']);
+        }
         _personalCollections = (extra[2]?['collections'] as List? ?? const [])
             .whereType<Map<String, dynamic>>().toList();
         if (collection != null && _personalCollection?['id'] == collection) {
@@ -381,19 +389,24 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     if (selected != null && mounted) setState(() => _systems = selected);
   }
 
-  void _choosePersonalCollection(Map<String, dynamic> collection) {
+  void _choosePersonalCollection(Map<String, dynamic> collection, {int? subject}) {
     if (_busy) return;
     setState(() {
-      _personalCollection = collection;
+      _error = null;
+      _personalCollection = collection['id'] == 'step1-main' ? null : collection;
       _personalCatalog = null;
-      _subjects = {};
+      _subjects = {if (subject != null) subject};
       _systems = {};
-      _availabilityCurrent = false;
+      _availabilityCurrent = _personalCollection == null && _scopedCatalog.hasAvailability;
       _mode = collection['kind'] == 'assessment' ? 'exam' : 'tutor';
       _size = collection['kind'] == 'assessment' ? 40 : 20;
     });
     _select(2, keepCollection: true);
-    unawaited(_loadPersonalCatalog(collection['id'] as String));
+    if (_personalCollection != null) {
+      unawaited(_loadPersonalCatalog(collection['id'] as String));
+    } else {
+      unawaited(_refresh());
+    }
   }
 
   Future<void> _loadPersonalCatalog(String id) async {
@@ -416,9 +429,10 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   }
 
   void _select(int tab, {bool keepCollection = false}) {
-    if (_tab == tab) return;
+    final next = tab == 2 && !keepCollection && _access == 'owner' ? 1 : tab;
+    if (_tab == next) return;
     setState(() {
-      _tab = tab;
+      _tab = next;
       _error = null;
       if (!keepCollection && _personalCollection != null) {
         _personalCollection = null;
@@ -431,7 +445,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       }
     });
     if(_pageScroll.hasClients) _pageScroll.jumpTo(0);
-    if(tab==2 && !keepCollection) unawaited(_refresh());
+    if(next==2 && !keepCollection) unawaited(_refresh());
   }
 
   Future<void> _openSettings() async {
@@ -594,14 +608,9 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     final answered=performance?['scored'] as int? ?? performance?['answered'] as int? ?? 0;
     final correct=performance?['correct'] as int? ?? 0;
     return Padding(padding:const EdgeInsets.only(bottom:10),child:InkWell(
-      borderRadius:BorderRadius.circular(22),onTap:(){
-        setState(() {
-          _personalCollection = null;
-          _personalCatalog = null;
-          _subjects={item['id'] as int}; _systems.clear(); _tab=2;
-        });
-        unawaited(_refresh());
-      },child:QynxPanel(padding:const EdgeInsets.all(16),child:Row(children:[
+      borderRadius:BorderRadius.circular(22),
+      onTap:()=>_choosePersonalCollection(_originalCollection, subject:item['id'] as int),
+      child:QynxPanel(padding:const EdgeInsets.all(16),child:Row(children:[
         Container(width:46,height:46,decoration:BoxDecoration(
           gradient:LinearGradient(colors:[s.primary.withValues(alpha:.2),s.tertiary.withValues(alpha:.12)]),
           borderRadius:BorderRadius.circular(15),border:Border.all(color:s.primary.withValues(alpha:.2))),
@@ -618,8 +627,14 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       ]))));
   }
 
+  void _openStudyResources() {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
+      StudyResourcesPage(api: _api, exam: _libraryExam)));
+  }
+
   Widget _homePage() {
-    final total=_subjectRows.fold<int>(0,(sum,item)=>sum+(item is Map?(item['questionCount'] as int? ?? 0):0));
+    final originalTotal=_subjectRows.fold<int>(0,(sum,item)=>sum+(item is Map?(item['questionCount'] as int? ?? 0):0));
+    final total=originalTotal+_personalCollections.fold<int>(0,(sum,item)=>sum+(item['questionCount'] as int? ?? 0));
     final answered=(_progress?['correct'] as int? ?? 0)+(_progress?['incorrect'] as int? ?? 0);
     final correct=_progress?['correct'] as int? ?? 0;
     final unique=_progress?['uniqueAnswered'] as int? ?? 0;
@@ -630,7 +645,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
           child:const Text('QYNX',style:TextStyle(color:Colors.white,fontSize:32,letterSpacing:4,fontWeight:FontWeight.w900))),
         const Spacer(),Container(padding:const EdgeInsets.symmetric(horizontal:14,vertical:9),
           decoration:BoxDecoration(color:s.primary.withValues(alpha:.08),borderRadius:BorderRadius.circular(13),border:Border.all(color:s.primary.withValues(alpha:.2))),
-          child:Text('STEP 1',style:TextStyle(color:s.primary,fontSize:11,letterSpacing:1.4,fontWeight:FontWeight.w700))),
+          child:Text('MEDICAL QBANK',style:TextStyle(color:s.primary,fontSize:11,letterSpacing:1.4,fontWeight:FontWeight.w700))),
       ])),
       if(_profile!=null) ...[
         Text('Welcome, ${_profile!['displayName']}',maxLines:2,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.titleLarge),
@@ -640,7 +655,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       Align(alignment:Alignment.centerLeft,child:Chip(avatar:const Icon(Icons.verified_user_outlined,size:16),label:Text(accessSummary(_account??{})))),
       const SizedBox(height:12),
       Row(children:[
-        Expanded(child:QynxMetric(icon:Icons.quiz_outlined,value:'$total',label:'Questions')),const SizedBox(width:8),
+        Expanded(child:QynxMetric(icon:Icons.quiz_outlined,value:'$total',label:'Accessible questions')),const SizedBox(width:8),
         Expanded(child:QynxMetric(icon:Icons.track_changes_rounded,value:answered==0?'—':'${(100*correct/answered).round()}%',label:'Correct')),const SizedBox(width:8),
         Expanded(child:QynxMetric(icon:Icons.donut_large_rounded,value:_progress==null?'—':total==0?'0%':'${(100*unique/total).round()}%',label:'Completed')),
       ]),
@@ -649,7 +664,11 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         gradient:const LinearGradient(colors:[Color(0xFF007BAA),Color(0xFF3254CB),Color(0xFF7535CD)]),
         boxShadow:[BoxShadow(color:s.primary.withValues(alpha:.17),blurRadius:20,offset:const Offset(0,6))]),
         child:FilledButton.icon(style:FilledButton.styleFrom(backgroundColor:Colors.transparent,foregroundColor:Colors.white,shadowColor:Colors.transparent),
-          onPressed:()=>_select(2),icon:const Icon(Icons.play_arrow_rounded),label:const Text('Start session  →'))),
+          onPressed:()=>_select(2),icon:const Icon(Icons.play_arrow_rounded),label:Text(_access == 'owner' ? 'Choose a question bank' : 'Start session'))),
+      const SizedBox(height: 10),
+      OutlinedButton.icon(onPressed: _openStudyResources,
+        icon: const Icon(Icons.auto_stories_outlined),
+        label: const Text('Flashcards, library & anatomy')),
       const SizedBox(height:18),
       if(_progress!=null) ProgressOverview(progress:_progress!,total:total),
       if(_progressUnavailable) const Padding(padding:EdgeInsets.only(top:10),child:Text('Progress could not refresh. Your saved history remains in your account. Pull down to retry.')),
@@ -658,7 +677,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         TextButton(onPressed:()=>_select(4),child:const Text('All sessions'))]),
       if(_blocks.isEmpty) const QynxPanel(child:Text('Start a block to build your study history.')) else _blockTile(_blocks.first),
       const SizedBox(height:22),
-      Row(children:[Expanded(child:Text('Subjects',style:Theme.of(context).textTheme.titleLarge)),
+      Row(children:[Expanded(child:Text('Original Step 1 subjects',style:Theme.of(context).textTheme.titleLarge)),
         TextButton(onPressed:()=>_select(1),child:const Text('See all'))]),
       for(final item in _subjectRows.take(6)) if(item is Map) _subjectCard(item),
       const SizedBox(height:12),_statusCard(),
@@ -666,54 +685,87 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     ]);
   }
 
+  static const _originalCollection = {
+    'id': 'step1-main', 'title': 'Original QYNX bank',
+    'kind': 'practice', 'exam': 'step1',
+  };
+
   Widget _libraryPage() {
     final total = _subjectRows.fold<int>(0, (sum, item) =>
       sum + (item is Map ? (item['questionCount'] as int? ?? 0) : 0));
+    final exam = _libraryExam;
+    final banks = <QynxBank, List<Map<String, dynamic>>>{};
+    for (final collection in [
+      if (exam == QynxExam.step1 && _catalog != null)
+        {..._originalCollection, 'questionCount': total},
+      ..._personalCollections.where((row) => row['exam'] == exam.name),
+    ]) {
+      (banks[QynxBank.fromCollection(collection)] ??= []).add(collection);
+    }
+    final selected = _libraryBank;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       StudyLibraryExamPicker(
-        selected: _libraryExam,
-        onChanged: (exam) {
-          if (exam == _libraryExam) return;
-          setState(() => _libraryExam = exam);
-        },
+        selected: exam,
+        onChanged: (value) => setState(() {
+          _examChosen = true;
+          _libraryExam = value;
+          _libraryBank = null;
+        }),
       ),
-      const SizedBox(height:18),
-      _intro('${_libraryExam.label} QBank', _libraryExam.focus),
-      if (_libraryExam == QynxExam.step1) ...[
-        if (_catalog != null) ...[
-          QynxMetric(icon: Icons.quiz_outlined, value: '$total', label: 'Questions'),
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(child: QynxMetric(icon: Icons.category_outlined,
-              value: '${_subjectRows.length}', label: 'Subjects')),
-            const SizedBox(width: 12),
-            Expanded(child: QynxMetric(icon: Icons.account_tree_outlined,
-              value: '${_systemGroups.length}', label: 'System groups')),
-          ]),
+      const SizedBox(height: 18),
+      _intro('${exam.label} QBank', exam.focus),
+      Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+        onPressed: _openStudyResources, icon: const Icon(Icons.auto_stories_outlined),
+        label: const Text('Study tools'),
+      )),
+      if (selected != null && banks.containsKey(selected)) ...[
+        Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+          onPressed: () => setState(() => _libraryBank = null),
+          icon: const Icon(Icons.arrow_back),
+          label: const Text('All sources'),
+        )),
+        Text(selected.label, style: Theme.of(context).textTheme.titleLarge),
+        for (final kind in ['practice', 'assessment'])
+          if (banks[selected]!.any((row) => row['kind'] == kind)) ...[
+            const SizedBox(height: 12),
+            Text(kind == 'practice' ? 'Question banks' : 'Self-assessments'),
+            for (final collection in banks[selected]!.where((row) => row['kind'] == kind))
+              Padding(padding: const EdgeInsets.only(top: 8), child: QynxPanel(
+                child: ListTile(
+                  leading: Icon(kind == 'assessment'
+                      ? Icons.timer_outlined : Icons.menu_book_outlined),
+                  title: Text('${collection['title']}'),
+                  subtitle: Text('${collection['questionCount']} questions'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _busy ? null : () => _choosePersonalCollection(collection),
+                ),
+              )),
+          ],
+        if (exam == QynxExam.step1 && selected == QynxBank.uworld &&
+            _subjectRows.isNotEmpty) ...[
           const SizedBox(height: 20),
+          Text('Original QYNX bank by subject',
+            style: Theme.of(context).textTheme.titleMedium),
+          for (final item in _subjectRows) if (item is Map) _subjectCard(item),
         ],
-        FilledButton.icon(onPressed: _canStudy ? () => _select(2) : null,
-          icon: const Icon(Icons.play_arrow_rounded),
-          label: const Text('Create test')),
-        const SizedBox(height: 21),
-        if (_subjectRows.isNotEmpty) ...[
-          Text('Subjects', style: Theme.of(context).textTheme.titleLarge),
-          const Text('Accuracy shows correct answers among scored responses, not bank completion.'),
-          const SizedBox(height: 10),
-          for(final item in _subjectRows) if(item is Map) _subjectCard(item),
-        ],
-        const SizedBox(height: 12),
-      ],
-      if (_personalCollections.any((c) => c['exam'] == _libraryExam.name))
-        for (final collection in _personalCollections.where((c) => c['exam'] == _libraryExam.name))
-          QynxPanel(child: ListTile(
-            leading: Icon(collection['kind'] == 'assessment' ? Icons.timer_outlined : Icons.menu_book_outlined),
-            title: Text('${collection['title']}'),
-            subtitle: Text('${collection['questionCount']} questions'),
-            onTap: _busy ? null : () => _choosePersonalCollection(collection),
-          ))
-      else
-        StudyLibraryPendingCollections(exam: _libraryExam),
+      ] else if (banks.isNotEmpty) ...[
+        for (final bank in QynxBank.values)
+          if (banks.containsKey(bank))
+            Padding(padding: const EdgeInsets.only(bottom: 8), child: QynxPanel(
+              child: ListTile(
+                leading: Icon(bank.icon),
+                title: Text(bank.label),
+                subtitle: Text('${banks[bank]!.length} collections'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => setState(() => _libraryBank = bank),
+              ),
+            )),
+      ] else if (_refreshingDashboard) ...[
+        const LinearProgressIndicator(),
+      ] else
+        QynxPanel(child: Text(_access == 'owner'
+          ? 'Collections could not load. Pull down to retry.'
+          : 'No collections are available for this Step on your account.')),
     ]);
   }
 
@@ -767,6 +819,9 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       QynxPanel(child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('Question source', style: Theme.of(context).textTheme.titleLarge),
+          if (_access == 'owner') Align(alignment: Alignment.centerLeft,
+            child: TextButton(onPressed: _busy ? null : () => _select(1),
+              child: const Text('Change source'))),
           const SizedBox(height: 9),
           Text(_testSource,
             style: TextStyle(color: qynxBlue, fontWeight: FontWeight.w600)),
@@ -1003,10 +1058,10 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    const titles = ['Dashboard', 'Study library', 'Create test',
+    const titles = ['Dashboard', 'Medical QBank', 'Create test',
       'Progress', 'Previous tests', 'Account', 'Review'];
-    final showStep1Actions = (_tab != 1 || _libraryExam == QynxExam.step1) &&
-        (_tab != 2 || _personalCollection == null);
+    final showStep1Actions = _access != 'owner' &&
+        (_tab != 1 || _libraryExam == QynxExam.step1);
     final content = !_canStudy && _account!=null && _tab!=5 ? _subscriptionRequired() : switch (_tab) {
       1 => _libraryPage(),
       2 => _testPage(),
@@ -1071,7 +1126,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
                     crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('QYNX QBANK', style: Theme.of(context)
                         .textTheme.titleMedium),
-                      Text('STEP 1 · CLOUD STUDY', style: TextStyle(
+                      Text('USMLE STEPS 1–3', style: TextStyle(
                         fontSize: 11, letterSpacing: 1,
                         color: Theme.of(context).colorScheme.primary)),
                     ])),
@@ -1081,7 +1136,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         const Padding(padding: EdgeInsets.fromLTRB(22, 17, 0, 9),
           child: Text('STUDY', style: TextStyle(letterSpacing: 1.5))),
         _drawerItem(0, Icons.dashboard_outlined, 'Dashboard'),
-        _drawerItem(1, Icons.menu_book_outlined, 'Study library'),
+        _drawerItem(1, Icons.menu_book_outlined, 'Medical QBank'),
         _drawerItem(2, Icons.add_circle_outline, 'Create test'),
         _drawerItem(3, Icons.insights_outlined, 'Progress'),
         _drawerItem(4, Icons.history, 'Previous tests'),
@@ -1156,6 +1211,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         },
       ));
 }
+
 
 
 
