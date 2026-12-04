@@ -85,6 +85,7 @@ begin
   raise notice 'QYNX pool: category counts, tutor/exam exclusion, reservations, omissions, exhaustion, replay, account isolation and reset passed';
 end;
 $test$;
+reset role;
 \ir ../migrations/20261204050000_qynx_personal_collections.sql
 \ir personal_collections.sql
 rollback;
