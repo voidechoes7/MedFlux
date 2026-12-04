@@ -2,7 +2,7 @@ import {ownerPasskeys} from './owner-passkeys.mjs';
 import {nativeMedia} from './native-media.mjs';
 import {trialInvitation,redeemTrial,recoveryKey,recoverPassword,usernameEntry,usernameProfile,flashcards} from './private-auth.mjs';
 import {passwordResetPage} from './password-reset.mjs';
-import {generalBackup,computerBackup} from './general-backup.mjs';
+import {generalBackup,computerBackup,recentMfa,smallBody} from './general-backup.mjs';
 import { summarizeProgress } from './progress-summary.mjs';
 import { withCaseContext, CaseContextError } from './case-context.mjs';
 import { effectiveAccess, decideQuestionRead } from './access.mjs';
@@ -67,20 +67,19 @@ async function authenticatedUser(request, env, base, fetcher) {
   return await live.json()===true ? user.id : null;
 }
 
-function verifiedAal(request, userId) {
+function verifiedClaims(request) {
   try {
-    // Only inspect the SAME JWT that /auth/v1/user already accepted.
+    // Used only for requests that passed authenticatedUser.
     const token = request.headers.get('Authorization')?.slice(7) ?? '';
-    const encoded = token.split('.')[1];
-    const claims = JSON.parse(atob(encoded.replace(/-/g, '+').replace(/_/g, '/')));
-    return claims.sub === userId && claims.aal === 'aal2';
+    return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
   } catch {
-    return false;
+    return null;
   }
 }
 
 async function ownerAuthorized(request, userId, env, base, fetcher) {
-  if (userId !== env.OWNER_USER_ID || !verifiedAal(request, userId)) {
+  const claims = verifiedClaims(request);
+  if (userId !== env.OWNER_USER_ID || claims?.sub !== userId || claims.aal !== 'aal2') {
     return false;
   }
   const records = await rows(base, env, 'qynx_admins', 'active',
@@ -419,7 +418,7 @@ async function blockSummary(userId, env, base, fetcher, blockId = null) {
     id: block.id, mode: block.mode, source: block.access_source,
     size: block.question_count, status: block.status,
     collectionId: block.collection_id ?? 'step1-main',
-    prefetchAllowed: !block.collection_id || block.collection_id === 'step1-main',
+    prefetchAllowed: false,
     createdAt: block.created_at, finishedAt: block.finished_at,
     currentPosition: block.current_position, elapsedSeconds: block.elapsed_seconds ?? 0,
     sessionState: block.session_state ?? 'paused', clockUpdatedAt: block.clock_updated_at,
@@ -966,48 +965,27 @@ async function ownerUsers(url,actor,env,base,fetcher) {
   return json({users,total:data.total,trialPolicyReady:TRIAL_POLICY_READY,serverTime:new Date().toISOString()});
 }
 
-async function prefetchBlock(userId,env,base,fetcher,blockId) {
-  const [blocks,access]=await Promise.all([
-    rows(base,env,'qynx_blocks','id,user_id,mode,access_source,trial_grant_id,question_count,status,collection_id',
-      {id:`eq.${blockId}`,user_id:`eq.${userId}`,deleted_at:'is.null',limit:'1'},fetcher),
-    accessFor(userId,env,base,fetcher)]);
-  const block=blocks[0];
-  if (block?.collection_id && block.collection_id !== 'step1-main') {
-    return json({error:'PREFETCH_DISABLED'},403);
+async function deleteInactiveAccount(request, actor, subject, env, base, fetcher) {
+  if (!UUID.test(subject)) return json({error:'INVALID_REQUEST'}, 400);
+  if (subject === actor) return json({error:'PROTECTED_ACCOUNT'}, 409);
+  if (!recentMfa(request)) return json({error:'MFA_REVERIFY_REQUIRED'}, 403);
+  const body = await smallBody(request);
+  if (body?.confirmation !== 'DELETE_INACTIVE_ACCOUNT') {
+    return json({error:'INVALID_REQUEST'}, 400);
   }
-  const decision=decideQuestionRead({userId,position:0,access,block:block && {
-    userId:block.user_id,status:block.status,source:block.access_source,
-    grantId:block.trial_grant_id,size:block.question_count}});
-  if(!decision.allowed) return json({error:decision.code},decision.code==='NOT_FOUND'?404:403);
-  const items=await rows(base,env,'qynx_block_items','position,question_id',
-    {block_id:`eq.${blockId}`,order:'position.asc',limit:'40'},fetcher);
-  const ids=items.map(i=>i.question_id);
-  if(!ids.length || ids.some(id=>!UUID.test(id))) throw new Error('Invalid manifest');
-  const filter=`in.(${ids.join(',')})`;
-  const [records,notes,marks]=await Promise.all([
-    rows(base,env,'qynx_catalog_questions','id,source_id,r2_object_key,published,collection_id',{id:filter,limit:'40'},fetcher),
-    rows(base,env,'qynx_notes','question_id,body',{user_id:`eq.${userId}`,question_id:filter,limit:'40'},fetcher),
-    rows(base,env,'qynx_bookmarks','question_id',{user_id:`eq.${userId}`,question_id:filter,limit:'40'},fetcher)]);
-  const questions=[]; const unavailablePositions=[]; let next=0;
-  async function load() {
-    while(next<items.length) {
-      const item=items[next++]; const record=records.find(q=>q.id===item.question_id);
-      if(!record?.published || (record.collection_id && record.collection_id !== 'step1-main') || !/^private\/v[1-9][0-9]*\/questions\/[0-9a-f-]{36}\.json$/.test(record.r2_object_key)) continue;
-      const object=await env.CONTENT.get(record.r2_object_key);
-      if(!object || object.size>200000) continue;
-      let q=await object.json();
-      if(q.id!==item.question_id || !Array.isArray(q.choices)) continue;
-      try { q=await enrichCase(q,env,base,fetcher); }
-      catch { unavailablePositions.push(item.position); continue; }
-      questions.push({id:q.id,sourceId:record.source_id,position:item.position,mode:block.mode,
-        bookmarked:marks.some(m=>m.question_id===q.id),note:notes.find(n=>n.question_id===q.id)?.body ?? '',
-        stemHtml:q.stemHtml,choices:q.choices.map(({id,html})=>({id,html})),
-        questionType:q.questionType,questionFormatType:q.questionFormatType,attachedMediaIds:q.mediaRoleVersion===2?q.attachedMediaIds??[]:[],
-        media:(q.media??[]).filter(({id})=>questionVisibleMediaIds(q).has(id)).map(({id,mime})=>({id,mime}))});
-    }
-  }
-  await Promise.all(Array.from({length:4},()=>load()));
-  return json({questions:questions.sort((a,b)=>a.position-b.position),unavailablePositions:unavailablePositions.sort((a,b)=>a-b),leaseSeconds:60,expiresAt:access.expiresAt??null});
+  const response = await fetcher(new URL('/rest/v1/rpc/qynx_owner_delete_inactive', base), {
+    method:'POST', headers:{apikey:env.SUPABASE_SECRET_KEY,'Content-Type':'application/json'},
+    body:JSON.stringify({p_actor:actor,p_owner:env.OWNER_USER_ID,
+      p_session:verifiedClaims(request).session_id,p_subject:subject}),
+    cache:'no-store',
+  });
+  if (!response.ok) throw new Error('Account deletion unavailable');
+  const result = await response.json();
+  if (result?.deleted === true) return json({deleted:true});
+  const statuses = {FORBIDDEN:403, ACCOUNT_NOT_FOUND:404,
+    PROTECTED_ACCOUNT:409, ACCOUNT_NOT_INACTIVE:409};
+  if (!Object.hasOwn(statuses, result?.error)) throw new Error('Invalid deletion response');
+  return json({error:result.error}, statuses[result.error]);
 }
 
 async function handleCore(request, env, fetcher = fetch) {
@@ -1071,17 +1049,18 @@ async function handleCore(request, env, fetcher = fetch) {
       .exec(url.pathname);
     const adminLookup = /^\/v1\/admin\/order\/([A-HJ-NP-Z2-9]{12})$/
       .exec(url.pathname);
+    const removeAccountRoute=/^\/v1\/admin\/users\/([0-9a-f-]{36})\/delete$/i.exec(url.pathname);
     const recoveryRoute=/^\/v1\/admin\/users\/([0-9a-f-]{36})\/recovery$/i.exec(url.pathname);
     const passkeyRoute = /^\/v1\/admin\/passkeys\/(status|remove|register\/(?:options|verify)|authenticate\/(?:options|verify))$/.exec(url.pathname);
     const known = ['/v1/me', '/v1/catalog', '/v1/collections', '/v1/progress', '/v1/blocks',
       '/v1/progress/reset', '/v1/link-code', '/v1/admin/users', '/v1/admin/access','/v1/profile','/v1/sessions','/v1/admin/backups','/v1/backups/pair','/v1/backups/collect','/v1/admin/trials','/v1/trial/redeem','/v1/recovery-key','/v1/auth/recover','/v1/username','/v1/flashcards'].includes(url.pathname);
     if (!passkeyRoute && !known && !item && !mediaItem && !adminLookup && !answerItem &&
         !solutionItem && !blockRoute && !finishRoute && !positionRoute && !deleteRoute && !flagItem &&
-        !reviewRoute && !findRoute && !prefetchRoute && !recoveryRoute) {
+        !reviewRoute && !findRoute && !prefetchRoute && !recoveryRoute && !removeAccountRoute) {
       return json({ error: 'NOT_FOUND' }, 404);
     }
     if (request.method !== 'GET' &&
-        !(request.method === 'POST' && (passkeyRoute || answerItem || finishRoute || positionRoute || deleteRoute || flagItem || recoveryRoute ||
+        !(request.method === 'POST' && (passkeyRoute || answerItem || finishRoute || positionRoute || deleteRoute || flagItem || recoveryRoute || removeAccountRoute ||
           ['/v1/blocks', '/v1/link-code',
             '/v1/progress/reset', '/v1/admin/access','/v1/profile','/v1/sessions','/v1/admin/backups','/v1/backups/pair','/v1/backups/collect','/v1/admin/trials','/v1/trial/redeem','/v1/recovery-key','/v1/auth/recover','/v1/username','/v1/flashcards'].includes(url.pathname)))) {
       return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
@@ -1090,7 +1069,7 @@ async function handleCore(request, env, fetcher = fetch) {
       '/v1/progress/reset', '/v1/admin/access','/v1/trial/redeem','/v1/auth/recover'].includes(url.pathname)) {
       return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
     }
-    if (request.method === 'GET' && (answerItem || finishRoute || positionRoute || deleteRoute || flagItem || recoveryRoute)) {
+    if (request.method === 'GET' && (answerItem || finishRoute || positionRoute || deleteRoute || flagItem || recoveryRoute || removeAccountRoute)) {
       return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
     }
     if (request.method === 'POST' &&
@@ -1140,9 +1119,12 @@ async function handleCore(request, env, fetcher = fetch) {
     if (deleteRoute || url.pathname === '/v1/progress/reset') {
       return await manageStudy(request, userId, env, base, fetcher, deleteRoute?.[1]);
     }
-    if (adminLookup || recoveryRoute || url.pathname==='/v1/admin/trials' || url.pathname === '/v1/admin/backups' || url.pathname === '/v1/admin/access' || url.pathname === '/v1/admin/users') {
+    if (adminLookup || recoveryRoute || removeAccountRoute || url.pathname==='/v1/admin/trials' || url.pathname === '/v1/admin/backups' || url.pathname === '/v1/admin/access' || url.pathname === '/v1/admin/users') {
       if (!await ownerAuthorized(request, userId, env, base, fetcher)) {
         return json({ error: 'FORBIDDEN' }, 403);
+      }
+      if (removeAccountRoute) {
+        return await deleteInactiveAccount(request,userId,removeAccountRoute[1].toLowerCase(),env,base,fetcher);
       }
       if(url.pathname==='/v1/admin/trials') {
         const result=await trialInvitation(request,userId,env,base,fetcher);return json(result,result.error?400:200);
@@ -1193,7 +1175,7 @@ async function handleCore(request, env, fetcher = fetch) {
       return await savePosition(request, userId, env, base, fetcher,
         positionRoute[1]);
     }
-    if (prefetchRoute) return await prefetchBlock(userId,env,base,fetcher,prefetchRoute[1]);
+    if (prefetchRoute) return json({error:'PREFETCH_DISABLED'}, 403);
     if (url.pathname === '/v1/collections') {
       if (request.method !== 'GET') return json({error: 'METHOD_NOT_ALLOWED'}, 405);
       return await personalCatalog(userId, url.searchParams.get('id'), env, base, fetcher);

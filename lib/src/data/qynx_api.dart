@@ -89,6 +89,10 @@ class QynxApi {
   }
   Future<Map<String,dynamic>> users({String search='',int offset=0}) =>
     _get('/v1/admin/users?${Uri(queryParameters:{'search':search,'offset':'$offset'}).query}');
+  Future<void> deleteInactiveUser(String userId) async {
+    await _request('POST', '/v1/admin/users/$userId/delete',
+      {'confirmation': 'DELETE_INACTIVE_ACCOUNT'});
+  }
   Future<Map<String,dynamic>> changeUserAccess({required String userId,required String action,int? months,String? reference,int? durationSeconds}) =>
     _request('POST','/v1/admin/access',{'userId':userId,'action':action,
       if(months!=null) 'months':months,if(reference!=null) 'reference':reference,
@@ -365,6 +369,12 @@ class QynxApi {
         'Access is pending, expired, or unavailable for this block.');
     }
     if (status == 409) {
+      if (body.contains('"ACCOUNT_NOT_INACTIVE"')) {
+        throw const QynxApiException('The account has recent activity, remaining access or an unused trial code.');
+      }
+      if (body.contains('"PROTECTED_ACCOUNT"')) {
+        throw const QynxApiException('Owner and administrator accounts are protected from deletion.');
+      }
       if (body.contains('NOT_ENOUGH_QUESTIONS')) {
         throw const QynxApiException(
           'There are not enough unused questions for these filters. Counts have been refreshed. Choose more categories or resume an open session.');
