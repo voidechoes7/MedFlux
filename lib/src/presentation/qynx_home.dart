@@ -80,6 +80,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       _scopedCatalog.groups(_subjects);
   String get _access => _account?['access'] as String? ?? 'unknown';
   bool get _canStudy => ['owner', 'paid', 'trial'].contains(_access);
+  bool get _hasMultipleBanks => _access == 'owner' && _personalCollections.isNotEmpty;
 
   @override
   void initState() {
@@ -137,12 +138,18 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         _blocks = (results[2]['blocks'] as List?) ?? const [];
       });
       final collection = _personalCollection?['id'] as String?;
+      final customs = collection != null && _access == 'owner'
+        ? optional(() => _api.personalCatalog(collection))
+        : Future<Map<String, dynamic>?>.value();
+      final personal = await optional(() => _access == 'owner'
+        ? _api.personalCollections() : Future.value(<String, dynamic>{}));
+      if (!mounted) return;
+      if (personal != null) setState(() {
+        _personalCollections = (personal['collections'] as List? ?? const [])
+          .whereType<Map<String, dynamic>>().toList();
+      });
       final extra = await Future.wait([
-        profileTask, progressTask,
-        optional(() => _access == 'owner' ? _api.personalCollections()
-            : Future.value(<String, dynamic>{})),
-        if (collection != null && _access == 'owner')
-          optional(() => _api.personalCatalog(collection)),
+        profileTask, progressTask, customs,
       ]);
       if (!mounted) return;
       final rawProfile = extra[0]?['profile'];
@@ -153,10 +160,8 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
           _profile = Map<String, dynamic>.from(rawProfile);
           if (!_examChosen) _libraryExam = QynxExam.fromId(_profile?['examGoal']);
         }
-        _personalCollections = (extra[2]?['collections'] as List? ?? const [])
-            .whereType<Map<String, dynamic>>().toList();
         if (collection != null && _personalCollection?['id'] == collection) {
-          _personalCatalog = extra.length > 3 ? extra[3] : null;
+          _personalCatalog = extra[2];
         }
         _availabilityCurrent = _scopedCatalog.hasAvailability;
       });
@@ -429,7 +434,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   }
 
   void _select(int tab, {bool keepCollection = false}) {
-    final next = tab == 2 && !keepCollection && _access == 'owner' ? 1 : tab;
+    final next = tab == 2 && !keepCollection && _hasMultipleBanks ? 1 : tab;
     if (_tab == next) return;
     setState(() {
       _tab = next;
@@ -664,7 +669,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         gradient:const LinearGradient(colors:[Color(0xFF007BAA),Color(0xFF3254CB),Color(0xFF7535CD)]),
         boxShadow:[BoxShadow(color:s.primary.withValues(alpha:.17),blurRadius:20,offset:const Offset(0,6))]),
         child:FilledButton.icon(style:FilledButton.styleFrom(backgroundColor:Colors.transparent,foregroundColor:Colors.white,shadowColor:Colors.transparent),
-          onPressed:()=>_select(2),icon:const Icon(Icons.play_arrow_rounded),label:Text(_access == 'owner' ? 'Choose a question bank' : 'Start session'))),
+          onPressed:()=>_select(2),icon:const Icon(Icons.play_arrow_rounded),label:Text(_hasMultipleBanks ? 'Choose a question bank' : 'Start session  →'))),
       const SizedBox(height: 10),
       OutlinedButton.icon(onPressed: _openStudyResources,
         icon: const Icon(Icons.auto_stories_outlined),
@@ -1060,8 +1065,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     const titles = ['Dashboard', 'Medical QBank', 'Create test',
       'Progress', 'Previous tests', 'Account', 'Review'];
-    final showStep1Actions = _access != 'owner' &&
-        (_tab != 1 || _libraryExam == QynxExam.step1);
+    final showStudyActions = _tab != 1 || _hasMultipleBanks || _libraryExam == QynxExam.step1;
     final content = !_canStudy && _account!=null && _tab!=5 ? _subscriptionRequired() : switch (_tab) {
       1 => _libraryPage(),
       2 => _testPage(),
@@ -1094,7 +1098,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         actions: [
           IconButton(tooltip: 'Lock app', onPressed: AppLockScope.maybeOf(context)?.lock,
             icon: const Icon(Icons.lock_outline_rounded)),
-          if (showStep1Actions) ...[
+          if (showStudyActions) ...[
             IconButton(tooltip: 'Find question',
               onPressed: _busy ? null : _findQuestion,
               icon: const Icon(Icons.manage_search_rounded)),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
 import 'package:qynx_qbank/src/presentation/qynx_home.dart';
+import 'package:qynx_qbank/src/presentation/widgets/study_library_sections.dart';
 
 class _Step1Api implements QynxApi {
   @override
@@ -32,6 +33,14 @@ class _Step1Api implements QynxApi {
 }
 
 void main() {
+  test('assessments and specialty banks are grouped under their provider', () {
+    expect(QynxBank.fromCollection({'title':'UWorld Self-Assessment 2'}), QynxBank.uworld);
+    expect(QynxBank.fromCollection({'title':'Mehlman Pediatrics'}), QynxBank.mehlman);
+    expect(QynxBank.fromCollection({'title':'Amboss'}), QynxBank.amboss);
+    expect(QynxBank.fromCollection({'title':'NBME 12'}), QynxBank.nbme);
+    expect(QynxExam.fromId('step2ck'), QynxExam.step2ck);
+  });
+
   testWidgets('pending exams never display or start the Step 1 bank', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
