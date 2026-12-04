@@ -3,11 +3,12 @@
 
 import argparse
 from collections import Counter, defaultdict
+from bisect import bisect_left
 from contextlib import ExitStack
 from concurrent.futures import ThreadPoolExecutor
 import gzip
 import hashlib
-from html import escape
+from html import escape, unescape
 from html.parser import HTMLParser
 import io
 import json
@@ -104,7 +105,23 @@ def normalized_markup(value, media):
     return parser.result(), parser.visible, parser.attached
 
 
-def prepare(apk, out):
+def visible_text(markup):
+    return " ".join(unescape(re.sub(r"<[^>]+>", " ", markup)).split())
+
+
+def exhibit_choices(stem, stem_media, options, correct):
+    """Restore the source renderer's letter buttons for exhibit-only options."""
+    if not (2 <= len(options) <= 26 and 0 <= correct < len(options)):
+        return None
+    if not (stem_media or "<table>" in stem):
+        return None
+    if any(visible_text(markup) or assets for markup, assets, _audio in options):
+        return None
+    return [{"id": index + 1, "html": f"Option {chr(65 + index)} in the exhibit"}
+            for index in range(len(options))]
+
+
+def prepare(apk, out, only_step1_source=False):
     if out.exists():
         raise ValueError("Choose a new output directory for the staged import.")
     os_paths = [out / "r2" / PREFIX / name for name in ("questions", "media")]
@@ -148,6 +165,8 @@ def prepare(apk, out):
 
         media_by_id = {}
         for step_index, (source_step, exam) in enumerate(STEPS):
+            if only_step1_source and exam != "step1":
+                continue
             entry = ROOT + source_step + "/"
             page = archive.read(entry + "index.html").decode()
             config = json.loads(re.search(
@@ -175,11 +194,14 @@ def prepare(apk, out):
                 indices = items_by_bank[bank_index]
                 if len(indices) != bank["count"]:
                     raise ValueError("Source collection count mismatch.")
-                if exam == "step1" and bank_index == 0:
+                is_step1_source = exam == "step1" and bank_index == 0
+                if is_step1_source != only_step1_source:
                     continue  # The established Step 1 bank and IDs are preserved.
                 title = re.sub(r"\s+\(Step [123](?: CK)?\)$", "", bank["name"])
                 slug = re.sub(r"[^a-z0-9]+", "-", title.casefold()).strip("-")[:44]
                 collection = f"arena-{exam}-{bank_index:02}-{slug}"
+                if is_step1_source:
+                    title = f"{title} (APK)"
                 is_assessment = bank["block"] or title.startswith(("NBME ", "Free 120"))
                 collections.append({"id": collection, "exam": exam, "title": title,
                                     "kind": "assessment" if is_assessment else "practice",
@@ -187,6 +209,12 @@ def prepare(apk, out):
                 expected[collection] = bank["count"]
                 identifiers = {i: str(uuid.uuid5(NAMESPACE, f"{exam}:{q['id'][i]}")) for i in indices}
                 prior_by_group = {}
+                source_group_positions = defaultdict(list)
+                for index in indices:
+                    if q["gpos"][index] > 0:
+                        source_group_positions[q["grp"][index]].append(q["gpos"][index])
+                for positions in source_group_positions.values():
+                    positions.sort()
                 # Case steps are one-based, with zero used by stand-alone questions.
                 # Build ancestors first while preserving each form's original order.
                 indexed = sorted(enumerate(indices), key=lambda row: q["gpos"][row[1]])
@@ -196,22 +224,33 @@ def prepare(apk, out):
                     stem, stem_media, stem_attachments = normalized_markup(item["s"], media)
                     explanation, explanation_media, _ = normalized_markup(item["e"], media)
                     choices = []
+                    normalized_options = []
                     attached = set(stem_attachments)
                     visible = set(stem_media)
                     for answer_index, option in enumerate(item["o"]):
                         markup, assets, audio = normalized_markup(option[0], media)
+                        normalized_options.append((markup, assets, audio))
                         if markup.strip() or assets:
                             choices.append({"id": answer_index + 1, "html": markup})
                             visible.update(assets)
                             attached.update(audio)
                     correct = q["cor"][index]
+                    if len(choices) < 2 or not any(choice["id"] == correct + 1 for choice in choices):
+                        keyed_options = [i for i, option in enumerate(item["o"]) if option[1] == 1]
+                        if keyed_options == [correct]:
+                            choices = exhibit_choices(stem, stem_media, normalized_options, correct) or choices
                     if (len(choices) < 2 or correct < 0 or not stem.strip()
                             or not any(choice["id"] == correct + 1 for choice in choices)):
                         rejected[collection] += 1
                         continue
                     group = q["grp"][index]
                     group_position = q["gpos"][index]
-                    parent = prior_by_group.get((group, group_position - 1)) if group_position > 1 else None
+                    parent = None
+                    if group_position > 1:
+                        positions = source_group_positions[group]
+                        prior_index = bisect_left(positions, group_position) - 1
+                        if prior_index >= 0:
+                            parent = prior_by_group.get((group, positions[prior_index]))
                     if group_position > 1 and not parent:
                         rejected[collection] += 1
                         continue
@@ -276,5 +315,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("apk", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--only-step1-source", action="store_true",
+                        help="Stage the APK's UWorld Step 1 as its own private collection.")
     args = parser.parse_args()
-    print(json.dumps(prepare(args.apk, args.output)))
+    print(json.dumps(prepare(args.apk, args.output, args.only_step1_source)))
+
