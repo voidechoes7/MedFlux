@@ -27,3 +27,22 @@ List<StudyDay> studySchedule({
       (date: dates[i], questions: base + (i < extra ? 1 : 0)),
   ];
 }
+
+/// Gives the first finish date possible at the chosen daily capacity.
+DateTime? earliestStudyFinish({
+  required DateTime today,
+  required Set<int> weekdays,
+  required int remaining,
+  required int dailyLimit,
+}) {
+  if (remaining < 1 || dailyLimit < 1) return null;
+  final days = [
+    for (var offset = 0; offset < 7; offset++)
+      if (weekdays.contains((today.weekday - 1 + offset) % 7 + 1)) offset,
+  ];
+  if (days.isEmpty) return null;
+  final finalDayIndex = (remaining - 1) ~/ dailyLimit;
+  final weeks = finalDayIndex ~/ days.length;
+  final offset = weeks * 7 + days[finalDayIndex % days.length];
+  return DateTime(today.year, today.month, today.day + offset);
+}
