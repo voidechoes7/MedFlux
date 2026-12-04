@@ -144,10 +144,12 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       final personal = await optional(() => _access == 'owner'
         ? _api.personalCollections() : Future.value(<String, dynamic>{}));
       if (!mounted) return;
-      if (personal != null) setState(() {
-        _personalCollections = (personal['collections'] as List? ?? const [])
-          .whereType<Map<String, dynamic>>().toList();
-      });
+      if (personal != null) {
+        setState(() {
+          _personalCollections = (personal['collections'] as List? ?? const [])
+            .whereType<Map<String, dynamic>>().toList();
+        });
+      }
       final extra = await Future.wait([
         profileTask, progressTask, customs,
       ]);
