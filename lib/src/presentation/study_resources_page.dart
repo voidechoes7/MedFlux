@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:qynx_qbank/src/data/anki_export.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
 import 'package:qynx_qbank/src/presentation/qynx_design.dart';
 import 'package:qynx_qbank/src/presentation/widgets/study_library_sections.dart';
@@ -86,6 +87,39 @@ class _StudyResourcesPageState extends State<StudyResourcesPage> {
   DateTime _due(Map<String, dynamic> card) =>
     DateTime.tryParse('${card['due_at']}') ?? DateTime.now();
 
+  Future<void> _exportAnki(List<Map<String, dynamic>> cards) async {
+    final exam = _exam;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Export ${exam.label} flashcards?'),
+        content: Text(
+          '${cards.length} personal cards will be exported as a readable TSV '
+          'for Anki. Only the front and back text are included.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, true),
+            child: const Text('Export')),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || _working) return;
+    setState(() => _working = true);
+    try {
+      final saved = await saveAnkiFlashcards(exam.name, cards);
+      if (!mounted || !saved) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Flashcards exported. Import the TSV in Anki.')),
+      );
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not export the deck. Try again.');
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
   Widget _flashcards() {
     final cards = _deck.where((card) => card['exam'] == _exam.name).toList();
     final now = DateTime.now();
@@ -106,6 +140,12 @@ class _StudyResourcesPageState extends State<StudyResourcesPage> {
           icon: const Icon(Icons.add), label: const Text('New flashcard')),
         OutlinedButton.icon(onPressed: _working ? null : _reload,
           icon: const Icon(Icons.sync), label: const Text('Refresh deck')),
+        OutlinedButton.icon(
+          onPressed: _loading || _working || cards.isEmpty ? null :
+            () => _exportAnki(cards),
+          icon: const Icon(Icons.download_outlined),
+          label: const Text('Export to Anki'),
+        ),
       ]),
       const SizedBox(height: 12),
       if (_loading || _working) const LinearProgressIndicator(),

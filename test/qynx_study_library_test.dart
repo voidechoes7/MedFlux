@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:qynx_qbank/src/data/anki_export.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
 import 'package:qynx_qbank/src/domain/study_schedule.dart';
 import 'package:qynx_qbank/src/presentation/qynx_home.dart';
@@ -45,6 +46,44 @@ void main() {
       weekdays: {1, 2, 3, 4, 5}, remaining: 12), isEmpty);
     expect(studySchedule(today: monday, deadline: monday,
       weekdays: {1}, remaining: 0).single.questions, 0);
+  });
+
+  test('daily capacity accounts for off days and partial last days', () {
+    final monday = DateTime(2026, 12, 7);
+    DateTime? finish(int questions, {Set<int> days = const {1, 4}}) =>
+        earliestStudyFinish(
+          today: monday,
+          weekdays: days,
+          remaining: questions,
+          dailyLimit: 20,
+        );
+    expect(finish(20), monday);
+    expect(finish(40), DateTime(2026, 12, 10));
+    expect(finish(41), DateTime(2026, 12, 14));
+    expect(finish(20, days: {7}), DateTime(2026, 12, 13));
+    expect(finish(20, days: {}), isNull);
+    expect(finish(0), isNull);
+  });
+
+  test('Anki export writes two safe, UTF-8 text fields per card', () {
+    final result = encodeAnkiFlashcards([
+      {
+        'front': '=Dose\t(in mg)',
+        'back': 'Niño & adulto\r\n<script>alert(1)</script>',
+        'id': 'private-card-id',
+        'due_at': '2030-12-05T12:00:00Z',
+      },
+      {'front': '#Second card', 'back': 'Answer with "quotes"'},
+    ]);
+    final rows = result.trimRight().split('\n');
+    expect(rows.take(3), ['#separator:tab', '#html:true', '#columns:Front\tBack']);
+    expect(rows[3], '<span>=Dose (in mg)</span>\t'
+      '<span>Niño &amp; adulto<br>&lt;script&gt;alert(1)&lt;&#47;script&gt;</span>');
+    expect(rows[4].split('\t'), hasLength(2));
+    expect(result, isNot(contains('private-card-id')));
+    expect(result, isNot(contains('2030-12-05')));
+    expect(() => encodeAnkiFlashcards([{'front': 'Missing answer'}]),
+      throwsFormatException);
   });
 
   test('assessments and specialty banks are grouped under their provider', () {
