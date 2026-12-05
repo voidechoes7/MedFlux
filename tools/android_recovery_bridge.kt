@@ -14,17 +14,26 @@ __SECURE_ON_CREATE__
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
         MethodChannel(engine.dartExecutor.binaryMessenger, "qynx/recovery_file").setMethodCallHandler { call, result ->
-            if (call.method != "save" && call.method != "open") { result.notImplemented(); return@setMethodCallHandler }
+            if (call.method != "save" && call.method != "open" && call.method != "saveAnki") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
             if (pendingRecovery != null) { result.error("BUSY", "Another file request is open.", null); return@setMethodCallHandler }
             try {
-                val intent = if (call.method == "save") {
-                    val text = call.argument<String>("data") ?: error("No backup data")
+                val intent = if (call.method == "save" || call.method == "saveAnki") {
+                    val anki = call.method == "saveAnki"
+                    val text = call.argument<String>("data") ?: error("No file data")
                     val filename = call.argument<String>("filename") ?: "QYNX-progress.qynxbackup"
                     require(filename.matches(Regex("[A-Za-z0-9_.-]{1,100}")))
+                    if (anki) {
+                        require(filename.matches(Regex("qynx-(step1|step2ck|step3)-flashcards\\.tsv")))
+                        require(text.startsWith("#separator:tab\n#html:true\n#columns:Front\tBack\n"))
+                    }
                     pendingBytes = text.toByteArray(Charsets.UTF_8)
                     require(pendingBytes!!.size <= 12 * 1024 * 1024)
                     Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                        addCategory(Intent.CATEGORY_OPENABLE); type = "application/octet-stream"
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = if (anki) "text/tab-separated-values" else "application/octet-stream"
                         putExtra(Intent.EXTRA_TITLE, filename)
                     }
                 } else {
@@ -61,6 +70,6 @@ __SECURE_ON_CREATE__
                 }
                 callback.success(text)
             }
-        } catch (_: Exception) { callback.error("FILE_ERROR", "Could not read or save this backup.", null) }
+        } catch (_: Exception) { callback.error("FILE_ERROR", "Could not read or save the file.", null) }
     }
 }
