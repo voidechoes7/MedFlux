@@ -11,7 +11,8 @@ function fixture({active=true,clients=[{url:'https://qynx.test/'}],offline=false
     opened.push(name);
     if(!cachesByName.has(name))cachesByName.set(name,new Map());
     const entries=cachesByName.get(name);
-    return {match:async r=>entries.get(r.url||r),put:async(r,v)=>entries.set(r.url||r,v),addAll:async()=>{}};
+    return {match:async r=>entries.get(r.url||r),put:async(r,v)=>entries.set(r.url||r,v),
+      addAll:async paths=>{for(const path of paths)entries.set('https://qynx.test'+path,new Response('cached:'+path));}};
   },keys:async()=>['qynx-shell-aaaaaaaaaaaaaaaa','qynx-shell-'+revision],delete:async name=>deleted.push(name)};
   const self={location:{origin:'https://qynx.test'},registration:{active:active?{}:null},clients:{matchAll:async()=>clients,claim:async()=>claims++},skipWaiting:async()=>skips++,addEventListener:(name,fn)=>handlers[name]=fn};
   vm.runInNewContext(source,{self,URL,caches,importScripts(){},fetch:async(r,options)=>{
@@ -44,4 +45,15 @@ test('an old client request reads its own cache under a newer worker',async()=>{
 });
 test('Home Screen navigations bypass HTTP cache, including update query strings',async()=>{
  const f=fixture();await f.fetch('/?qynx-update='+revision);assert.equal(f.network[0].options.cache,'no-store');
+});
+test('an installed shell opens the public guide and renderer after losing connectivity',async()=>{
+ const f=fixture({active:false,offline:true});
+ await f.event('install');
+ for(const path of ['/', '/canvaskit/chromium/canvaskit.wasm',
+   '/qynx-builds/'+revision+'/main.dart.js?v='+revision,
+   '/qynx-builds/'+revision+'/assets/assets/study/guide.json']) {
+   assert.equal(await (await f.fetch(path)).text(),'cached:'+path);
+ }
+ assert.equal(await f.fetch('/v1/blocks'),undefined);
+ assert.deepEqual(f.network.map(({url})=>url),['https://qynx.test/']);
 });

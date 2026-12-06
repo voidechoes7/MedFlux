@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:qynx_qbank/src/data/anki_export.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
+import 'package:qynx_qbank/src/presentation/offline_library_page.dart';
 import 'package:qynx_qbank/src/presentation/qynx_design.dart';
 import 'package:qynx_qbank/src/presentation/widgets/study_library_sections.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class StudyResourcesPage extends StatefulWidget {
-  const StudyResourcesPage({super.key, required this.api, required this.exam});
+  const StudyResourcesPage({super.key, required this.api, required this.exam, this.accountId});
 
   final QynxApi api;
   final QynxExam exam;
+  final String? accountId;
 
   @override
   State<StudyResourcesPage> createState() => _StudyResourcesPageState();
@@ -192,12 +194,14 @@ class _StudyResourcesPageState extends State<StudyResourcesPage> {
   }
 
   @override
-  Widget build(BuildContext context) => DefaultTabController(length: 3, child: Scaffold(
-    appBar: AppBar(title: const Text('Study tools'), bottom: const TabBar(tabs: [
-      Tab(text: 'Flashcards'), Tab(text: 'Library'), Tab(text: 'Anatomy 3D'),
+  Widget build(BuildContext context) => DefaultTabController(length: 4, child: Scaffold(
+    appBar: AppBar(title: const Text('Study tools'), bottom: const TabBar(
+      isScrollable: true, tabs: [
+      Tab(text: 'Library'), Tab(text: 'Flashcards'), Tab(text: 'Anatomy 3D'), Tab(text: 'References'),
     ])),
     body: QynxBackdrop(child: TabBarView(children: [
-      _flashcards(), const _ResourceList(entries: _library), const _ResourceList(entries: _anatomy),
+      OfflineLibraryPage(accountId: widget.accountId, initialExam: widget.exam),
+      _flashcards(), const _ResourceList(entries: _anatomy), const _ResourceList(entries: _library),
     ])),
   ));
 }

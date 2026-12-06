@@ -703,6 +703,32 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     });
   }
 
+  TextScaler _questionTextScaler(BuildContext context, double userScale) =>
+    TextScaler.linear(MediaQuery.textScalerOf(context).scale(16) / 16 * userScale);
+
+  void _selectShortcut(List<dynamic> choices, int index) {
+    if (ModalRoute.of(context)?.isCurrent != true || _busy || _paused ||
+        _timeExpired || _block?['status'] == 'finished' || _attempts.containsKey(_position) ||
+        index >= choices.length) {
+      return;
+    }
+    final choice = choices[index];
+    if (choice is! Map || choice['id'] is! int) return;
+    final id = choice['id'] as int;
+    if (_strikeMode) { _strike(id); return; }
+    setState(() { _struck.remove(id); _selected = id; });
+  }
+
+  void _showKeyboardHelp() => showDialog<void>(context: context, builder: (context) => AlertDialog(
+    title: const Text('Study keyboard shortcuts'),
+    content: const SingleChildScrollView(child: Text(
+      '1–9: select an answer or strike it out in strikeout mode.\n\n'
+      'Ctrl or Command + Enter: submit the selected answer.\n\n'
+      'Shift + Left or Right: move between questions.\n\n'
+      'Shift + R: toggle the revisit flag.')),
+    actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+  ));
+
   Widget _option(Map choice, int index, bool finished) {
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
@@ -722,6 +748,9 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     final letter = String.fromCharCode(65 + index);
     final html = '${choice['html'] ?? ''}';
     return Padding(key:ValueKey('option-$_position-$answerId'),padding: const EdgeInsets.only(bottom: 9),
+      child: Semantics(container: true, selected: selected,
+        label: [if (correct) 'Correct answer', if (wrong) 'Incorrect answer',
+          if (_struck.contains(answerId)) 'Struck out'].join(', '),
       child: Material(color: color,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius),
           side: BorderSide(color: border, width: selected || correct || wrong ? 1.5 : 1)),
@@ -746,8 +775,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
               Expanded(child: Opacity(
                 opacity: _struck.contains(answerId) ? .48 : 1,
                 child: MediaQuery(data: MediaQuery.of(context).copyWith(
-                  textScaler: TextScaler.linear(
-                    QynxAppearanceScope.of(context).textScale)),
+                  textScaler: _questionTextScaler(context, QynxAppearanceScope.of(context).textScale)),
                   child: html.trim().isEmpty
                     ? const Text('Answer content unavailable. Retry this item.')
                     : _html(_struck.contains(answerId) ? '<s>$html</s>' : html)))),
@@ -760,7 +788,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
                 icon: Icon(Icons.format_strikethrough_rounded,
                   size: 19, color: _struck.contains(answerId)
                     ? scheme.primary : scheme.onSurfaceVariant)),
-            ])))));
+            ]))))));
   }
 
   @override
@@ -797,6 +825,19 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     final explanation=_explanationParts!;
     return CallbackShortcuts(
       bindings: {
+        for (final (index, key) in const [LogicalKeyboardKey.digit1, LogicalKeyboardKey.digit2,
+          LogicalKeyboardKey.digit3, LogicalKeyboardKey.digit4, LogicalKeyboardKey.digit5,
+          LogicalKeyboardKey.digit6, LogicalKeyboardKey.digit7, LogicalKeyboardKey.digit8,
+          LogicalKeyboardKey.digit9].indexed)
+          SingleActivator(key): () => _selectShortcut(choices, index),
+        if (canSubmit && !_busy) ...{
+          const SingleActivator(LogicalKeyboardKey.enter, control: true): () {
+            if (ModalRoute.of(context)?.isCurrent == true) _submit();
+          },
+          const SingleActivator(LogicalKeyboardKey.enter, meta: true): () {
+            if (ModalRoute.of(context)?.isCurrent == true) _submit();
+          },
+        },
         const SingleActivator(LogicalKeyboardKey.arrowLeft, shift: true): () => _shortcutMove(previous),
         const SingleActivator(LogicalKeyboardKey.arrowRight, shift: true): () => _shortcutMove(next),
         const SingleActivator(LogicalKeyboardKey.keyR, shift: true): () {
@@ -827,7 +868,9 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
             icon: const Icon(Icons.grid_view_rounded)),
           PopupMenuButton<String>(tooltip: 'Reading settings',
             onSelected: (value) {
-              if(value.startsWith('style:')) {
+              if (value == 'keys') {
+                _showKeyboardHelp();
+              } else if(value.startsWith('style:')) {
                 appearance.setStudyStyle(StudyStyle.values.byName(value.substring(6)));
               } else if (value == 'theme') {
                 appearance.setMode(Theme.of(context).brightness == Brightness.dark
@@ -842,6 +885,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
               const PopupMenuItem(value: 'theme', child: Text('Switch day / night')),
               const PopupMenuItem(value: 'larger', child: Text('Larger text')),
               const PopupMenuItem(value: 'smaller', child: Text('Smaller text')),
+              const PopupMenuItem(value: 'keys', child: Text('Keyboard shortcuts')),
             ]),
         ],
         bottom: PreferredSize(preferredSize: const Size.fromHeight(52),
@@ -942,7 +986,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
                   ])),
                 StudySurface(style:style,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
                   MediaQuery(key:ValueKey('stem-$_position'),data: MediaQuery.of(context).copyWith(
-                    textScaler: TextScaler.linear(appearance.textScale)),
+                    textScaler: _questionTextScaler(context, appearance.textScale)),
                     child: _html('${_question!['stemHtml'] ?? ''}')),
                   _attachments(_question!),
                 ])),
@@ -992,7 +1036,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
                         Text('Explanation', style: Theme.of(context).textTheme.titleLarge),
                         const SizedBox(height: 12),
                         MediaQuery(data: MediaQuery.of(context).copyWith(
-                          textScaler: TextScaler.linear(appearance.textScale)),
+                          textScaler: _questionTextScaler(context, appearance.textScale)),
                           child: _html(explanation.body)),
                         _attachments(_feedback!),
                       ])),

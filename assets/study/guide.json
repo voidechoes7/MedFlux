@@ -1,0 +1,488 @@
+[
+  {
+    "id": "step1-map",
+    "title": "Step 1 roadmap",
+    "category": "Exam strategy",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Connect mechanisms to question decisions.",
+    "source": "https://www.usmle.org/prepare-your-exam",
+    "sections": [
+      {
+        "title": "Build a mechanism map",
+        "text": "Start with a normal process. Identify the cell, organ or molecule that changes, then trace the direction of each downstream effect. Draw one chain from the change to the clinical clue."
+      },
+      {
+        "title": "Move from systems to mixed blocks",
+        "text": "Use focused blocks while building a system. In mixed practice, classify misses by mechanism, discrimination, data interpretation or timing. Carry the most frequent two causes into your next session."
+      },
+      {
+        "title": "Use readiness evidence",
+        "text": "Use official exam resources to calibrate the interface. Compare practice assessments taken under similar conditions. Review your trend, timing and domain gaps together."
+      }
+    ]
+  },
+  {
+    "id": "step2-map",
+    "title": "Step 2 CK roadmap",
+    "category": "Exam strategy",
+    "exams": [
+      "step2ck"
+    ],
+    "summary": "Build a repeatable clinical reasoning sequence.",
+    "source": "https://www.usmle.org/prepare-your-exam",
+    "sections": [
+      {
+        "title": "Name the decision",
+        "text": "Identify whether the item asks for diagnosis, the next test, immediate action, prevention or follow-up. Put the task in your own words before reading the choices."
+      },
+      {
+        "title": "Season the differential with context",
+        "text": "Organize the vignette by time course, setting and stability. Identify the single finding that would change your leading option and verify whether it appears in the stem."
+      },
+      {
+        "title": "Close the loop",
+        "text": "For a miss, write a one-line reason the distractor was plausible and a second line naming the fact that separates it from the intended option. Revisit the contrast in your next mixed session."
+      }
+    ]
+  },
+  {
+    "id": "step3-map",
+    "title": "Step 3 and CCS roadmap",
+    "category": "Exam strategy",
+    "exams": [
+      "step3"
+    ],
+    "summary": "Prepare for question blocks and case simulations.",
+    "source": "https://www.usmle.org/step-exams/step-3",
+    "sections": [
+      {
+        "title": "Plan both formats",
+        "text": "Split your sessions between question review and hands-on practice in the official computer-based case simulation. Keep a record of decisions you missed and navigation errors separately."
+      },
+      {
+        "title": "Keep track of case state",
+        "text": "When practicing CCS, record presenting priorities, what information changed your assessment, the simulated time and the follow-up plan. Reassess after each change in the case."
+      },
+      {
+        "title": "Review the sequence",
+        "text": "After a practice case, reconstruct the earliest useful action, the point where new information arrived, what you monitored and when you could stop. Practice that sequence again."
+      }
+    ]
+  },
+  {
+    "id": "block-review",
+    "title": "Review a question block",
+    "category": "Exam strategy",
+    "exams": [
+      "step1",
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Turn a block of questions into a short follow-up plan.",
+    "source": "https://www.usmle.org/prepare-your-exam",
+    "sections": [
+      {
+        "title": "First pass",
+        "text": "Mark each miss and each uncertain correct response. Before reading the explanation, write what you thought the question was asking and the clue you used."
+      },
+      {
+        "title": "Build one contrast",
+        "text": "Summarize the mechanism or decision in one sentence. Contrast your choice with the correct one using the smallest meaningful difference. Keep one prompt per concept."
+      },
+      {
+        "title": "Select the next session",
+        "text": "Review your largest recurring gap first. Combine a focused review with a mixed block later in the week, then compare mistakes by category."
+      }
+    ]
+  },
+  {
+    "id": "cardiovascular-flow",
+    "title": "Cardiovascular flow and pressure",
+    "category": "Cardiovascular",
+    "exams": [
+      "step1",
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Trace circulation and relate pressures to flow.",
+    "source": "https://openstax.org/details/books/anatomy-and-physiology-2e",
+    "sections": [
+      {
+        "title": "Orientation",
+        "text": "Follow blood from the right atrium through the tricuspid valve and right ventricle to the lungs. Return through the pulmonary veins to the left atrium, across the mitral valve, and through the left ventricle to the aorta."
+      },
+      {
+        "title": "Pressure and valves",
+        "text": "Label the upstream and downstream chamber for each valve. In a pressure tracing, use the pressure difference to decide when the valve opens or closes. Draw a valve diagram next to the tracing."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "Sketch both circulations from memory. On a second sketch label where venous return, ventricular filling and resistance enter the model. Explain the difference between pressure, flow and volume."
+      }
+    ]
+  },
+  {
+    "id": "respiration-map",
+    "title": "Ventilation, perfusion and gas exchange",
+    "category": "Pulmonary",
+    "exams": [
+      "step1",
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Separate airway movement, blood flow and transfer.",
+    "source": "https://openstax.org/details/books/anatomy-and-physiology-2e",
+    "sections": [
+      {
+        "title": "Follow the gas",
+        "text": "Track gas from the conducting airways to the alveoli, across the alveolar-capillary barrier and into the pulmonary circulation. A disturbance at each segment changes a different part of the process."
+      },
+      {
+        "title": "Organize the variables",
+        "text": "Keep alveolar ventilation, perfusion and diffusion conceptually separate. Use a two-column sketch to compare an alveolus with low ventilation and an alveolus with low perfusion."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "Draw a simplified lung unit. Label airway, alveolus and capillary, then point to the part involved in each mechanism you reviewed."
+      }
+    ]
+  },
+  {
+    "id": "nephron-map",
+    "title": "Nephron and acid–base map",
+    "category": "Renal",
+    "exams": [
+      "step1",
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Trace filtration, tubular transport and compensation.",
+    "source": "https://openstax.org/details/books/anatomy-and-physiology-2e",
+    "sections": [
+      {
+        "title": "Follow the filtrate",
+        "text": "Begin at the glomerulus and trace filtrate through proximal tubule, loop of Henle, distal tubule and collecting duct. Label reabsorption and secretion relative to the tubular lumen."
+      },
+      {
+        "title": "Separate processes",
+        "text": "Distinguish filtration across the glomerular barrier, tubular handling and the final contents of urine. Keep acid–base variables in a separate diagram so you can reason about the primary change and its compensation."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "Draw the nephron without a reference. For each segment name one process and predict the direction of movement between lumen, interstitium and blood."
+      }
+    ]
+  },
+  {
+    "id": "neuro-localize",
+    "title": "Neuroanatomy localization",
+    "category": "Neurology",
+    "exams": [
+      "step1",
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Compare central pathways and peripheral patterns.",
+    "source": "https://openstax.org/details/books/anatomy-and-physiology-2e",
+    "sections": [
+      {
+        "title": "Name the pathway",
+        "text": "Separate sensory modality, motor output and coordination. Trace the relevant pathway through peripheral nerve, cord or brainstem, and cortex as appropriate."
+      },
+      {
+        "title": "Keep laterality visible",
+        "text": "Mark where the pathway crosses. Look at the location of the suspected disruption relative to that crossing before deciding which side should be affected."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "Make two columns for upstream and downstream of the crossing. Give an example from your own notes for each column, and explain which findings distinguish the two."
+      }
+    ]
+  },
+  {
+    "id": "endocrine-feedback",
+    "title": "Endocrine feedback loops",
+    "category": "Endocrine",
+    "exams": [
+      "step1",
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Reason from hormone source through target and feedback.",
+    "source": "https://openstax.org/details/books/anatomy-and-physiology-2e",
+    "sections": [
+      {
+        "title": "Draw the axis",
+        "text": "For a multi-level axis, draw the upstream signal, endocrine gland and target. Add the feedback arrow before trying to interpret a laboratory pattern."
+      },
+      {
+        "title": "Compare levels",
+        "text": "Work through changes at the gland and upstream regulator separately. Predict the direction of the axes in your diagram rather than treating each laboratory value as independent."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "Hide the labels in one axis. Rebuild the arrows from memory and identify which measurement is downstream and which reflects upstream regulation."
+      }
+    ]
+  },
+  {
+    "id": "gi-route",
+    "title": "GI blood flow and absorption",
+    "category": "Gastrointestinal",
+    "exams": [
+      "step1",
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Trace food, absorbed nutrients, bile and portal blood.",
+    "source": "https://openstax.org/details/books/anatomy-and-physiology-2e",
+    "sections": [
+      {
+        "title": "Separate routes",
+        "text": "On a single sketch, draw the lumen, enterocytes, portal circulation and lymphatic pathway. Trace movement one compartment at a time."
+      },
+      {
+        "title": "Match structure and function",
+        "text": "Locate the liver, gallbladder and pancreas on the sketch. For each organ, describe how its output enters a digestive or circulatory route."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "Explain where digestion and absorption occur in a meal. After reading, hide the diagram and redraw the distinct routes."
+      }
+    ]
+  },
+  {
+    "id": "immune-compare",
+    "title": "Immune response map",
+    "category": "Immunology",
+    "exams": [
+      "step1",
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Compare innate and adaptive response, recognition and memory.",
+    "source": "https://openstax.org/details/books/anatomy-and-physiology-2e",
+    "sections": [
+      {
+        "title": "Organize by task",
+        "text": "Sort cells and molecules by recognition, signaling, killing, antibody production and memory. Draw arrows between the steps that depend on one another."
+      },
+      {
+        "title": "Track location and time",
+        "text": "Consider where an antigen is encountered and where a response develops. Compare a first exposure and a repeat exposure in a small time-line exercise."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "Rebuild your diagram from memory and explain the difference between an effector function and a memory function."
+      }
+    ]
+  },
+  {
+    "id": "hematology-framework",
+    "title": "Blood, oxygen transport and hemostasis",
+    "category": "Hematology",
+    "exams": [
+      "step1",
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Organize red cells, platelets and coagulation in one map.",
+    "source": "https://openstax.org/details/books/anatomy-and-physiology-2e",
+    "sections": [
+      {
+        "title": "Distinguish roles",
+        "text": "Draw separate columns for red cells, platelets and plasma proteins. Label oxygen transport, primary platelet plug formation and fibrin stabilization."
+      },
+      {
+        "title": "Read patterns together",
+        "text": "When reviewing a vignette, list the clinical context, the laboratory pattern and the explanatory mechanism on separate lines. Link each clue to your map."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "From memory, explain which part of the map you would inspect first for a question about oxygen carriage, bruising or clot formation."
+      }
+    ]
+  },
+  {
+    "id": "msk-layer",
+    "title": "Musculoskeletal anatomy by layers",
+    "category": "Musculoskeletal",
+    "exams": [
+      "step1",
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Organize movement, joints and innervation.",
+    "source": "https://openstax.org/details/books/anatomy-and-physiology-2e",
+    "sections": [
+      {
+        "title": "Trace force",
+        "text": "Start at a joint, define the motion, and follow the structures from muscle through tendon to bone. Compare muscles that produce similar movement but have different innervation."
+      },
+      {
+        "title": "Localize deficits",
+        "text": "Build a table of movement, named nerve, sensory territory and relevant landmark. Use it to compare alternative levels of injury in practice vignettes."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "Pick a movement and answer it in both directions: from muscle to motion, and from absent motion back to possible structures."
+      }
+    ]
+  },
+  {
+    "id": "reproductive-feedback",
+    "title": "Reproductive physiology map",
+    "category": "Reproductive",
+    "exams": [
+      "step1",
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Connect feedback, cycle phases and target tissues.",
+    "source": "https://openstax.org/details/books/anatomy-and-physiology-2e",
+    "sections": [
+      {
+        "title": "Draw parallel timelines",
+        "text": "Draw hormone signals in one row and ovarian or uterine events on separate rows. Align the events by sequence and label where feedback acts."
+      },
+      {
+        "title": "Compare settings",
+        "text": "When reviewing a question, first classify the physiological setting. Use the timing and the relevant organ to narrow which part of the diagram the question addresses."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "Reconstruct the diagram without reading. Identify the input, target and observable event for three transitions."
+      }
+    ]
+  },
+  {
+    "id": "stats-2x2",
+    "title": "Biostatistics with a 2 × 2 table",
+    "category": "Biostatistics",
+    "exams": [
+      "step1",
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Keep denominators visible in diagnostic test questions.",
+    "source": "https://www.usmle.org/prepare-your-exam",
+    "sections": [
+      {
+        "title": "Label rows and columns",
+        "text": "Use test result for one axis and disease status for the other. Put true positives, false positives, true negatives and false negatives into the resulting cells."
+      },
+      {
+        "title": "Read the denominator first",
+        "text": "Sensitivity conditions on disease present. Specificity conditions on disease absent. Predictive values condition on the observed test result. Rebuild the denominators from the table."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "Draw a new table from memory. Change the number of people with disease while keeping test performance fixed, then compare what happens to the predictive values."
+      }
+    ]
+  },
+  {
+    "id": "stats-study-types",
+    "title": "Study designs and interpretation",
+    "category": "Biostatistics",
+    "exams": [
+      "step1",
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Separate design, effect estimates and uncertainty.",
+    "source": "https://www.usmle.org/prepare-your-exam",
+    "sections": [
+      {
+        "title": "Ask how participants entered",
+        "text": "Identify whether selection started with exposure, outcome or a sampling frame. Record whether the investigator assigned a treatment and when outcome information was measured."
+      },
+      {
+        "title": "Read estimates with their scale",
+        "text": "Write down the measure and its comparison group before interpreting it. Find the confidence interval and ask which effects remain compatible with the observed data."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "Take one practice abstract and annotate population, exposure or assignment, outcome, time and the strongest possible source of bias."
+      }
+    ]
+  },
+  {
+    "id": "safety-handoffs",
+    "title": "Patient safety and handoffs",
+    "category": "Clinical reasoning",
+    "exams": [
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Distinguish immediate actions from system improvements.",
+    "source": "https://www.usmle.org/prepare-your-exam",
+    "sections": [
+      {
+        "title": "Track handoff information",
+        "text": "In a learning case, summarize active issues, relevant background, what was done, the next decision and the trigger for reassessment. Keep the handoff short enough to use on the next step."
+      },
+      {
+        "title": "Build the timeline",
+        "text": "In a safety scenario, reconstruct events before assigning causes. Distinguish the first response to risk from the work needed later to improve the process."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "Rewrite one case summary as a handoff. Verify that a colleague would know what to do if the patient’s state changed."
+      }
+    ]
+  },
+  {
+    "id": "communication-ethics",
+    "title": "Communication and ethics reasoning",
+    "category": "Clinical reasoning",
+    "exams": [
+      "step1",
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Structure conversations in exam scenarios.",
+    "source": "https://www.usmle.org/prepare-your-exam",
+    "sections": [
+      {
+        "title": "Clarify the task",
+        "text": "Identify the decision, the participants and whose preferences need to be understood. Look for missing facts before judging whether the scenario is about understanding, capacity, disclosure or follow-up."
+      },
+      {
+        "title": "Use a clear sequence",
+        "text": "Practice acknowledging the concern, asking an open question, summarizing the response and checking understanding. Add a concrete next step when the scenario calls for one."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "Take a practice scenario and rewrite the opening sentence to name the patient’s concern in neutral language. Write a follow-up question that could change your understanding."
+      }
+    ]
+  },
+  {
+    "id": "prevention-map",
+    "title": "Prevention and follow-up",
+    "category": "Clinical reasoning",
+    "exams": [
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Separate screening, diagnosis, surveillance and monitoring.",
+    "source": "https://www.usmle.org/prepare-your-exam",
+    "sections": [
+      {
+        "title": "Identify the purpose",
+        "text": "Determine whether the person has symptoms, a known diagnosis, a prior finding that needs surveillance, or a risk factor that prompts prevention. Keep these purposes distinct as you read choices."
+      },
+      {
+        "title": "Find the relevant context",
+        "text": "Check age, risk, previous testing and timeline. Use current official study references for changing recommendations rather than memorizing a threshold from an undated note."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "Compare two scenarios involving the same test for different purposes. Explain how the purpose changes what information you need."
+      }
+    ]
+  }
+]

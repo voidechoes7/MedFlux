@@ -2,14 +2,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
 import 'package:qynx_qbank/src/domain/access_deadline.dart';
+import 'package:qynx_qbank/src/presentation/offline_library_page.dart';
 
 /// Protects every private route, including study pages above the account gate.
 class AccessSessionGuard extends StatefulWidget {
   const AccessSessionGuard({required this.api,required this.onExpired,
-    required this.child,this.onEnded,super.key});
+    required this.child,this.onEnded,this.offlineLibraryAccountId,super.key});
   final QynxApi api;
   final Future<void> Function() onExpired;
   final Future<void> Function(String reason)? onEnded;
+  final String? offlineLibraryAccountId;
   final Widget child;
   @override State<AccessSessionGuard> createState()=>_AccessSessionGuardState();
 }
@@ -66,5 +68,7 @@ class _AccessSessionGuardState extends State<AccessSessionGuard> with WidgetsBin
     ? Scaffold(body:Center(child:Text(_reason=='session_closed'?'This session was signed out.':_reason=='trial_expired'?'Free trial expired · Subscription required · Approval needed':'Subscription required · Approval needed')))
     : _verified?widget.child:Scaffold(body:Center(child:_connectionFailed?Column(mainAxisSize:MainAxisSize.min,children:[
       const Text('Reconnect to verify your access. Your progress is saved.'),TextButton(onPressed:_check,child:const Text('Retry')),
+      TextButton(onPressed: () => openOfflineStudyLibrary(context, accountId: widget.offlineLibraryAccountId),
+        child: const Text('Open offline study library')),
     ]):const CircularProgressIndicator()));
 }
