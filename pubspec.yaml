@@ -1,12 +1,13 @@
 name: qynx_qbank
 description: Independent USMLE QBank client.
 publish_to: none
-version: 0.9.8+33
+version: 0.9.9+34
 
 environment:
   sdk: '>=3.8.0 <4.0.0'
 
 dependencies:
+  archive: 4.5.2
   http: 1.6.0
   web: 1.1.1
   flutter:
@@ -45,6 +46,7 @@ flutter:
   assets:
     - assets/branding/medflux_icon.jpg
     - assets/study/guide.json
+    - assets/study/reference/
 
 
 dependency_overrides:
