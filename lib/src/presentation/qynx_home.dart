@@ -666,9 +666,15 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     final s=Theme.of(context).colorScheme;
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Padding(padding:const EdgeInsets.symmetric(vertical:16),child:Row(children:[
-        ShaderMask(shaderCallback:(bounds)=>LinearGradient(colors:[s.primary,s.tertiary]).createShader(bounds),
-          child:const Text('MedFlux',style:TextStyle(color:Colors.white,fontSize:32,letterSpacing:4,fontWeight:FontWeight.w900))),
-        const Spacer(),Container(padding:const EdgeInsets.symmetric(horizontal:14,vertical:9),
+        Expanded(child: FittedBox(
+          fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
+          child: ShaderMask(
+            shaderCallback: (bounds) => LinearGradient(colors: [s.primary, s.tertiary]).createShader(bounds),
+            child: const Text('MedFlux', style: TextStyle(color: Colors.white,
+              fontSize: 32, letterSpacing: 4, fontWeight: FontWeight.w900)),
+          ),
+        )),
+        const SizedBox(width: 12),Container(padding:const EdgeInsets.symmetric(horizontal:14,vertical:9),
           decoration:BoxDecoration(color:s.primary.withValues(alpha:.08),borderRadius:BorderRadius.circular(13),border:Border.all(color:s.primary.withValues(alpha:.2))),
           child:Text('MEDICAL QBANK',style:TextStyle(color:s.primary,fontSize:11,letterSpacing:1.4,fontWeight:FontWeight.w700))),
       ])),

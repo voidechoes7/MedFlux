@@ -1,0 +1,9 @@
+{
+  "name": "medflux-pwa-web",
+  "compatibility_date": "2026-11-10",
+  "assets": {
+    "directory": "../../build/web",
+    "not_found_handling": "single-page-application"
+  }
+}
+

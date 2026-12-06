@@ -1,13 +1,7 @@
-# Dedicated QYNX PWA deployment
+# MedFlux PWA deployment
 
-Status: migration staging is prepared; no Cloudflare deployment or API-origin cutover has occurred.
+Deploy the same validated Flutter web output to the branded Worker with `wrangler.medflux.jsonc` and to the existing installation origin with `wrangler.jsonc`. Both workers serve static frontend assets with no database or R2 bindings. The API continues at its established endpoint for compatibility with installed apps.
 
-This config targets only `qynx-pwa-web`, never `qynx-medical-qbank`. It has no R2, Supabase, database or service bindings. Its public output is `build/web`, not the repository root.
+The existing origin retains its sessions and passkeys. The MedFlux origin has its own web storage and WebAuthn relying-party ID. On that origin, enroll a passkey after normal sign-in and owner MFA. Both origins are explicitly allowed by the API and use the same account data and server-side access controls.
 
-`QYNX PWA Cloudflare staging` is a manual workflow. Default behavior builds and validates an artifact without publishing. It needs to be registered on the repository default branch before manual dispatch is available. Select the reviewed migration source ref so all existing PWA fixes are included. Publishing the frontend requires the GitHub environment `qynx-pwa-frontend`, an account ID variable and a narrowly scoped Cloudflare frontend deployment token stored directly in GitHub Secrets. Never paste a token into chat. Configure environment protection/review appropriate to the account.
-
-The frontend can initially use its assigned workers.dev address; no domain purchase is required. A successful static deployment is not a completed migration: the API currently accepts only the Sites origin, and passkeys are bound to that old RP. Keep these checks restrictive until the exact new origin exists, then implement/test the explicit transition.
-
-Keep Sites operational during staging and iPhone acceptance. After acceptance, restrict it to owner-private access if retained briefly for rollback, or retire it. Do not maintain a permanently independent admin application with weaker authorization. Normal administration should use the stable production PWA and the existing owner/MFA protections.
-
-First publication is a new origin: sign-in and passkey enrollment are required there. Subscription checks remain server-side. Sharing the URL must never confer access to private questions or admin endpoints.
+The manual Cloudflare staging workflow still targets the existing compatibility worker. After a validated build, deploy the branded origin with `wrangler deploy --config deploy/pwa/wrangler.medflux.jsonc` using a frontend deployment token scoped to that Worker.
