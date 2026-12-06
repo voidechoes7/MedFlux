@@ -59,7 +59,7 @@ class _ActivationGateScreenState extends ConsumerState<ActivationGateScreen> {
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(22),
                             child: Image.asset(
-                              'assets/branding/qynx_logo.jpg',
+                              'assets/branding/medflux_icon.jpg',
                               width: 78,
                               height: 78,
                               fit: BoxFit.cover,
@@ -68,7 +68,7 @@ class _ActivationGateScreenState extends ConsumerState<ActivationGateScreen> {
                         ),
                         const SizedBox(height: 20),
                         Text(
-                          canActivate ? 'Activate QYNX QBank' : 'Access unavailable',
+                          canActivate ? 'Activate MedFlux' : 'Access unavailable',
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.headlineSmall,
                         ),
@@ -235,7 +235,7 @@ class SyncRecoveryKeyScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 10),
                       const Text(
-                        'You need this same key on Windows, Android, and iPhone. QYNX QBank cannot recover it from the server because your data is end-to-end encrypted.',
+                        'You need this same key on Windows, Android, and iPhone. MedFlux cannot recover it from the server because your data is end-to-end encrypted.',
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 22),

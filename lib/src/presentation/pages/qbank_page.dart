@@ -103,7 +103,7 @@ class QBankPage extends ConsumerWidget {
             leading: Icon(Icons.shield_outlined),
             title: Text('Immutable content boundary'),
             subtitle: Text(
-                'QYNX QBank opens content.db read-only. Attempts, notes, marks, and sessions are stored separately in user.db.'),
+                'MedFlux opens content.db read-only. Attempts, notes, marks, and sessions are stored separately in user.db.'),
           ),
         ),
       ],

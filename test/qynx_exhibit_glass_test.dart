@@ -40,7 +40,7 @@ void main(){
     expect(find.text('Question 3 / 20'),findsOneWidget);expect(api.submissions,0);expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());tester.view.resetPhysicalSize();tester.view.resetDevicePixelRatio();
   });
-  testWidgets('active QYNX dock follows press and slide to the destination',(tester) async {
+  testWidgets('active MedFlux dock follows press and slide to the destination',(tester) async {
     var selected=0;
     await tester.pumpWidget(MaterialApp(theme:buildNeoTheme(Brightness.dark,NeoPalette.toxicRain),home:Scaffold(
       bottomNavigationBar:StatefulBuilder(builder:(c,setState)=>QynxDock(selected:selected,onSelect:(i)=>setState(()=>selected=i))))));

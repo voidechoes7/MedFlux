@@ -141,7 +141,7 @@ export async function recoverPassword(request,env,base,fetcher){
  const lease=crypto.randomUUID();
  const claim=await rpc('qynx_claim_recovery',{p_email:email.trim(),p_hash:await hashSecret('recovery',key),p_owner:env.OWNER_USER_ID,p_lease:lease},env,base,fetcher);
  if(claim.error||!UUID.test(claim.userId??''))return {error:'INVALID_RECOVERY_KEY'};
- // Pending recovery blocks QYNX sessions until completion. An ambiguous failure
+ // Pending recovery blocks MedFlux sessions until completion. An ambiguous failure
  // retains the old key for a retry after five minutes; it never unlocks old JWTs.
  const changed=await fetcher(new URL('/auth/v1/admin/users/'+claim.userId,base),{method:'PUT',headers:{apikey:env.SUPABASE_SECRET_KEY,...(env.SUPABASE_SECRET_KEY.startsWith('eyJ')?{Authorization:'Bearer '+env.SUPABASE_SECRET_KEY}:{}),'Content-Type':'application/json'},body:JSON.stringify({password:d.password}),cache:'no-store',signal:AbortSignal.timeout(10000)});
  if(!changed.ok)throw new Error('UPSTREAM');

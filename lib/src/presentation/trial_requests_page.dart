@@ -39,7 +39,7 @@ class _TrialRequestsPageState extends State<TrialRequestsPage> with WidgetsBindi
     catch(_){if(mounted)setState(()=>_error='Unable to decline. Refresh before retrying.');}
   }
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Trial requests'),actions:[IconButton(tooltip:'Refresh requests',onPressed:_load,icon:const Icon(Icons.refresh))]),body:SafeArea(child:ListView(padding:const EdgeInsets.all(20),children:[
-    const Text('New registrations appear here. Approve only students you recognize. Owner notices appear while QYNX is open and refresh every 15 seconds. Background push notifications are not configured; check this inbox when reopening the app.'),const SizedBox(height:14),
+    const Text('New registrations appear here. Approve only students you recognize. Owner notices appear while MedFlux is open and refresh every 15 seconds. Background push notifications are not configured; check this inbox when reopening the app.'),const SizedBox(height:14),
     if(_loading)const LinearProgressIndicator(),
     if(_error!=null)Text(_error!),
     for(final r in _requests.whereType<Map>())Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[

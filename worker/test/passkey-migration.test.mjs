@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ownerPasskeys} from '../src/owner-passkeys.mjs';
-const origins=['https://qynx-iphone-preview.isa007.chatgpt.site','https://qynx-pwa-web.voidrunner-812.workers.dev'];
+const origins=['https://qynx-iphone-preview.isa007.chatgpt.site','https://qynx-pwa-web.voidrunner-812.workers.dev','https://medflux-pwa-web.voidrunner-812.workers.dev'];
 const uid='11111111-1111-4111-8111-111111111111',sid='77777777-7777-4777-8777-777777777777';
 const token='a.'+Buffer.from(JSON.stringify({session_id:sid,amr:[{method:'totp',timestamp:Math.floor(Date.now()/1000)}]})).toString('base64url')+'.b';
 for(const origin of origins) test('passkey records and challenges stay scoped to '+new URL(origin).hostname,async()=>{

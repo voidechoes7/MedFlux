@@ -266,7 +266,7 @@ class QynxApi {
     final uri = Uri.parse(workerUrl).resolve(
       '/v1/blocks/$blockId/items/$position/media/$mediaId');
     if (uri.scheme != 'https') {
-      throw const QynxApiException('The QYNX server address is invalid.');
+      throw const QynxApiException('The MedFlux server address is invalid.');
     }
     return uri;
   }
@@ -309,7 +309,7 @@ class QynxApi {
     final session = authenticated ? await _authorizedSession() : null;
     final uri = Uri.parse(workerUrl).resolve(path);
     if (uri.scheme != 'https') {
-      throw const QynxApiException('The QYNX server address is invalid.');
+      throw const QynxApiException('The MedFlux server address is invalid.');
     }
     final client = _http;
     int status;
@@ -391,7 +391,7 @@ class QynxApi {
         'Too many requests at once. Wait a moment, then retry.');
     }
     if (status != 200 && status != 201) {
-      throw const QynxApiException('The QYNX service is unavailable.');
+      throw const QynxApiException('The MedFlux service is unavailable.');
     }
     try {
       final data = jsonDecode(body);
@@ -399,7 +399,7 @@ class QynxApi {
     } on FormatException {
       // Ignore upstream details: they can contain sensitive diagnostics.
     }
-    throw const QynxApiException('The QYNX service returned invalid data.');
+    throw const QynxApiException('The MedFlux service returned invalid data.');
   }
 }
 

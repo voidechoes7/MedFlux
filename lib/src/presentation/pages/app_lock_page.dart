@@ -169,7 +169,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
                               size: 34, color: scheme.primary),
                         ),
                         const SizedBox(height: 18),
-                        Text('QYNX QBank is locked',
+                        Text('MedFlux is locked',
                             style: Theme.of(context).textTheme.headlineSmall),
                         const SizedBox(height: 8),
                         Text(

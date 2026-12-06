@@ -30,7 +30,7 @@ class _KeyPasswordRecoveryPageState extends State<KeyPasswordRecoveryPage> with 
     body:QynxBackdrop(child:SafeArea(child:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(22),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:480),child:QynxPanel(child:Form(key:_form,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       if(_newKey==null) ...[
         Text('Use your saved recovery key',style:Theme.of(context).textTheme.titleLarge),const SizedBox(height:10),
-        const Text('Enter your username and private recovery key. Your owner approval, study history and trial dates will stay the same. Recovery signs out your other QYNX sessions.'),const SizedBox(height:18),
+        const Text('Enter your username and private recovery key. Your owner approval, study history and trial dates will stay the same. Recovery signs out your other MedFlux sessions.'),const SizedBox(height:18),
         TextFormField(controller:_email,autocorrect:false,
           keyboardType:_legacy?TextInputType.emailAddress:TextInputType.text,
           decoration:InputDecoration(labelText:_legacy?'Previous account email':'Username'),

@@ -1,4 +1,4 @@
-name: QYNX client regression checks
+name: MedFlux client regression checks
 on:
   pull_request:
     paths: ['lib/**', 'test/**', 'worker/**', 'pubspec.yaml', 'tools/test_private_auth_079.py', 'tools/migrations/**', 'supabase/**', '.github/workflows/qynx-client-check.yml']

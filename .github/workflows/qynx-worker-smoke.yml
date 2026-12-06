@@ -1,4 +1,4 @@
-name: QYNX Worker public smoke check
+name: MedFlux Worker public smoke check
 
 on:
   push:
@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Wait for QYNX Worker deployment and check anonymous denial
+      - name: Wait for MedFlux Worker deployment and check anonymous denial
         shell: bash
         run: |
           set -euo pipefail
@@ -34,12 +34,12 @@ jobs:
                 status=$(curl --silent --show-error --max-time 10 -o /tmp/qynx-audit -w '%{http_code}' "$base$path")
                 [ "$status" = "401" ] || { echo "::error::Unexpected anonymous access on $path: $status"; exit 1; }
               done
-              echo "QYNX Worker is live; anonymous review is denied."
+              echo "MedFlux Worker is live; anonymous review is denied."
               exit 0
             fi
             echo "Attempt $attempt: health=$health review=$denied"
             sleep 10
           done
-          echo "::error::QYNX Worker revision was not confirmed."
+          echo "::error::MedFlux Worker revision was not confirmed."
           exit 1
 

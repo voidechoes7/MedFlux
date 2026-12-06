@@ -225,8 +225,8 @@ class _BackupPageState extends ConsumerState<BackupPage> {
           .read(appControllerProvider.notifier)
           .exportEncryptedBackupBytes(password: password);
       final destination = await FilePicker.saveFile(
-        dialogTitle: 'Save encrypted QYNX QBank backup',
-        fileName: 'QYNX QBank-backup-$timestamp.neobackup',
+        dialogTitle: 'Save encrypted MedFlux backup',
+        fileName: 'MedFlux-backup-$timestamp.neobackup',
         bytes: bytes,
         mimeType: 'application/octet-stream',
         type: FileType.custom,
@@ -310,7 +310,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
 
   Future<void> _restore() async {
     final selected = await FilePicker.pickFile(
-      dialogTitle: 'Select a QYNX QBank backup',
+      dialogTitle: 'Select a MedFlux backup',
       type: FileType.custom,
       allowedExtensions: const ['neobackup'],
     );
@@ -323,7 +323,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       builder: (context) => AlertDialog(
         title: const Text('Merge this backup?'),
         content: const Text(
-          'QYNX QBank will add missing attempts and sessions and merge newer notes and marks. Existing immutable attempts will not be deleted.',
+          'MedFlux will add missing attempts and sessions and merge newer notes and marks. Existing immutable attempts will not be deleted.',
         ),
         actions: [
           TextButton(

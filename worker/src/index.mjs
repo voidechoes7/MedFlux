@@ -31,7 +31,7 @@ function configured(env) {
   if (!env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY ||
       !env.SUPABASE_SECRET_KEY || !env.CONTENT ||
       typeof env.QYNX_RATE?.limit !== 'function') {
-    throw new Error('QYNX Worker is not configured');
+    throw new Error('MedFlux Worker is not configured');
   }
   const base = new URL(env.SUPABASE_URL);
   if (base.protocol !== 'https:' || base.username || base.password ||
@@ -190,7 +190,7 @@ async function rows(base, env, table, fields, filter, fetcher) {
     headers: { apikey: env.SUPABASE_SECRET_KEY, Accept: 'application/json' },
     cache: 'no-store',
   });
-  if (!response.ok) throw new Error('QYNX database unavailable');
+  if (!response.ok) throw new Error('MedFlux database unavailable');
   const data = await response.json();
   if (!Array.isArray(data)) throw new Error('Invalid database response');
   return data;
@@ -386,7 +386,7 @@ async function createBlock(request, userId, env, base, fetcher) {
     }),
     cache: 'no-store',
   });
-  if (!response.ok) throw new Error('QYNX transaction unavailable');
+  if (!response.ok) throw new Error('MedFlux transaction unavailable');
   const result = await response.json();
   const status = {
     INVALID_REQUEST: 400, ACCESS_REQUIRED: 403,
@@ -998,10 +998,10 @@ async function handleCore(request, env, fetcher = fetch) {
     if (request.method === 'GET' && url.pathname === '/auth/confirmed') {
       return new Response('<!doctype html><html lang="en"><meta charset="utf-8">' +
         '<meta name="viewport" content="width=device-width,initial-scale=1">' +
-        '<title>QYNX account</title><body style="font:18px system-ui;' +
+        '<title>MedFlux account</title><body style="font:18px system-ui;' +
         'max-width:34rem;margin:12vh auto;padding:1.5rem;color:#172442">' +
-        '<h1>Return to QYNX QBank</h1>' +
-        '<p>Your confirmation link was processed. Open the QYNX app ' +
+        '<h1>Return to MedFlux</h1>' +
+        '<p>Your confirmation link was processed. Open the MedFlux app ' +
         'and sign in with your email and password.</p></body></html>', {
         headers: { ...SAFE_HEADERS, 'Content-Type': 'text/html; charset=utf-8',
           'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'" },
@@ -1214,7 +1214,7 @@ async function handleCore(request, env, fetcher = fetch) {
 }
 
 // Explicit web origin; native clients carry no Origin header.
-const QYNX_WEB_ORIGINS = new Set(['https://qynx-iphone-preview.isa007.chatgpt.site', 'https://qynx-pwa-web.voidrunner-812.workers.dev']);
+const QYNX_WEB_ORIGINS = new Set(['https://qynx-iphone-preview.isa007.chatgpt.site', 'https://qynx-pwa-web.voidrunner-812.workers.dev', 'https://medflux-pwa-web.voidrunner-812.workers.dev']);
 export async function handle(request, env, fetcher = fetch) {
   const origin = request.headers.get('Origin');
   if (origin && !QYNX_WEB_ORIGINS.has(origin)) return json({error:'ORIGIN_NOT_ALLOWED'},403);

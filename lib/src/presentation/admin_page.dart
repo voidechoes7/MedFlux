@@ -284,7 +284,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
           title: const Text('Permanently delete this account?'),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
             Text('${user['email']}\n\nThis removes sign-in access, study history, '
-              'notes, flashcards and QYNX access records. The server checks for '
+              'notes, flashcards and MedFlux access records. The server checks for '
               '90 days of inactivity and remaining access before deleting.'),
             TextField(
               autofocus: true, keyboardType: TextInputType.number,
@@ -401,7 +401,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
             Icon(Icons.admin_panel_settings_outlined,size:36,color:Theme.of(context).colorScheme.primary),
             const SizedBox(height:14),Text('Protect your owner workspace',style:Theme.of(context).textTheme.titleLarge),
             const SizedBox(height:10),const Text('Only your owner account can open this panel. The authenticator adds a six-digit code before you can view users or change access.'),
-            const SizedBox(height:14),const Text('1  Open your authenticator app and add a TOTP account manually.\n\n2  Name it QYNX Owner and enter the setup key shown below. Save the key privately before leaving this screen.\n\n3  Return here and enter the current six-digit code. Codes change every 30 seconds.'),
+            const SizedBox(height:14),const Text('1  Open your authenticator app and add a TOTP account manually.\n\n2  Name it MedFlux Owner and enter the setup key shown below. Save the key privately before leaving this screen.\n\n3  Return here and enter the current six-digit code. Codes change every 30 seconds.'),
             const SizedBox(height:12),const Text('After setup, use the same authenticator whenever owner verification is requested. Student accounts do not need this owner verification. Passwords are never displayed.',style:TextStyle(fontSize:12)),
           ])),const SizedBox(height:16),
           if(!_mfaChecked) const LinearProgressIndicator(),

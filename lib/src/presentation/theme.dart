@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 
 enum NeoPalette {
-  qynxCyber('QYNX cyber', Color(0xFF007CC2)),
+  qynxCyber('MedFlux cyber', Color(0xFF007CC2)),
   teal('Clinical teal', Color(0xFF087E8B)),
   indigo('Deep indigo', Color(0xFF4F46E5)),
   blue('Cobalt blue', Color(0xFF2563EB)),

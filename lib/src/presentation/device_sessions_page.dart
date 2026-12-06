@@ -17,12 +17,12 @@ class _DeviceSessionsPageState extends State<DeviceSessionsPage>{
   catch(_){if(mounted)setState(()=>_error='Could not load sessions. Reconnect and retry.');}
   finally{if(mounted)setState(()=>_busy=false);}
  }
- String _platform(dynamic value)=>switch(value){'android'=>'Android','windows'=>'Windows','ios'=>'iOS','macos'=>'macOS','linux'=>'Linux','web'=>'Browser',_=>'QYNX device'};
+ String _platform(dynamic value)=>switch(value){'android'=>'Android','windows'=>'Windows','ios'=>'iOS','macos'=>'macOS','linux'=>'Linux','web'=>'Browser',_=>'MedFlux device'};
  String _date(dynamic value){final d=DateTime.tryParse('$value')?.toLocal();return d==null?'Not available':'${d.year}-${d.month.toString().padLeft(2,'0')}-${d.day.toString().padLeft(2,'0')} ${d.hour.toString().padLeft(2,'0')}:${d.minute.toString().padLeft(2,'0')}';}
  Future<void> _close(String action,{Map? session}) async{
   final label=action=='all'?'all devices':action=='others'?'all other devices':session?['current']==true?'this device':'this device session';
   final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text('Sign out $label?'),
-   content:const Text('Study progress stays in your account. QYNX access ends for the selected sessions.'),
+   content:const Text('Study progress stays in your account. MedFlux access ends for the selected sessions.'),
    actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Sign out'))]));
   if(ok!=true||!mounted)return;setState(()=>_busy=true);
   try{

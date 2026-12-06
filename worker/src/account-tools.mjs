@@ -76,10 +76,10 @@ export async function ownerRecovery(request,userId,subject,env,base,fetcher){
   }
   const result=await rpc('qynx_owner_recovery',{p_actor:userId,p_owner:env.OWNER_USER_ID,p_subject:subject,p_action:data.action,p_checkpoint:data.checkpointId??null,p_payload:payload},env,base,fetcher);
   if(result.error)return result;
-  if(data.action==='export')return {backup:await encryptBackup(result.backup,data.passphrase),filename:'QYNX-progress-'+subject.slice(0,8)+'.qynxbackup'};
+  if(data.action==='export')return {backup:await encryptBackup(result.backup,data.passphrase),filename:'MedFlux-progress-'+subject.slice(0,8)+'.qynxbackup'};
   return result;
 }
 export async function checkpointAfterAnswer(userId,reason,env,base,fetcher){
   try{await rpc('qynx_checkpoint_if_due',{p_user_id:userId,p_reason:reason},env,base,fetcher);}
-  catch{console.warn('QYNX progress checkpoint deferred');}
+  catch{console.warn('MedFlux progress checkpoint deferred');}
 }

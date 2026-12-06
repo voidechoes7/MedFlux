@@ -6,8 +6,8 @@ for (const build of _flutter.buildConfig.builds) {
 }
 _flutter.loader.load({config: {canvasKitMaximumSurfaces: 2, assetBase:'qynx-builds/__QYNX_RELEASE__/'}, onEntrypointLoaded: async initializer => {
  const boot = document.getElementById('boot-status');
- if (boot) boot.textContent = 'QYNX · Starting the secure app…';
+ if (boot) boot.textContent = 'MedFlux · Starting the secure app…';
  const engine = await initializer.initializeEngine({canvasKitMaximumSurfaces: 2, assetBase:'qynx-builds/__QYNX_RELEASE__/'});
- if (boot) boot.textContent = 'QYNX · Restoring your session…';
+ if (boot) boot.textContent = 'MedFlux · Restoring your session…';
  await engine.runApp();
 }}).catch(error => window.qynxBootError?.(error));

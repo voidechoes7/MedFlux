@@ -1,4 +1,4 @@
-name: Import private QYNX content
+name: Import private MedFlux content
 on:
   push:
     branches:

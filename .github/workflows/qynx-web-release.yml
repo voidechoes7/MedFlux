@@ -1,4 +1,4 @@
-name: QYNX iPhone PWA build
+name: MedFlux iPhone PWA build
 on:
   pull_request:
     paths: ['lib/**','pubspec.yaml','web/**','tools/prepare_web_release.py','tools/web-shell/**','tools/stamp_web_release.py','tools/qynx-*.js','.github/workflows/qynx-web-release.yml']

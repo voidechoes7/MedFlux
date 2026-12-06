@@ -1,4 +1,4 @@
-name: QYNX Windows QBank release
+name: MedFlux Windows QBank release
 on:
   pull_request:
     paths: ['lib/**','test/**','integration_test/**','pubspec.yaml','tools/prepare_windows_release.py','tools/audit_windows_release.py','.github/workflows/qynx-windows-release.yml']
@@ -47,7 +47,7 @@ jobs:
         env:
           QYNX_WINDOWS_REVIEW_DIR: ${{ github.workspace }}\build\review\windows
         run: flutter test integration_test/windows_smoke_test.dart -d windows --no-pub
-      - name: Build optimized QYNX QBank for Windows
+      - name: Build optimized MedFlux for Windows
         run: flutter build windows --release --obfuscate --split-debug-info=build/private-windows-symbols
       - name: Include Microsoft redistributable runtime and verify bundle
         shell: pwsh

@@ -9,7 +9,7 @@ class AboutPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PageFrame(
-      title: 'About QYNX QBank',
+      title: 'About MedFlux',
       subtitle:
           'An independent, private, offline-first medical study workspace.',
       children: [
@@ -37,12 +37,12 @@ class AboutPage extends StatelessWidget {
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Image.asset(
-                    'assets/branding/qynx_logo.jpg',
+                    'assets/branding/medflux_icon.jpg',
                     fit: BoxFit.cover,
                   ),
                 ),
                 const SizedBox(height: 18),
-                Text('QYNX QBank',
+                Text('MedFlux',
                     style: Theme.of(context).textTheme.headlineMedium),
                 const SizedBox(height: 5),
                 const Text('Version 0.7.6 · Private study runtime'),
@@ -79,7 +79,7 @@ class AboutPage extends StatelessWidget {
                         ),
                         SizedBox(height: 7),
                         Text(
-                          'A free Apple signature lasts 7 days. Before it expires, reinstall or auto-refresh the same IPA through Sideloadly using the same Apple Account and bundle ID. Install over QYNX QBank—do not delete it—so local content and settings remain.',
+                          'A free Apple signature lasts 7 days. Before it expires, reinstall or auto-refresh the same IPA through Sideloadly using the same Apple Account and bundle ID. Install over MedFlux—do not delete it—so local content and settings remain.',
                         ),
                       ],
                     ),
@@ -106,7 +106,7 @@ class AboutPage extends StatelessWidget {
                 const _Guarantee(
                     icon: Icons.person_off_outlined,
                     text:
-                        'No personal profile or email login is required inside QYNX QBank.'),
+                        'No personal profile or email login is required inside MedFlux.'),
                 const _Guarantee(
                     icon: Icons.sync_lock_rounded,
                     text:

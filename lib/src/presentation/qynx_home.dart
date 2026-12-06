@@ -52,7 +52,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
 
   bool get _isAssessment => _personalCollection?['kind'] == 'assessment';
   String get _testSource => _personalCollection == null
-      ? 'Step 1 · Original QYNX bank'
+      ? 'Step 1 · Original MedFlux bank'
       : '${QynxExam.fromId(_personalCollection?['exam']).label} · ${_personalCollection?['title']}';
   Map<String, dynamic>? get _testCatalog => _personalCollection == null ? _catalog : _personalCatalog;
   int _size = 20;
@@ -571,7 +571,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
           fontSize: 23, fontWeight: FontWeight.w600)),
         const SizedBox(height: 7),
         Text(expiryText == null
-          ? _canStudy ? 'Your access is verified by the QYNX server.'
+          ? _canStudy ? 'Your access is verified by the MedFlux server.'
               : 'You can explore the full catalog while access is pending.'
           : 'Expires: $expiryText',
           style: const TextStyle(color: Color(0xFFF1FAFF), height: 1.35)),
@@ -666,9 +666,15 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     final s=Theme.of(context).colorScheme;
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Padding(padding:const EdgeInsets.symmetric(vertical:16),child:Row(children:[
-        ShaderMask(shaderCallback:(bounds)=>LinearGradient(colors:[s.primary,s.tertiary]).createShader(bounds),
-          child:const Text('QYNX',style:TextStyle(color:Colors.white,fontSize:32,letterSpacing:4,fontWeight:FontWeight.w900))),
-        const Spacer(),Container(padding:const EdgeInsets.symmetric(horizontal:14,vertical:9),
+        Expanded(child: FittedBox(
+          fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
+          child: ShaderMask(
+            shaderCallback: (bounds) => LinearGradient(colors: [s.primary, s.tertiary]).createShader(bounds),
+            child: const Text('MedFlux', style: TextStyle(color: Colors.white,
+              fontSize: 32, letterSpacing: 4, fontWeight: FontWeight.w900)),
+          ),
+        )),
+        const SizedBox(width: 12),Container(padding:const EdgeInsets.symmetric(horizontal:14,vertical:9),
           decoration:BoxDecoration(color:s.primary.withValues(alpha:.08),borderRadius:BorderRadius.circular(13),border:Border.all(color:s.primary.withValues(alpha:.2))),
           child:Text('MEDICAL QBANK',style:TextStyle(color:s.primary,fontSize:11,letterSpacing:1.4,fontWeight:FontWeight.w700))),
       ])),
@@ -717,7 +723,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   }
 
   static const _originalCollection = {
-    'id': 'step1-main', 'title': 'Original QYNX bank',
+    'id': 'step1-main', 'title': 'Original MedFlux bank',
     'kind': 'practice', 'exam': 'step1',
   };
 
@@ -775,7 +781,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         if (exam == QynxExam.step1 && selected == QynxBank.uworld &&
             _subjectRows.isNotEmpty) ...[
           const SizedBox(height: 20),
-          Text('Original QYNX bank by subject',
+          Text('Original MedFlux bank by subject',
             style: Theme.of(context).textTheme.titleMedium),
           for (final item in _subjectRows) if (item is Map) _subjectCard(item),
         ],
@@ -931,7 +937,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       sum + (item is Map ? (item['questionCount'] as int? ?? 0) : 0));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _intro('My progress',
-        'Your answers and finished blocks sync through your QYNX account.'),
+        'Your answers and finished blocks sync through your MedFlux account.'),
       if (progress == null)
         const QynxPanel(child: Text(
           'Progress is temporarily unavailable. Pull down to retry.'))
@@ -1027,7 +1033,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _intro(title, _reviewKind == 'unused'
         ? 'Questions not answered in your existing blocks.'
-        : 'Your saved study history follows your QYNX account.'),
+        : 'Your saved study history follows your MedFlux account.'),
       if (_reviewItems.isEmpty && !_busy && _error == null)
         QynxPanel(child: Text('No ${title.toLowerCase()} questions yet.')),
       ReviewSessions(items:_reviewItems,blocks:_blocks,onOpen:(id,position)=>unawaited(_openBlock(id,position:position))),
@@ -1049,7 +1055,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Text('Account link code'),
           const SizedBox(height: 7),
-          const Text('Share a new code privately with the QYNX owner '
+          const Text('Share a new code privately with the MedFlux owner '
             'when requesting trial or plan access.'),
           const SizedBox(height: 16),
           OutlinedButton.icon(onPressed: _busy ? null : _requestCode,
@@ -1082,7 +1088,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   Widget _subscriptionRequired()=>QynxPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     Icon(Icons.lock_clock_outlined,size:42,color:Theme.of(context).colorScheme.primary),const SizedBox(height:18),
     Text('Subscription required',style:Theme.of(context).textTheme.headlineSmall),const SizedBox(height:12),
-    const Text('Your trial has ended or your access is inactive. Contact the QYNX owner to activate a 1, 3 or 6 month subscription. Your saved progress is kept.'),
+    const Text('Your trial has ended or your access is inactive. Contact the MedFlux owner to activate a 1, 3 or 6 month subscription. Your saved progress is kept.'),
     const SizedBox(height:18),FilledButton.icon(onPressed:_refresh,icon:const Icon(Icons.refresh),label:const Text('Check access')),
     TextButton(onPressed:()=>_select(5),child:const Text('Account & access')),
   ]));
@@ -1149,12 +1155,12 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
               children: [
                 Row(children: [
                   ClipRRect(borderRadius: BorderRadius.circular(14),
-                    child: Image.asset('assets/branding/qynx_logo.jpg',
+                    child: Image.asset('assets/branding/medflux_icon.jpg',
                       width: 49, height: 49)),
                   const SizedBox(width: 12),
                   Expanded(child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('QYNX QBANK', style: Theme.of(context)
+                      Text('MedFlux', style: Theme.of(context)
                         .textTheme.titleMedium),
                       Text('USMLE STEPS 1–3', style: TextStyle(
                         fontSize: 11, letterSpacing: 1,

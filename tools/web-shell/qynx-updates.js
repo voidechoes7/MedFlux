@@ -34,14 +34,14 @@
     if (banner || dismissed === revision) return;
     banner = document.createElement('aside');
     banner.id = 'qynx-update-notice';
-    banner.setAttribute('aria-label', 'QYNX update available');
+    banner.setAttribute('aria-label', 'MedFlux update available');
     banner.setAttribute('role', 'region');
     banner.style.cssText = 'position:fixed;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));z-index:2147483646;box-sizing:border-box;max-width:520px;margin:auto;padding:16px;border:1px solid #92b7cc;border-radius:16px;background:#eff8ff;color:#123447;font:15px system-ui;box-shadow:0 4px 24px #0003;pointer-events:auto';
     const text = document.createElement('p');
-    text.textContent = 'A new version of QYNX is ready. Save any changes, then tap Update.';
+    text.textContent = 'A new version of MedFlux is ready. Save any changes, then tap Update.';
     text.style.cssText = 'margin:0 0 12px';
     const update = document.createElement('button');
-    update.type = 'button'; update.textContent = 'Update QYNX';
+    update.type = 'button'; update.textContent = 'Update MedFlux';
     update.style.cssText = 'min-height:44px;padding:8px 18px;border:0;border-radius:10px;background:#006c93;color:white;font:inherit;touch-action:manipulation';
     const later = document.createElement('button');
     later.type = 'button'; later.textContent = 'Later';
@@ -58,8 +58,8 @@
         target.searchParams.set('qynx-update', revision);
         location.replace(target.href);
       } catch (_) {
-        text.textContent = 'QYNX could not finish updating. Check your connection and tap Update to retry.';
-        update.disabled = false; later.disabled = false; update.textContent = 'Update QYNX';
+        text.textContent = 'MedFlux could not finish updating. Check your connection and tap Update to retry.';
+        update.disabled = false; later.disabled = false; update.textContent = 'Update MedFlux';
       } finally { clearTimeout(timer); }
     });
     later.addEventListener('click', () => { dismissed = revision; banner.remove(); banner = null; });

@@ -96,7 +96,7 @@ class _OwnerPasskeyVerificationState extends State<OwnerPasskeyVerification>
       title: const Text('Verify owner to set up Face ID'),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Enter the code from your existing QYNX Owner authenticator. Then continue to save your passkey with Face ID, Touch ID or the device passcode.'),
+          const Text('Enter the code from your existing MedFlux Owner authenticator. Then continue to save your passkey with Face ID, Touch ID or the device passcode.'),
           const SizedBox(height: 16),
           if (_loading || _busy) const LinearProgressIndicator(),
           if (_factors.length > 1) DropdownButtonFormField<String>(

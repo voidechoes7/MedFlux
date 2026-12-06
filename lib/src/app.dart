@@ -39,7 +39,7 @@ class _QynxQBankAppState extends ConsumerState<QynxQBankApp>
   Widget build(BuildContext context) {
     final state = ref.watch(appControllerProvider);
     return MaterialApp(
-      title: 'QYNX QBank',
+      title: 'MedFlux',
       debugShowCheckedModeBanner: false,
       theme: buildNeoTheme(Brightness.light, state.palette),
       darkTheme: buildNeoTheme(Brightness.dark, state.palette),

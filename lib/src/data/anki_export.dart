@@ -28,7 +28,7 @@ String encodeAnkiFlashcards(Iterable<Map<String, dynamic>> cards) {
 
 Future<bool> saveAnkiFlashcards(String exam, List<Map<String, dynamic>> cards) async {
   final text = encodeAnkiFlashcards(cards);
-  final filename = 'qynx-$exam-flashcards.tsv';
+  final filename = 'medflux-$exam-flashcards.tsv';
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
     const picker = MethodChannel('qynx/recovery_file');
     final saved = await picker.invokeMethod<bool>('saveAnki', {
