@@ -4,13 +4,17 @@ MedFlux is the public brand for the existing app. Android package/signing identi
 
 Independent USMLE Step 1, Step 2 CK and Step 3 study app. This is a private development repository. The active Flutter entry point uses MedFlux username/password accounts with a migration path for existing accounts and a separate Cloudflare Worker and Supabase project. NEO-QBANK production is not modified.
 
+## Web app
+
+[Open MedFlux](https://medflux-pwa-web.voidrunner-812.workers.dev). Existing PWA installations can keep using their original address and enrolled passkeys.
+
 ## Current development build
 
-- QYNX-branded dashboard, study library, block builder, tutor/exam review, previous tests, progress, notes, markers, account and owner access controls.
+- MedFlux dashboard, study library, block builder, tutor/exam review, previous tests, progress, notes, markers, account and owner access controls.
 - Complete catalog counts are visible while question content is requested one item at a time from the private R2-backed Worker. The APK contains no question database or media package. Answers and explanations are sent only after the server permits feedback for the block mode.
 - Server-owned access decisions, manually approved trial and subscriptions, and synchronized answers, notes, and markers are implemented for the MedFlux project. Trial limits and idempotent block creation are enforced on the server.
 - Permanent Android package `com.qynx.qbank`, with a retained signing certificate. The owner approved one migration from older review apps. Later versions keep this package and certificate and increase versionCode. Screenshots are enabled for owner testing. See [Android releases and migration](docs/ANDROID_RELEASE.md).
-- The old local import, personal activation, video library, and offline question cache remain only as unreachable migration reference files. Do not run the NEO SQL files or its deployment templates against QYNX.
+- The old local import, personal activation, video library, and offline question cache remain only as unreachable migration reference files. Do not run the NEO SQL files or its deployment templates against MedFlux.
 
 ## Build and deployment
 
