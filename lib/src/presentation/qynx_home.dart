@@ -1,5 +1,6 @@
 import 'package:qynx_qbank/src/presentation/widgets/desktop_workspace.dart';
 import 'package:qynx_qbank/src/presentation/widgets/study_library_sections.dart';
+import 'package:qynx_qbank/src/presentation/bank_updates_page.dart';
 import 'package:flutter/foundation.dart';
 import 'package:qynx_qbank/src/presentation/app_lock_gate.dart';
 import 'dart:convert';
@@ -636,8 +637,10 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   }
 
   void _openStudyResources() {
+    final accountId = _account?['userId'];
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
-      StudyResourcesPage(api: _api, exam: _libraryExam)));
+      StudyResourcesPage(api: _api, exam: _libraryExam,
+        accountId: accountId is String ? accountId : null)));
   }
 
   Future<void> _openStudyPlan() async {
@@ -699,12 +702,18 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       const SizedBox(height: 10),
       OutlinedButton.icon(onPressed: _openStudyResources,
         icon: const Icon(Icons.auto_stories_outlined),
-        label: const Text('Flashcards, library & anatomy')),
+        label: const Text('Study library and tools')),
       if (_canStudy) ...[
         const SizedBox(height: 8),
         OutlinedButton.icon(onPressed: _openStudyPlan,
           icon: const Icon(Icons.event_note_outlined),
           label: const Text('Study planner')),
+        if (_account?['userId'] case final String accountId) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(icon: const Icon(Icons.update_outlined), label: const Text('Bank updates'),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
+              BankUpdatesPage(api: _api, accountId: accountId)))),
+        ],
       ],
       const SizedBox(height:18),
       if(_progress!=null) ProgressOverview(progress:_progress!,total:total),
