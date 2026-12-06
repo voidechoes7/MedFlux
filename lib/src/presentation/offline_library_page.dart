@@ -63,17 +63,19 @@ class _OfflineLibraryPageState extends State<OfflineLibraryPage> {
         _store.personalArticles(),
         _store.progress(),
       ]);
-      if (mounted)
+      if (mounted) {
         setState(() {
           _personal = data[0] as List<StudyArticle>;
           _progress = data[1] as Map<String, LibraryProgress>;
           _storageWarning = null;
         });
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => _storageWarning = 'Local reading data is unavailable. You can still open the guides.',
         );
+      }
     } finally {
       if (mounted) setState(() => _loadingLocal = false);
     }
@@ -118,13 +120,14 @@ class _OfflineLibraryPageState extends State<OfflineLibraryPage> {
       );
       final next = [..._personal, article];
       await _store.saveArticles(next);
-      if (mounted)
+      if (mounted) {
         setState(() {
           _personal = next;
           _shelf = _Shelf.personal;
           _category = null;
           _query.clear();
         });
+      }
     } on FormatException catch (error) {
       if (mounted) _message(error.message);
     } catch (_) {
@@ -192,17 +195,20 @@ class _OfflineLibraryPageState extends State<OfflineLibraryPage> {
 
   List<StudyArticle> _filter(List<StudyArticle> articles) {
     final result = articles.where((article) {
-      if (_shelf == _Shelf.saved && _progress[article.id]?.saved != true)
+      if (_shelf == _Shelf.saved && _progress[article.id]?.saved != true) {
         return false;
+      }
       if (_shelf == _Shelf.recent &&
-          (_progress[article.id]?.lastOpened ?? 0) == 0)
+          (_progress[article.id]?.lastOpened ?? 0) == 0) {
         return false;
+      }
       if (_shelf == _Shelf.personal && !article.personal) return false;
       if (_shelf == _Shelf.all &&
           _exam != null &&
           article.exams.isNotEmpty &&
-          !article.exams.contains(_exam!.name))
+          !article.exams.contains(_exam!.name)) {
         return false;
+      }
       return (_category == null || article.category == _category) &&
           article.matches(_query.text);
     }).toList();
@@ -226,14 +232,16 @@ class _OfflineLibraryPageState extends State<OfflineLibraryPage> {
   Widget build(BuildContext context) => FutureBuilder<List<StudyArticle>>(
     future: _guide,
     builder: (context, snapshot) {
-      if (snapshot.hasError)
+      if (snapshot.hasError) {
         return const Center(child: Text('The bundled guides could not open.'));
-      if (!snapshot.hasData)
+      }
+      if (!snapshot.hasData) {
         return const Center(
           child: CircularProgressIndicator(
             semanticsLabel: 'Loading study library',
           ),
         );
+      }
       final all = [...snapshot.data!, ..._personal];
       final categories = all
           .where((a) => !a.personal)
@@ -450,7 +458,7 @@ class _ArticleReaderState extends State<_ArticleReader> {
   String _selected = '';
   double _size = 1;
   bool _wideSpacing = false;
-  bool _highContrast = false;
+  bool? _highContrast;
   bool _failed = false;
 
   @override
@@ -494,13 +502,14 @@ class _ArticleReaderState extends State<_ArticleReader> {
     final article = widget.article;
     final section = article.sections[_index];
     final color = Theme.of(context).colorScheme;
+    final highContrast = _highContrast ?? MediaQuery.highContrastOf(context);
     final marked = widget.progress.marks[_index];
-    final paper = _highContrast
+    final paper = highContrast
         ? Theme.of(context).brightness == Brightness.dark
               ? Colors.black
               : Colors.white
         : color.surface;
-    final ink = _highContrast
+    final ink = highContrast
         ? Theme.of(context).brightness == Brightness.dark
               ? Colors.white
               : Colors.black
@@ -573,7 +582,7 @@ class _ArticleReaderState extends State<_ArticleReader> {
                     ),
                     FilterChip(
                       label: const Text('High contrast'),
-                      selected: _highContrast,
+                      selected: highContrast,
                       onSelected: (value) =>
                           setState(() => _highContrast = value),
                     ),
@@ -614,8 +623,9 @@ class _ArticleReaderState extends State<_ArticleReader> {
                           key: ValueKey(_index),
                           onSelectionChanged: (selection) {
                             final quote = selection?.plainText.trim() ?? '';
-                            if (quote != _selected)
+                            if (quote != _selected) {
                               setState(() => _selected = quote);
+                            }
                           },
                           child: Text(
                             section.text,
@@ -707,7 +717,7 @@ class _ArticleReaderState extends State<_ArticleReader> {
                           } catch (_) {
                             /* The network link can be retried later. */
                           }
-                          if (!opened && context.mounted)
+                          if (!opened && context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
                                 content: Text(
@@ -715,6 +725,7 @@ class _ArticleReaderState extends State<_ArticleReader> {
                                 ),
                               ),
                             );
+                          }
                         },
                         label: const Text('Official source online'),
                       ),

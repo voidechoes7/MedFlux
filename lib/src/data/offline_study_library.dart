@@ -95,14 +95,16 @@ class StudyArticle {
       if (match == null || sections.length >= 79) {
         lines.add(line);
       } else {
-        if (lines.isNotEmpty)
+        if (lines.any((line) => line.trim().isNotEmpty)) {
           sections.add((title: heading, text: lines.join('\n').trim()));
+        }
         heading = match[1]!;
         lines = [];
       }
     }
-    if (lines.isNotEmpty)
+    if (lines.any((line) => line.trim().isNotEmpty)) {
       sections.add((title: heading, text: lines.join('\n').trim()));
+    }
     if (sections.every((section) => section.text.isEmpty)) {
       throw const FormatException('The file has no readable text.');
     }

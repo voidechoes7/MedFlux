@@ -709,7 +709,9 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
   void _selectShortcut(List<dynamic> choices, int index) {
     if (ModalRoute.of(context)?.isCurrent != true || _busy || _paused ||
         _timeExpired || _block?['status'] == 'finished' || _attempts.containsKey(_position) ||
-        index >= choices.length) return;
+        index >= choices.length) {
+      return;
+    }
     final choice = choices[index];
     if (choice is! Map || choice['id'] is! int) return;
     final id = choice['id'] as int;

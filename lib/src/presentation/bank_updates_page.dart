@@ -52,8 +52,9 @@ class _BankUpdatesPageState extends State<BankUpdatesPage> {
         _checkedAt = DateTime.parse(saved['checkedAt'] as String);
       });
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() => _error = 'The last saved comparison could not open.');
+      }
     } finally {
       if (mounted) setState(() => _restoring = false);
     }
@@ -72,8 +73,9 @@ class _BankUpdatesPageState extends State<BankUpdatesPage> {
       ]);
       final base = data.first['availability']?['total'];
       final rows = data.last['collections'];
-      if (base is! int || base < 0 || rows is! List)
+      if (base is! int || base < 0 || rows is! List) {
         throw const FormatException('Invalid catalog counts');
+      }
       final next = <String, _BankCount>{
         'main': (title: 'Main question bank', exam: 'step1', count: base),
       };
@@ -122,17 +124,19 @@ class _BankUpdatesPageState extends State<BankUpdatesPage> {
           ),
         }),
       );
-      if (mounted)
+      if (mounted) {
         setState(() {
           _counts = next;
           _checkedAt = now;
           _changes = changes;
         });
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => _error = 'Could not check the live catalog. Your previous comparison is still saved.',
         );
+      }
     } finally {
       if (mounted) setState(() => _checking = false);
     }

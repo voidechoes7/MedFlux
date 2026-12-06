@@ -19,6 +19,7 @@ def read_catalog(folder):
     accepted = (folder / 'r2' / prefix).resolve()
     objects = {}
     content_hashes = Counter()
+    media_hashes = {}
     with (folder / 'catalog_questions.private.csv').open(encoding='utf-8', newline='') as source:
         for row in csv.DictReader(source):
             key = str(UUID(row['id']))
@@ -28,18 +29,25 @@ def read_catalog(folder):
             if not source_path.is_relative_to(accepted):
                 raise ValueError('Question object lies outside its staging directory')
             question = json.loads(source_path.read_text(encoding='utf-8'))
-            # Relative object IDs for embedded media may change with the
-            # release prefix. Keep comparable question structure and taxonomy.
             for media in question.get('media', []):
-                if isinstance(media, dict):
-                    for field, value in media.items():
-                        if isinstance(value, str) and value.startswith(prefix):
-                            media[field] = value[len(prefix):]
+                key_path = media['key']
+                if not key_path.startswith(prefix + 'media/'):
+                    raise ValueError('Unexpected media object key')
+                relative = key_path[len(prefix):]
+                media_path = (accepted / relative).resolve()
+                if not media_path.is_relative_to(accepted / 'media'):
+                    raise ValueError('Media object lies outside its staging directory')
+                if relative not in media_hashes:
+                    with media_path.open('rb') as content:
+                        media_hashes[relative] = hashlib.file_digest(content, 'sha256').hexdigest()
+                media['key'] = relative
+                media['sha256'] = media_hashes[relative]
             question['catalogTaxonomy'] = [row['subject_id'], row['system_id']]
             canonical = json.dumps(question, sort_keys=True, ensure_ascii=False, separators=(',', ':'))
             objects[key] = hashlib.sha256(canonical.encode()).digest()
-            stem_choices = [question.get('stemHtml'), question.get('choices')]
-            content_hashes[json.dumps(stem_choices, sort_keys=True, ensure_ascii=False)] += 1
+            stem_choices = [question['stemHtml'], [choice['html'] for choice in question['choices']]]
+            comparable = json.dumps(stem_choices, ensure_ascii=False, separators=(',', ':'))
+            content_hashes[hashlib.sha256(comparable.encode()).digest()] += 1
     if len(objects) != manifest['questions']:
         raise ValueError('Manifest count does not match the verified catalog')
     return manifest, objects, sum(n - 1 for n in content_hashes.values() if n > 1)
@@ -68,6 +76,6 @@ if __name__ == '__main__':
     args = parser.parse_args()
     try:
         print(json.dumps(compare(args.previous, args.candidate), indent=2))
-    except (ValueError, KeyError, OSError) as error:
+    except (ValueError, KeyError, OSError, TypeError) as error:
         # File paths and raw question data never belong in release logs.
         parser.exit(1, f'Catalog comparison failed ({type(error).__name__}). Check both private staging exports.\n')
