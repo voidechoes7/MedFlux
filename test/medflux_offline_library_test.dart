@@ -58,9 +58,16 @@ void main() {
   testWidgets(
     'guest can read, save, resume and use accessible reader controls',
     (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(home: Scaffold(body: OfflineLibraryPage())),
-      );
+      tester.view.physicalSize = const Size(900, 960);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.runAsync(() async {
+        await StudyArticle.bundled();
+        await tester.pumpWidget(
+          const MaterialApp(home: Scaffold(body: OfflineLibraryPage())),
+        );
+      });
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'step 1 roadmap');
       await tester.pumpAndSettle();
