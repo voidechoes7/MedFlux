@@ -2,7 +2,7 @@ import {generateRegistrationOptions, verifyRegistrationResponse,
   generateAuthenticationOptions, verifyAuthenticationResponse} from '@simplewebauthn/server';
 
 export const PASSKEY_ORIGIN = 'https://qynx-iphone-preview.isa007.chatgpt.site';
-export const PASSKEY_ORIGINS = new Set([PASSKEY_ORIGIN, 'https://qynx-pwa-web.voidrunner-812.workers.dev']);
+export const PASSKEY_ORIGINS = new Set([PASSKEY_ORIGIN, 'https://qynx-pwa-web.voidrunner-812.workers.dev', 'https://medflux-pwa-web.voidrunner-812.workers.dev']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const B64 = /^[A-Za-z0-9_-]{1,2048}$/;
 const encode = value => btoa(String.fromCharCode(...value)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -65,8 +65,8 @@ export async function ownerPasskeys(request,path,userId,env,base,fetcher) {
     const records=await credentials();
     if(register&&records.length>=5)return result({error:'PASSKEY_LIMIT'},400);
     if(!register&&!records.length)return result({error:'PASSKEY_NOT_CONFIGURED'},400);
-    const options=register?await generateRegistrationOptions({rpName:'QYNX QBank',rpID:RP_ID,
-      userID:new TextEncoder().encode(userId),userName:'QYNX owner',userDisplayName:'QYNX owner',
+    const options=register?await generateRegistrationOptions({rpName:'MedFlux',rpID:RP_ID,
+      userID:new TextEncoder().encode(userId),userName:'MedFlux owner',userDisplayName:'MedFlux owner',
       attestationType:'none',supportedAlgorithmIDs:[-7,-257],
       authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'required',userVerification:'required'},
       excludeCredentials:records.map(r=>({id:r.credential_id,transports:r.transports})),timeout:60000})

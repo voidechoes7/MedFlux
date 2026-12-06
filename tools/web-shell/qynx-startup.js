@@ -90,7 +90,7 @@
   window.qynxBootError = () => {
     if (started) return;
     const message = document.getElementById('boot-status');
-    if (message) message.textContent = 'QYNX could not finish loading. Check your connection and retry.';
+    if (message) message.textContent = 'MedFlux could not finish loading. Check your connection and retry.';
     showRetry();
   };
   retry?.addEventListener('click', () => location.reload());

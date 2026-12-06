@@ -32,10 +32,10 @@ class QynxDesktopWorkspace extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(padding: const EdgeInsets.fromLTRB(24, 26, 20, 12), child: Row(children: [
             ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.asset(
-              'assets/branding/qynx_logo.jpg', width: 43, height: 43)),
+              'assets/branding/medflux_icon.jpg', width: 43, height: 43)),
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('QYNX', style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              Text('MedFlux', style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.w900, letterSpacing: 2)),
               Text('STUDY WORKSPACE', style: TextStyle(fontSize: 9,
                 letterSpacing: 1.2, color: s.onSurfaceVariant), maxLines: 1, overflow: TextOverflow.ellipsis),

@@ -1,4 +1,4 @@
-name: QYNX PWA Cloudflare staging
+name: MedFlux PWA Cloudflare staging
 on:
   workflow_dispatch:
     inputs:

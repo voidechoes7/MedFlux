@@ -24,7 +24,7 @@ class _OwnerRecoveryPageState extends State<OwnerRecoveryPage>{
   final pass=TextEditingController(),again=TextEditingController();final form=GlobalKey<FormState>();
   try{return await showDialog<String>(context:context,builder:(c)=>AlertDialog(title:Text(exporting?'Encrypt progress backup':'Open encrypted backup'),
    content:SingleChildScrollView(child:Form(key:form,child:Column(mainAxisSize:MainAxisSize.min,children:[
-    const Text('Use a separate backup passphrase of at least 20 characters. Four or more random words work well. Keep it in your password manager; QYNX does not save it.'),const SizedBox(height:14),
+    const Text('Use a separate backup passphrase of at least 20 characters. Four or more random words work well. Keep it in your password manager; MedFlux does not save it.'),const SizedBox(height:14),
     TextFormField(controller:pass,obscureText:true,autocorrect:false,enableSuggestions:false,decoration:const InputDecoration(labelText:'Backup passphrase'),validator:(v)=>v==null||v.length<20?'Use at least 20 characters.':null),
     if(exporting)TextFormField(controller:again,obscureText:true,autocorrect:false,enableSuggestions:false,decoration:const InputDecoration(labelText:'Confirm passphrase'),validator:(v)=>v!=pass.text?'Passphrases must match.':null),
    ]))),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('Cancel')),FilledButton(onPressed:(){if(form.currentState!.validate())Navigator.pop(c,pass.text);},child:const Text('Continue'))]));}
@@ -57,7 +57,7 @@ class _OwnerRecoveryPageState extends State<OwnerRecoveryPage>{
    final backup=jsonDecode(text);if(backup is! Map<String,dynamic>||backup['format']!='qynx-encrypted-progress')throw const FormatException();
    final password=await _passphrase(exporting:false);if(password==null||!mounted)return;
    await _restore(backup:backup,passphrase:password);
-  }catch(_){if(mounted)setState(()=>_message='Could not open this encrypted QYNX backup.');}
+  }catch(_){if(mounted)setState(()=>_message='Could not open this encrypted MedFlux backup.');}
   finally{if(mounted)setState(()=>_busy=false);}
  }
  Widget _breakdown(String title,List rows)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[

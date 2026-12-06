@@ -142,7 +142,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
         _biometricNotice = _localAvailable ? null : 'Set up fingerprint or device authentication in your device Settings, then retry.';
       }); }
     } catch (_) {
-      if (mounted) setState(() => _biometricNotice = 'Device authentication could not be checked. You can retry or use your QYNX password.');
+      if (mounted) setState(() => _biometricNotice = 'Device authentication could not be checked. You can retry or use your MedFlux password.');
     }
   }
 
@@ -204,7 +204,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
               _client.auth.currentSession?.user.id == id;
           } finally { api.close(); }
         } else if (!kIsWeb) {
-          ok = await _local.authenticate(localizedReason: 'Unlock QYNX on this device',
+          ok = await _local.authenticate(localizedReason: 'Unlock MedFlux on this device',
             biometricOnly: defaultTargetPlatform != TargetPlatform.windows, persistAcrossBackgrounding: false);
         }
       } else if (id != null && email != null && password.isNotEmpty) {
@@ -218,7 +218,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
         _controller.unlock(ticket);
         return true;
       }
-      setState(() => _error = 'App remains locked. Try again or use your QYNX password.');
+      setState(() => _error = 'App remains locked. Try again or use your MedFlux password.');
     } on LocalAuthException catch (_) {
       if (mounted) setState(() => _error = 'Device authentication is unavailable or was cancelled. Check enrolled fingerprints in Settings, or unlock with your password.');
     } catch (_) {
@@ -235,7 +235,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     try {
       await _storage.write(key: '$_preferenceKey.manual', value: 'true');
     } catch (_) {
-      if (mounted) setState(() => _error = 'Unable to save the lock. Keep QYNX open or sign out to protect this session.');
+      if (mounted) setState(() => _error = 'Unable to save the lock. Keep MedFlux open or sign out to protect this session.');
     }
   }
 
@@ -277,7 +277,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
       if (verified['ok'] != true || !currentAccount()) return;
       await _storage.write(key: '$_preferenceKey.passkey', value: 'true');
       await _checkBiometrics();
-      if (mounted) setState(() => _error = 'Passkey saved. Use it to unlock this QYNX session.');
+      if (mounted) setState(() => _error = 'Passkey saved. Use it to unlock this MedFlux session.');
     } on QynxApiException catch (error) {
       if (mounted) { setState(() => _error = error.code == 'MFA_REVERIFY_REQUIRED'
         ? 'Owner verification expired. Tap Set up passkey / Face ID and verify the current authenticator code again.'
@@ -296,7 +296,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
       builder: (dialog, update) => AlertDialog(
         title: const Text('App lock & biometrics'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(kIsWeb ? 'The owner can use a passkey to unlock this saved session with Face ID, Touch ID or the device passcode. Your QYNX password remains available. Account sign-in and owner MFA are still required if the session expires.' : 'Use your enrolled fingerprint or Windows Hello. Your QYNX password remains available.'),
+          Text(kIsWeb ? 'The owner can use a passkey to unlock this saved session with Face ID, Touch ID or the device passcode. Your MedFlux password remains available. Account sign-in and owner MFA are still required if the session expires.' : 'Use your enrolled fingerprint or Windows Hello. Your MedFlux password remains available.'),
           if (_biometricNotice != null) Text(_biometricNotice!),
           if (kIsWeb && _webPasskeySupported) ...[
             if (_webPasskeyRegistered && !_webPasskeyReady) TextButton.icon(onPressed: _busy ? null : () async {
@@ -379,7 +379,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
               crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 const Icon(Icons.lock_outline_rounded, size: 54),
                 const SizedBox(height: 16),
-                Text('QYNX is locked', textAlign: TextAlign.center,
+                Text('MedFlux is locked', textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.headlineMedium),
                 const SizedBox(height: 10),
                 const Text('Your study session stays saved. Unlock to continue.', textAlign: TextAlign.center),
@@ -396,7 +396,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
                   if (kIsWeb) web_lock.WebLockForm(email: _email ?? '', busy: _busy,
                     onUnlock: (password) async { await _authenticate(local: false, passwordOverride: password); }) else ...[
                   TextField(controller: _password, obscureText: true, enableSuggestions: false,
-                    autocorrect: false, autofillHints: const [AutofillHints.password], decoration: const InputDecoration(labelText: 'QYNX account password'),
+                    autocorrect: false, autofillHints: const [AutofillHints.password], decoration: const InputDecoration(labelText: 'MedFlux account password'),
                     onSubmitted: (_) => _authenticate(local: false)),
                   const SizedBox(height: 12),
                   OutlinedButton(onPressed: _busy ? null : () => _authenticate(local: false),

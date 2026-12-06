@@ -62,12 +62,12 @@ class _GeneralBackupPageState extends State<GeneralBackupPage>{
   ])),const SizedBox(height:16),
   QynxPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
    Text('Weekly copy on your computer',style:Theme.of(context).textTheme.titleLarge),const SizedBox(height:8),
-   Text(_status?['computerPaired']==true?'A computer helper is paired. Its local status confirms whether files were saved.':'Not paired yet. Install the QYNX Backup Helper supplied with this release.'),
+   Text(_status?['computerPaired']==true?'A computer helper is paired. Its local status confirms whether files were saved.':'Not paired yet. Install the MedFlux Backup Helper supplied with this release.'),
    const SizedBox(height:10),const Text('Open the helper on your Windows PC, choose a private backup folder, then enter the one-time code from this page. It saves an encrypted copy every 7 days while Windows is signed in and online. Missed copies run when the helper next starts.'),
    const SizedBox(height:12),OutlinedButton(onPressed:_busy||_status==null?null:()=>_action('pair'),child:const Text('Get one-time computer code')),
-   if(_pairCode!=null)...[const Text('Valid for 10 minutes. Enter this only in your trusted QYNX Backup Helper.'),SelectableText(_pairCode!),TextButton.icon(onPressed:()=>Clipboard.setData(ClipboardData(text:_pairCode!)),icon:const Icon(Icons.copy),label:const Text('Copy pairing code'))],
+   if(_pairCode!=null)...[const Text('Valid for 10 minutes. Enter this only in your trusted MedFlux Backup Helper.'),SelectableText(_pairCode!),TextButton.icon(onPressed:()=>Clipboard.setData(ClipboardData(text:_pairCode!)),icon:const Icon(Icons.copy),label:const Text('Copy pairing code'))],
    if(_status?['computerPaired']==true)TextButton(onPressed:_busy?null:()=>_action('revoke'),child:const Text('Revoke computer backup access')),
-   const Text('The helper can request encrypted copies only. It cannot sign in to QYNX, decrypt files, administer users or delete data.',style:TextStyle(fontSize:12)),
+   const Text('The helper can request encrypted copies only. It cannot sign in to MedFlux, decrypt files, administer users or delete data.',style:TextStyle(fontSize:12)),
   ])),const SizedBox(height:16),
   if(_status!=null)QynxPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
    Text('Last manual export generated: ${_date(_status!['lastManualAt'])}'),Text('Last computer export generated: ${_date(_status!['lastWeeklyAt'])}'),

@@ -26,7 +26,7 @@ __SECURE_ON_CREATE__
                     val filename = call.argument<String>("filename") ?: "QYNX-progress.qynxbackup"
                     require(filename.matches(Regex("[A-Za-z0-9_.-]{1,100}")))
                     if (anki) {
-                        require(filename.matches(Regex("qynx-(step1|step2ck|step3)-flashcards\\.tsv")))
+                        require(filename.matches(Regex("(qynx|medflux)-(step1|step2ck|step3)-flashcards\\.tsv")))
                         require(text.startsWith("#separator:tab\n#html:true\n#columns:Front\tBack\n"))
                     }
                     pendingBytes = text.toByteArray(Charsets.UTF_8)

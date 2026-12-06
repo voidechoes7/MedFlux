@@ -84,7 +84,7 @@ class QynxAppearanceScope extends InheritedNotifier<QynxAppearance> {
     final scope = context.dependOnInheritedWidgetOfExactType<
         QynxAppearanceScope>();
     if (scope == null || scope.notifier == null) {
-      throw StateError('QYNX appearance is unavailable.');
+      throw StateError('MedFlux appearance is unavailable.');
     }
     return scope.notifier!;
   }

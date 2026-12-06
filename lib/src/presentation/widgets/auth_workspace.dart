@@ -12,10 +12,10 @@ class QynxAuthWorkspace extends StatelessWidget {
     crossAxisAlignment: desktop ? CrossAxisAlignment.start : CrossAxisAlignment.center,
     children: [
       ClipRRect(borderRadius: BorderRadius.circular(22), child: Image.asset(
-        'assets/branding/qynx_logo.jpg', width: desktop ? 104 : 140,
+        'assets/branding/medflux_icon.jpg', width: desktop ? 104 : 140,
         height: desktop ? 104 : 130, fit: BoxFit.cover)),
       const SizedBox(height: 24),
-      Text('QYNX Medical QBank', textAlign: desktop ? TextAlign.left : TextAlign.center,
+      Text('MedFlux', textAlign: desktop ? TextAlign.left : TextAlign.center,
         style: Theme.of(context).textTheme.headlineLarge),
       const SizedBox(height: 12),
       Text('USMLE Step 1, Step 2 CK and Step 3.', style: Theme.of(context).textTheme.titleMedium),

@@ -1,5 +1,5 @@
 /**
- * Server-side QYNX policy. All identities, grants, blocks and MFA assurance
+ * Server-side MedFlux policy. All identities, grants, blocks and MFA assurance
  * supplied to these functions MUST be verified by the Worker against Supabase.
  * Never accept ownerActive, userId, aal or an entitlement from client JSON.
  */

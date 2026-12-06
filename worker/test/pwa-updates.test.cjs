@@ -15,7 +15,7 @@ test('update check waits for first frame and never reloads an active study sessi
 });
 test('only the Update button starts a cache-busted navigation',async()=>{
  const f=fixture();f.events['flutter-first-frame']();await tick();
- f.nodes.find(n=>n.textContent==='Update QYNX').events.click();await tick();assert.equal(f.navigations.length,1);assert.equal(new URL(f.navigations[0]).searchParams.get('qynx-update'),'bbbbbbbbbbbbbbbb');
+ f.nodes.find(n=>n.textContent==='Update MedFlux').events.click();await tick();assert.equal(f.navigations.length,1);assert.equal(new URL(f.navigations[0]).searchParams.get('qynx-update'),'bbbbbbbbbbbbbbbb');
 });
 test('current, malformed and offline releases never show update warnings',async()=>{
  for(const opts of [{remote:'aaaaaaaaaaaaaaaa'},{remote:'invalid'}, {fail:true}]){
@@ -31,15 +31,15 @@ test('Update activates the waiting worker and waits for controller handoff befor
  const registration={update:async()=>{updates++;},waiting:{postMessage:data=>messages.push(data)}};
  const navigator={serviceWorker:{getRegistration:async()=>registration,addEventListener:(name,fn)=>listeners[name]=fn,removeEventListener:name=>delete listeners[name]}};
  const f=fixture({navigator});f.events['flutter-first-frame']();await tick();
- const button=f.nodes.find(n=>n.textContent==='Update QYNX');const action=button.events.click();await tick();
+ const button=f.nodes.find(n=>n.textContent==='Update MedFlux');const action=button.events.click();await tick();
  assert.equal(button.disabled,true);assert.equal(updates,2);assert.equal(messages[0].revision,'bbbbbbbbbbbbbbbb');assert.deepEqual(f.navigations,[]);
  listeners.controllerchange();await action;assert.equal(f.navigations.length,1);
 });
 test('failed update remains recoverable without navigating or clearing the session',async()=>{
  const navigator={serviceWorker:{getRegistration:async()=>({update:async()=>{throw Error('offline');}})}};
  const f=fixture({navigator});f.events['flutter-first-frame']();await tick();
- const button=f.nodes.find(n=>n.textContent==='Update QYNX');await button.events.click();
- assert.equal(button.disabled,false);assert.equal(button.textContent,'Update QYNX');assert.deepEqual(f.navigations,[]);
+ const button=f.nodes.find(n=>n.textContent==='Update MedFlux');await button.events.click();
+ assert.equal(button.disabled,false);assert.equal(button.textContent,'Update MedFlux');assert.deepEqual(f.navigations,[]);
 });
 test('an already-new page can finish the older updater handoff',async()=>{
  const navigator={serviceWorker:{getRegistration:async()=>({waiting:{},update:async()=>{}})}};

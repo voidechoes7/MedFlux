@@ -60,7 +60,7 @@ class _LaunchScreen extends StatelessWidget {
           children: [
             const _NeoMark(size: 76),
             const SizedBox(height: 22),
-            Text('QYNX QBank',
+            Text('MedFlux',
                 style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 8),
             Text(
@@ -102,7 +102,7 @@ class _FailureScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'QYNX QBank could not start',
+                      'MedFlux could not start',
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                     const SizedBox(height: 10),
@@ -169,8 +169,8 @@ class _ContentSetupScreen extends ConsumerWidget {
                         const SizedBox(height: 12),
                         Text(
                           'Open the extracted Step 1 folder where db.db and media appear together. '
-                          'On Android or iPhone, choose that folder and allow access. Keep QYNX QBank open while the one-time copy finishes. '
-                          'QYNX QBank validates and copies it into private app storage. Your source is never modified.',
+                          'On Android or iPhone, choose that folder and allow access. Keep MedFlux open while the one-time copy finishes. '
+                          'MedFlux validates and copies it into private app storage. Your source is never modified.',
                           textAlign: TextAlign.center,
                           style:
                               Theme.of(context).textTheme.bodyLarge?.copyWith(
@@ -207,7 +207,7 @@ class _ContentSetupScreen extends ConsumerWidget {
                           Text(state.importLabel),
                           const SizedBox(height: 8),
                           const Text(
-                              'Keep QYNX QBank open while your local files are copied.',
+                              'Keep MedFlux open while your local files are copied.',
                               textAlign: TextAlign.center),
                           Text(
                             '${(state.importProgress * 100).round()}%',
@@ -614,7 +614,7 @@ class _BrandLockup extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'QYNX QBank',
+                  'MedFlux',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         color: scheme.onPrimaryContainer,
                       ),
@@ -662,7 +662,7 @@ class _NeoMark extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: Image.asset(
-        'assets/branding/qynx_logo.jpg',
+        'assets/branding/medflux_icon.jpg',
         fit: BoxFit.cover,
         filterQuality: FilterQuality.high,
       ),

@@ -42,7 +42,7 @@ class _EnrollmentGateState extends State<EnrollmentGate> with WidgetsBindingObse
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.lock_outline_rounded, size: 42),
             const SizedBox(height: 18),
-            Text('Opening QYNX securely', style: Theme.of(context).textTheme.titleLarge),
+            Text('Opening MedFlux securely', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 16),
             if (_error == null) const CircularProgressIndicator()
             else const Text('Your session could not be verified. Reconnect and retry.', textAlign: TextAlign.center),
@@ -51,7 +51,7 @@ class _EnrollmentGateState extends State<EnrollmentGate> with WidgetsBindingObse
           ]))))));
     }
     if(_recovery?['ready']==true&&['owner','paid','trial'].contains(_access?['access']))return widget.child;
-    return Scaffold(appBar:AppBar(title:const Text('Your QYNX account'),actions:[IconButton(tooltip:'Sign out',onPressed:widget.onSignOut,icon:const Icon(Icons.logout))]),
+    return Scaffold(appBar:AppBar(title:const Text('Your MedFlux account'),actions:[IconButton(tooltip:'Sign out',onPressed:widget.onSignOut,icon:const Icon(Icons.logout))]),
       body:QynxBackdrop(child:SafeArea(child:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(22),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:520),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Text(widget.email,style:Theme.of(context).textTheme.titleMedium),const SizedBox(height:16),
         if(_access==null||_recovery==null) ...[const LinearProgressIndicator(),const SizedBox(height:14)],
@@ -92,7 +92,7 @@ class _RecoveryKeySetupState extends State<RecoveryKeySetup> with WidgetsBinding
   }
   @override Widget build(BuildContext context)=>QynxPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     Text('Save your recovery key',style:Theme.of(context).textTheme.titleLarge),const SizedBox(height:10),
-    const Text('QYNX does not send password reset emails. Keep this key in a password manager. Anyone with it and your username can reset your password. If you lose both your password and key, automatic recovery is unavailable.'),
+    const Text('MedFlux does not send password reset emails. Keep this key in a password manager. Anyone with it and your username can reset your password. If you lose both your password and key, automatic recovery is unavailable.'),
     const SizedBox(height:16),
     if(_key!=null) ...[
       SelectableText(_key!,key:const ValueKey('recovery-key'),style:const TextStyle(fontFamily:'monospace',fontSize:17)),
@@ -125,7 +125,7 @@ class _TrialEntryState extends State<TrialEntry>{
   }
   @override Widget build(BuildContext context)=>QynxPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     Text('Owner approval required',style:Theme.of(context).textTheme.titleLarge),const SizedBox(height:10),
-    const Text('Your account is registered. Contact the QYNX owner for approval. Your first trial lasts 72 hours from the moment you redeem the code. Creating an account does not start it. Expired trials require renewed access from the owner.'),
+    const Text('Your account is registered. Contact the MedFlux owner for approval. Your first trial lasts 72 hours from the moment you redeem the code. Creating an account does not start it. Expired trials require renewed access from the owner.'),
     const SizedBox(height:16),TextField(controller:_code,autocorrect:false,enableSuggestions:false,textCapitalization:TextCapitalization.characters,decoration:const InputDecoration(labelText:'Personal trial access code')),
     const SizedBox(height:14),FilledButton(onPressed:_busy?null:_redeem,child:Text(_busy?'Checking…':'Start my 3-day trial')),
     if(_error!=null)Padding(padding:const EdgeInsets.only(top:12),child:Text(_error!)),

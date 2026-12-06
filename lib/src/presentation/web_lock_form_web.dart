@@ -19,13 +19,13 @@ class _WebLockFormState extends State<WebLockForm> {
   void _create(Object element){
     final form=element as web.HTMLFormElement;
     _form=form;
-    form.setAttribute('aria-label','Unlock QYNX');
+    form.setAttribute('aria-label','Unlock MedFlux');
     form.autocomplete='on';
     form.style.cssText='margin:0;display:flex;flex-direction:column;gap:12px;font:16px system-ui;color:inherit;';
     final username=web.HTMLInputElement()..type='email'..name='username'..autocomplete='username'..value=widget.email..readOnly=true;
-    username.setAttribute('aria-label','QYNX account email');
+    username.setAttribute('aria-label','MedFlux account email');
     username.style.cssText='width:100%;box-sizing:border-box;border:0;background:transparent;color:inherit;font:16px system-ui;padding:4px 2px;';
-    final label=web.HTMLLabelElement()..htmlFor='qynx-unlock-password'..textContent='QYNX account password';
+    final label=web.HTMLLabelElement()..htmlFor='qynx-unlock-password'..textContent='MedFlux account password';
     label.style.cssText='font:16px system-ui;';
     final input=web.HTMLInputElement()..type='password'..name='password'..id='qynx-unlock-password'..autocomplete='current-password'..required=true;
     input.setAttribute('autocapitalize','none');input.setAttribute('autocorrect','off');input.spellcheck=false;

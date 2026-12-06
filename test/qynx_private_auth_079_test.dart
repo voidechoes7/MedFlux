@@ -26,7 +26,7 @@ void main(){
   await t.pump();
   expect(find.text('private-owner@example.invalid'),findsNothing);
   expect(find.text('Private study content'),findsNothing);
-  expect(find.text('Opening QYNX securely'),findsOneWidget);
+  expect(find.text('Opening MedFlux securely'),findsOneWidget);
   api.pending.completeError(const QynxApiException('Session revoked',sessionEnded:true));
   await t.pump();await t.pump();
   expect(ended,isTrue);expect(find.text('private-owner@example.invalid'),findsNothing);

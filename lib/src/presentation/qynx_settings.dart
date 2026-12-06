@@ -106,7 +106,7 @@ class QynxSettings extends StatelessWidget {
           ],
           const QynxPanel(child: Text(
             'Question content is loaded for the active block only. '
-            'Progress and account access are checked with the QYNX server.')),
+            'Progress and account access are checked with the MedFlux server.')),
         ],
       )))),
     );

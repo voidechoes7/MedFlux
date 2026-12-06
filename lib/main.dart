@@ -65,7 +65,7 @@ class QynxApp extends StatelessWidget {
     child: AnimatedBuilder(
     animation: appearance,
     builder: (context, _) => MaterialApp(
-    title: 'QYNX Medical QBank',
+    title: 'MedFlux',
     navigatorKey: _qynxNavigatorKey,
     debugShowCheckedModeBanner: false,
     theme: buildNeoTheme(Brightness.light, appearance.dayPalette),
@@ -75,7 +75,7 @@ class QynxApp extends StatelessWidget {
     home: configured
       ? const _AccountGate()
       : const Scaffold(body: Center(child: Text(
-          'QYNX development configuration is required before sign-in.'))),
+          'MedFlux development configuration is required before sign-in.'))),
     ),
     ),
   );
@@ -139,7 +139,7 @@ class _AccountGateState extends State<_AccountGate> {
           ? const QynxLoginPage() : const Scaffold(body:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[
             Text('Subscription required · Approval needed'),SizedBox(height:16),CircularProgressIndicator(),
           ])))) : const QynxLoginPage()
-      : EnrollmentGate(key:ValueKey('enrollment-${_session!.user.id}'),api:_guardApi,email:'${_session!.user.appMetadata['qynx_username'] ?? 'Your QYNX account'}',onSignOut:()=>_leaveAccount('session_closed'),
+      : EnrollmentGate(key:ValueKey('enrollment-${_session!.user.id}'),api:_guardApi,email:'${_session!.user.appMetadata['qynx_username'] ?? 'Your MedFlux account'}',onSignOut:()=>_leaveAccount('session_closed'),
         child:AccessSessionGuard(key:ValueKey('guard-${_session!.user.id}'),api:_guardApi,
           onExpired:()=>_leaveAccount('access_required'),onEnded:_leaveAccount,
           child:UsernameGate(key:ValueKey('username-${_session!.user.id}'),
@@ -208,7 +208,7 @@ class _QynxLoginPageState extends State<QynxLoginPage> {
           if(_accessNotice) Padding(padding:const EdgeInsets.only(bottom:18),child:QynxPanel(child:Column(children:[
             Icon(Icons.lock_clock_outlined,color:Theme.of(context).colorScheme.primary,size:34),
             const SizedBox(height:10),Text(_accessReason=='session_closed'?'Session signed out':_accessReason=='trial_expired'?'Free trial expired':'Subscription required',style:const TextStyle(fontWeight:FontWeight.w800,fontSize:20)),
-            Text(_accessReason=='session_closed'?'This device was signed out. Sign in again to continue. Your study progress is saved.':'Subscription required · Approval needed. Contact the QYNX owner to activate your access. Your study progress is saved.',textAlign:TextAlign.center),
+            Text(_accessReason=='session_closed'?'This device was signed out. Sign in again to continue. Your study progress is saved.':'Subscription required · Approval needed. Contact the MedFlux owner to activate your access. Your study progress is saved.',textAlign:TextAlign.center),
           ]))),
               QynxPanel(child: AutofillGroup(child: Form(key: _form,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -272,7 +272,7 @@ class _QynxLoginPageState extends State<QynxLoginPage> {
                       }),
                       child: Text(_creating
                         ? 'Already have an account? Sign in'
-                        : 'New to QYNX? Create an account'),
+                        : 'New to MedFlux? Create an account'),
                     ),
                   ]),
               ))),

@@ -27,7 +27,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage>{
  }
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Verify your email')),body:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(24),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:440),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
   Text('Check ${widget.email}',style:Theme.of(context).textTheme.titleLarge),const SizedBox(height:14),
-  const Text('Enter the code from your QYNX confirmation email here. Keep this page open; verification happens inside the app.'),const SizedBox(height:20),
+  const Text('Enter the code from your MedFlux confirmation email here. Keep this page open; verification happens inside the app.'),const SizedBox(height:20),
   TextField(controller:_code,enabled:!_busy,keyboardType:TextInputType.number,autofillHints:const [AutofillHints.oneTimeCode],inputFormatters:[FilteringTextInputFormatter.digitsOnly,LengthLimitingTextInputFormatter(6)],decoration:const InputDecoration(labelText:'6-digit verification code'),onSubmitted:(_)=>_run(false)),
   const SizedBox(height:16),FilledButton(onPressed:_busy?null:()=>_run(false),child:Text(_busy?'Please wait…':'Verify email')),
   TextButton(onPressed:_busy?null:()=>_run(true),child:const Text('Resend verification code')),

@@ -22,7 +22,7 @@ class RecoveryFiles {
  }
  static Future<String?> open() async {
   if(!Platform.isWindows)return _native.invokeMethod<String>('open');
-  final file=await openFile(acceptedTypeGroups:[const XTypeGroup(label:'QYNX encrypted progress',extensions:['qynxbackup'])]);
+  final file=await openFile(acceptedTypeGroups:[const XTypeGroup(label:'MedFlux encrypted progress',extensions:['qynxbackup'])]);
   if(file==null)return null;
   if(await file.length()>maxBytes)throw const FormatException('Backup is too large');
   return file.readAsString();

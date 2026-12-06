@@ -55,14 +55,14 @@ void main() {
     debugPrint('lock-regression: settings');
     await tester.tap(find.text('Settings'));await tester.pumpAndSettle();
     expect(find.text('App lock & biometrics'),findsOneWidget);
-    expect(find.text('QYNX is locked'),findsNothing);
+    expect(find.text('MedFlux is locked'),findsNothing);
     debugPrint('lock-regression: authenticate');
     await tester.tap(find.text('Test device authentication'));await tester.pumpAndSettle();
     expect(local.prompts,1);
     await tester.tap(find.text('Done'));await tester.pumpAndSettle();
     debugPrint('lock-regression: lock');
     await tester.tap(find.text('Lock now'));await tester.pumpAndSettle();
-    expect(find.text('QYNX is locked'),findsOneWidget);
+    expect(find.text('MedFlux is locked'),findsOneWidget);
     await tester.enterText(find.byType(TextField),'keep-this-password');
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);await tester.pump();
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,'keep-this-password');
@@ -88,7 +88,7 @@ void main() {
     await client.auth.signInWithPassword(email:'student@example.invalid',password:'correct-password');
     await completeSignIn();
     await tester.pumpAndSettle();
-    expect(find.text('QYNX is locked'),findsNothing);
+    expect(find.text('MedFlux is locked'),findsNothing);
     expect(client.auth.currentUser?.id,'student');
     debugPrint('lock-regression: dispose');
     // This pinned SDK awaits a root-zone broadcast cancellation in dispose.

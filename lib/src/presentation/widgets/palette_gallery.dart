@@ -75,7 +75,7 @@ class _PalettePreview extends StatelessWidget {
                       size: 14, color: s.onPrimaryContainer)),
                   const SizedBox(width: 9),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('QYNX', style: TextStyle(color: s.primary, fontSize: 10,
+                    Text('MedFlux', style: TextStyle(color: s.primary, fontSize: 10,
                       fontWeight: FontWeight.w900, letterSpacing: 1.5)),
                     const SizedBox(height: 8), line(75), const SizedBox(height: 5), line(54),
                     const Spacer(),

@@ -45,7 +45,7 @@ class _ProfilePageState extends State<ProfilePage>{
     finally{if(mounted)setState(()=>_busy=false);}
   }
   @override Widget build(BuildContext context)=>PopScope(canPop:!_busy,child:Scaffold(
-    appBar:AppBar(automaticallyImplyLeading:widget.onSaved==null,title:Text(widget.onSaved==null?'Your study profile':'Welcome to QYNX')),
+    appBar:AppBar(automaticallyImplyLeading:widget.onSaved==null,title:Text(widget.onSaved==null?'Your study profile':'Welcome to MedFlux')),
     body:QynxBackdrop(child:SafeArea(child:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(22),child:ConstrainedBox(
       constraints:const BoxConstraints(maxWidth:460),child:QynxPanel(child:Form(key:_form,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Text('Make this your study space',style:Theme.of(context).textTheme.headlineSmall),const SizedBox(height:10),

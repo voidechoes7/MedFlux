@@ -1,23 +1,24 @@
 #define AppVersion GetEnv('QYNX_VERSION')
 [Setup]
 AppId=QYNX.QBank.Desktop
-AppName=QYNX QBank
+AppName=MedFlux
 AppVersion={#AppVersion}
 DefaultDirName={localappdata}\Programs\QYNXQBank
-DefaultGroupName=QYNX QBank
+DefaultGroupName=MedFlux
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\build\windows-installer
-OutputBaseFilename=QYNX-QBank-{#AppVersion}-Windows-Setup
+OutputBaseFilename=MedFlux-{#AppVersion}-Windows-Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=..\windows\runner\resources\app_icon.ico
 CloseApplications=yes
 RestartApplications=no
 UninstallDisplayIcon={app}\QYNXQBank.exe
 [Files]
 Source: "..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Icons]
-Name: "{group}\QYNX QBank"; Filename: "{app}\QYNXQBank.exe"
-Name: "{autodesktop}\QYNX QBank"; Filename: "{app}\QYNXQBank.exe"
+Name: "{group}\MedFlux"; Filename: "{app}\QYNXQBank.exe"
+Name: "{autodesktop}\MedFlux"; Filename: "{app}\QYNXQBank.exe"
