@@ -16,7 +16,7 @@ for size in [192, 512]:
     'id': '/', 'name': 'MedFlux', 'short_name': 'MedFlux',
     'start_url': '/', 'scope': '/', 'display': 'standalone',
     'background_color': '#071322', 'theme_color': '#071322',
-    'icons': [{'src': f'icons/qynx-{n}.png', 'sizes': f'{n}x{n}', 'type': 'image/png'} for n in [192, 512]]
+    'icons': [{'src': f'icons/medflux-{n}.png', 'sizes': f'{n}x{n}', 'type': 'image/png'} for n in [192, 512]]
 }))
 # Preserve the tested startup/cache optimizations in future Flutter rebuilds.
 for source in (root / 'tools/web-shell').iterdir():
