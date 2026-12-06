@@ -178,13 +178,13 @@ class _BankUpdatesPageState extends State<BankUpdatesPage> {
                       Semantics(
                         header: true,
                         child: Text(
-                          'Live question catalog',
+                          'MedFlux question catalog',
                           style: theme.textTheme.titleLarge,
                         ),
                       ),
                       const SizedBox(height: 6),
                       const Text(
-                        'Compare counts in your available collections. Published questions appear in MedFlux through the server.',
+                        'This check is limited to your MedFlux collections. It compares live counts with your previous check.',
                       ),
                       const SizedBox(height: 10),
                       FilledButton.icon(

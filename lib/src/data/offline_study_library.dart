@@ -15,6 +15,7 @@ class StudyArticle {
     required this.summary,
     required this.sections,
     this.source,
+    this.sourceCredit,
     this.personal = false,
   });
 
@@ -41,6 +42,7 @@ class StudyArticle {
   final List<String> exams;
   final List<StudySection> sections;
   final String? source;
+  final String? sourceCredit;
   final bool personal;
 
   bool matches(String query) {

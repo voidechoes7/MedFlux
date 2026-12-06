@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qynx_qbank/src/data/offline_study_library.dart';
 import 'package:qynx_qbank/src/presentation/qynx_design.dart';
+import 'package:qynx_qbank/src/presentation/reference_library_page.dart';
 import 'package:qynx_qbank/src/presentation/widgets/study_library_sections.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -275,6 +276,21 @@ class _OfflineLibraryPageState extends State<OfflineLibraryPage> {
                             'Study library',
                             style: theme.textTheme.headlineSmall,
                           ),
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: _loadingLocal
+                              ? null
+                              : () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => ReferenceLibraryPage(
+                                      onRead: _read,
+                                      progressFor: (id) => _progress[id],
+                                    ),
+                                  ),
+                                ),
+                          icon: const Icon(Icons.menu_book_outlined),
+                          label: const Text('Open clinical reference'),
                         ),
                         const SizedBox(height: 6),
                         const Text(
@@ -556,6 +572,13 @@ class _ArticleReaderState extends State<_ArticleReader> {
                   ),
                 ),
                 const SizedBox(height: 10),
+                if (article.sourceCredit != null) ...[
+                  Text(
+                    article.sourceCredit!,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,

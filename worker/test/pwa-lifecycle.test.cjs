@@ -51,7 +51,9 @@ test('an installed shell opens the public guide and renderer after losing connec
  await f.event('install');
  for(const path of ['/', '/canvaskit/chromium/canvaskit.wasm',
    '/qynx-builds/'+revision+'/main.dart.js?v='+revision,
-   '/qynx-builds/'+revision+'/assets/assets/study/guide.json']) {
+   '/qynx-builds/'+revision+'/assets/assets/study/guide.json',
+   '/qynx-builds/'+revision+'/assets/assets/study/reference/index.bin',
+   '/qynx-builds/'+revision+'/assets/assets/study/reference/part-15.bin']) {
    assert.equal(await (await f.fetch(path)).text(),'cached:'+path);
  }
  assert.equal(await f.fetch('/v1/blocks'),undefined);
