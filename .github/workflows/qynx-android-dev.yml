@@ -44,6 +44,7 @@ jobs:
       - name: Resolve dependencies
         run: flutter pub get
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: qynx-dependencies-083
           path: pubspec.lock
