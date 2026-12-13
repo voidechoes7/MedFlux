@@ -28,7 +28,7 @@ class _LibraryAppBar extends StatelessWidget implements PreferredSizeWidget {
       AppBar(title: const Text('Study library'));
 }
 
-enum _Shelf { all, saved, recent, personal }
+enum _Shelf { all, mechanisms, saved, recent, personal }
 
 class OfflineLibraryPage extends StatefulWidget {
   const OfflineLibraryPage({this.accountId, this.initialExam, super.key});
@@ -196,6 +196,9 @@ class _OfflineLibraryPageState extends State<OfflineLibraryPage> {
 
   List<StudyArticle> _filter(List<StudyArticle> articles) {
     final result = articles.where((article) {
+      if (_shelf == _Shelf.mechanisms && !article.id.startsWith('s1-')) {
+        return false;
+      }
       if (_shelf == _Shelf.saved && _progress[article.id]?.saved != true) {
         return false;
       }
@@ -294,7 +297,7 @@ class _OfflineLibraryPageState extends State<OfflineLibraryPage> {
                         ),
                         const SizedBox(height: 6),
                         const Text(
-                          'Read guides, save sections and continue offline.',
+                          'Read offline. Saved sections and library notes stay on this device.',
                         ),
                         const SizedBox(height: 14),
                         TextField(
@@ -320,6 +323,7 @@ class _OfflineLibraryPageState extends State<OfflineLibraryPage> {
                           children: [
                             for (final (value, label) in [
                               (_Shelf.all, 'Browse'),
+                              (_Shelf.mechanisms, 'Step 1 cases'),
                               (_Shelf.saved, 'Saved'),
                               (_Shelf.recent, 'Recent'),
                               if (_store.canImport)
@@ -750,7 +754,7 @@ class _ArticleReaderState extends State<_ArticleReader> {
                             );
                           }
                         },
-                        label: const Text('Official source online'),
+                        label: const Text('View source online'),
                       ),
                   ],
                 ),

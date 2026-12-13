@@ -140,15 +140,35 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     } finally { _leaseBusy=false; }
   }
   Future<void> _pauseAndSave() async {
-    _paused=true; _updateClock(); await _persistClock();
-    if(_block?['status']=='active') {
-      final position=_position, elapsed=_elapsedSeconds;
-      _cursorQueue=_cursorQueue.then((_) async {
-        try { await _api.saveClock(widget.blockId,position,elapsed,true); } catch (_) { /* Locally saved progress metadata can retry. */ }
-      });
-      await _cursorQueue.timeout(const Duration(seconds:5),onTimeout:(){});
-    }
+    _paused = true;
+    _updateClock();
+    await _persistClock();
+    if (_block?['status'] != 'active') return;
+    final position = _position;
+    final epoch = _epoch;
+    final elapsed = _elapsedSeconds;
+    _cursorQueue = _cursorQueue.then((_) async {
+      try {
+        await _api.saveClock(widget.blockId, position, elapsed, true);
+        if (mounted && epoch == _epoch && _cursorWarning != null) {
+          setState(() => _cursorWarning = null);
+        }
+      } catch (_) {
+        _warnPendingPause(epoch);
+      }
+    });
+    await _cursorQueue.timeout(
+      const Duration(seconds: 5),
+      onTimeout: () => _warnPendingPause(epoch),
+    );
   }
+
+  void _warnPendingPause(int epoch) {
+    if (!mounted || epoch != _epoch || _block?['status'] != 'active') return;
+    setState(() => _cursorWarning =
+        'Cloud save unconfirmed. Retry before switching devices.');
+  }
+
   Future<void> _leave() async {
     if(_canLeave || _leaving) return;
     if(_block?['status']=='finished' && !_showResults) {
@@ -158,6 +178,34 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     // Set synchronously, before any I/O: repeated Android Back must pop once.
     _leaving=true;
     await _pauseAndSave();
+    if (!mounted) return;
+    if (_cursorWarning != null && _block?['status'] == 'active') {
+      final leave = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: const Text('Cloud save unconfirmed'),
+          content: const Text(
+            'Your position and time may differ on another device. '
+            'Stay to retry, or exit without confirmation.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: const Text('Exit anyway'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: const Text('Stay'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (leave != true) {
+        setState(() => _leaving = false);
+        return;
+      }
+    }
     _clearDisplayMedia(); _api.clearStudyMemory();
     if(!mounted) { return; }
     setState(()=>_canLeave=true);
@@ -951,7 +999,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
             children: [
               if(_paused && !finished) Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(children:[
                 Text(_timeExpired?'Time is up':'Session paused',style:Theme.of(context).textTheme.titleLarge),
-                Text(_timeExpired?'Your answers are saved. Finish the block to review.':'Your question and active study time are saved.'),
+                Text(_timeExpired?'Finish the block to review confirmed answers.':'Resume to continue from this question.'),
                 FilledButton(onPressed:_timeExpired?_finish:_togglePause,child:Text(_timeExpired?'Finish and review':'Resume session')),
               ]))),
               if (_busy) const LinearProgressIndicator(),

@@ -24,6 +24,678 @@
     ]
   },
   {
+    "id": "s1-pv",
+    "title": "Pressure–volume loops",
+    "category": "Step 1 · Cardiology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Predict which corner moves first.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK493197/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "The loop runs counterclockwise. Filling ends at the lower right corner. Both valves close during the vertical rise in pressure. Ejection begins when ventricular pressure exceeds aortic pressure. Width equals stroke volume, EDV minus ESV."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "With fixed preload and contractility, a sudden rise in aortic pressure delays ejection. More blood remains at end systole. With fixed afterload and greater contractility, the end-systolic relation steepens and ESV falls."
+      },
+      {
+        "title": "Active recall",
+        "text": "A vasoconstrictor raises aortic pressure for one beat. What happens to loop width before reflexes act?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "It narrows. EDV is already set, but the ventricle ejects less against the higher pressure. On later beats, residual volume and autonomic responses can alter the picture."
+      }
+    ]
+  },
+  {
+    "id": "s1-shock",
+    "title": "Shock and filling pressures",
+    "category": "Step 1 · Cardiology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Use flow, vascular tone and upstream pressure.",
+    "source": "https://www.merckmanuals.com/professional/critical-care-medicine/shock-and-fluid-resuscitation/shock",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Mean arterial pressure minus right atrial pressure approximates cardiac output times systemic vascular resistance. Low perfusion can precede hypotension when arterioles compensate by constricting."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Hemorrhage reduces preload, output and wedge pressure. Left ventricular pump failure lowers output but raises wedge pressure. Early distributive shock can produce high output and warm extremities despite low vascular resistance."
+      },
+      {
+        "title": "Active recall",
+        "text": "After acute dyspnea, a patient has elevated jugular venous pressure, hypotension, right ventricular dilation and low left-sided filling. Which circuit is obstructed?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Acute pulmonary vascular obstruction raises right ventricular afterload. Right-sided pressures rise while less blood reaches the left atrium. A large pulmonary embolus fits this pattern."
+      }
+    ]
+  },
+  {
+    "id": "s1-vq",
+    "title": "Shunt, low V/Q and dead space",
+    "category": "Step 1 · Pulmonology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Follow air and blood through a single alveolus.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK526127/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Perfused alveoli with no ventilation form a shunt. Ventilated alveoli with no perfusion contribute alveolar dead space. Low V/Q lies between the extremes and remains partly responsive to greater inspired oxygen."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "With a large shunt, raising inspired oxygen has limited effect because hemoglobin leaving healthy alveoli is already near saturation. In pulmonary embolism, increased dead space can coexist with low V/Q in other regions."
+      },
+      {
+        "title": "Active recall",
+        "text": "A mucus plug completely obstructs ventilation to a perfused lobe. Where does V/Q move?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Toward zero. Perfusion persists while ventilation approaches zero. Restoring airflow addresses the regional defect. A vascular occlusion would instead drive V/Q upward."
+      }
+    ]
+  },
+  {
+    "id": "s1-cf",
+    "title": "CFTR in airways and sweat ducts",
+    "category": "Step 1 · Pulmonology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Explain salty sweat and dehydrated mucus together.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK1250/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "CFTR conducts chloride and bicarbonate. Airway epithelia require anion secretion to hydrate their luminal surface. Impaired transport promotes viscous secretions, defective clearance and recurrent infection."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Sweat ducts normally reclaim chloride and sodium from the lumen. CFTR dysfunction reduces salt reabsorption, leaving sweat chloride high. Pancreatic duct obstruction can impair fat digestion and vitamin absorption."
+      },
+      {
+        "title": "Active recall",
+        "text": "Why can a child with chronic cough, poor weight gain and greasy stools lose excessive salt in hot weather?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "The sweat duct cannot reclaim chloride efficiently. Sodium reabsorption also falls. Volume loss activates aldosterone and can contribute to hypokalemic, hypochloremic metabolic alkalosis."
+      }
+    ]
+  },
+  {
+    "id": "s1-rta",
+    "title": "Renal tubular acidosis",
+    "category": "Step 1 · Renal",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Use potassium and urine acidification in context.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK519044/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "First establish hyperchloremic metabolic acidosis with a normal anion gap. Distal type 1 impairs acid secretion. Urine pH often stays above 5.5 during systemic acidosis. Hypocitraturia favors calcium phosphate stones."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Proximal type 2 wastes bicarbonate, but the distal tubule can lower urine pH once plasma bicarbonate falls. Type 4 involves low aldosterone activity. Hyperkalemia suppresses ammonium production, so urine may be acidic despite inadequate net acid excretion."
+      },
+      {
+        "title": "Active recall",
+        "text": "A patient with diabetic kidney disease has potassium 5.9, bicarbonate 18 and urine pH 5.1. Does acidic urine exclude renal tubular acidosis?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "No. Type 4 can produce this pattern. Urine pH reflects free hydrogen ion concentration, while ammonium carries much of the acid excreted each day."
+      }
+    ]
+  },
+  {
+    "id": "s1-abg",
+    "title": "Mixed acid–base disorders",
+    "category": "Step 1 · Renal",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Check the expected compensation before naming a second process.",
+    "source": "https://www.merckmanuals.com/professional/nephrology/acid-base-regulation-and-disorders/acid-base-disorders",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "In metabolic acidosis, estimate expected PaCO₂ with 1.5 × bicarbonate + 8, allowing about 2 mmHg on either side. A lower measured value suggests additional respiratory alkalosis. A higher value suggests respiratory acidosis."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Calculate the anion gap as sodium minus chloride minus bicarbonate. Interpret it with the local reference range. Low albumin lowers the expected gap and can conceal unmeasured anions."
+      },
+      {
+        "title": "Active recall",
+        "text": "Sodium 140, chloride 104, bicarbonate 12 and PaCO₂ 20. Is this an isolated metabolic acidosis?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "The gap is 24. Expected PaCO₂ is 26 ± 2. The measured 20 indicates a second respiratory alkalosis. Salicylates can cause both processes, though this pattern alone cannot identify the cause."
+      }
+    ]
+  },
+  {
+    "id": "s1-nephrotic",
+    "title": "Proteinuria and glomerular injury",
+    "category": "Step 1 · Renal",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Connect filtration-barrier injury to edema and thrombosis.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK470444/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Loss of podocyte barrier function increases urinary albumin. Reduced oncotic pressure and renal sodium retention both contribute to edema. Loss of anticoagulant proteins and altered hepatic synthesis favor thrombosis."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Minimal change disease shows foot process effacement with nearly normal light microscopy. Focal segmental glomerulosclerosis affects parts of some glomeruli. Membranous nephropathy features subepithelial immune deposits."
+      },
+      {
+        "title": "Active recall",
+        "text": "A patient with heavy proteinuria develops flank pain and hematuria. Which vascular complication deserves consideration?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Renal vein thrombosis, particularly with membranous nephropathy. A hypercoagulable state can coexist with urinary loss of proteins, including antithrombin."
+      }
+    ]
+  },
+  {
+    "id": "s1-microcytic",
+    "title": "Microcytosis and iron handling",
+    "category": "Step 1 · Hematology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Distinguish depleted stores from restricted iron use.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK560876/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Iron deficiency reduces ferritin and transferrin saturation. The liver usually increases transferrin, raising total iron-binding capacity. Red cell size often becomes more variable as progressively smaller cells enter the circulation."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Inflammation increases hepcidin, which promotes ferroportin degradation. Iron stays in macrophages and absorption falls. Ferritin can rise during inflammation. Thalassemia trait can cause striking microcytosis with a relatively preserved red cell count."
+      },
+      {
+        "title": "Active recall",
+        "text": "Serum iron is low, ferritin is high and binding capacity is low in an inflammatory illness. What blocks iron delivery?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Hepcidin limits iron export through ferroportin. Coexisting absolute deficiency remains possible because ferritin also behaves as an acute-phase reactant."
+      }
+    ]
+  },
+  {
+    "id": "s1-g6pd",
+    "title": "Oxidative hemolysis and G6PD",
+    "category": "Step 1 · Hematology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Connect the pentose phosphate pathway to the blood smear.",
+    "source": "https://www.merckmanuals.com/professional/hematology/anemias-caused-by-hemolysis/glucose-6-phosphate-dehydrogenase-g6pd-deficiency",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Mature red cells depend on the oxidative pentose phosphate pathway for NADPH. Glutathione reductase uses NADPH to regenerate reduced glutathione, enabling peroxide detoxification."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Oxidative stress can denature hemoglobin into Heinz bodies, seen with supravital staining. Splenic removal of inclusions produces bite cells. Infection and certain drugs can precipitate a crisis."
+      },
+      {
+        "title": "Active recall",
+        "text": "Why might enzyme activity appear normal during an acute hemolytic episode?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Older, more deficient cells are preferentially destroyed. Reticulocytes have higher residual activity. A sample enriched in young cells can mask deficiency, so repeat testing after recovery may be informative."
+      }
+    ]
+  },
+  {
+    "id": "s1-b12",
+    "title": "Cobalamin and folate",
+    "category": "Step 1 · Hematology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Use two metabolites to localize a vitamin deficiency.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK441923/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Methionine synthase transfers a methyl group from a folate derivative to homocysteine using cobalamin. Disruption impairs folate recycling and DNA synthesis. Either deficiency can cause macro-ovalocytes and hypersegmented neutrophils."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Methylmalonyl-CoA mutase also requires B12. B12 deficiency can raise both methylmalonic acid and homocysteine. Isolated folate deficiency typically raises only homocysteine. Renal dysfunction complicates interpretation of methylmalonic acid."
+      },
+      {
+        "title": "Active recall",
+        "text": "Why might anemia improve while proprioception worsens after isolated folate replacement?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "More folate can restore hematopoiesis while an untreated B12 deficit continues to impair neurologic function. Posterior column and corticospinal tract involvement suggests subacute combined degeneration."
+      }
+    ]
+  },
+  {
+    "id": "s1-cortisol",
+    "title": "Adrenal failure and feedback",
+    "category": "Step 1 · Endocrinology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Localize low cortisol with ACTH and potassium.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK441832/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Primary adrenal cortical failure lowers cortisol, reducing negative feedback and raising ACTH. Increased POMC-derived melanocortin activity contributes to hyperpigmentation. Loss of aldosterone promotes sodium loss and potassium retention."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Pituitary or hypothalamic failure produces low or inappropriately normal ACTH. The renin–angiotensin system usually maintains aldosterone. Cortisol deficiency can increase vasopressin in either setting."
+      },
+      {
+        "title": "Active recall",
+        "text": "After chronic glucocorticoids are stopped abruptly, why can sodium fall while potassium remains normal?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Suppression of the hypothalamic–pituitary–adrenal axis limits cortisol. Water retention dilutes sodium, while preserved aldosterone still supports potassium secretion."
+      }
+    ]
+  },
+  {
+    "id": "s1-thyroid",
+    "title": "Reading TSH with free T4",
+    "category": "Step 1 · Endocrinology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Separate central failure from gland failure.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK519536/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Primary hypothyroidism lowers free T4 and raises TSH through loss of negative feedback. Low free T4 with a low or inappropriately normal TSH suggests central disease when the clinical setting supports pituitary dysfunction."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Estrogen raises thyroxine-binding globulin. In an intact axis, increased bound hormone raises total T4 while feedback generally restores free hormone to the appropriate range. Severe illness can also distort thyroid tests."
+      },
+      {
+        "title": "Active recall",
+        "text": "A patient has amenorrhea, visual field loss, low free T4 and a TSH inside the laboratory range. Is the response appropriate?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "No. Low free T4 should stimulate TSH. The mass-effect symptoms and absent compensatory rise point toward a pituitary process. A TSH-only screen may miss it."
+      }
+    ]
+  },
+  {
+    "id": "s1-glycogen",
+    "title": "Glycogen storage by compartment",
+    "category": "Step 1 · Biochemistry",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Separate fasting intolerance from exercise intolerance.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK539802/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Liver releases glucose during fasting. Muscle uses glycogen locally and lacks glucose-6-phosphatase. In von Gierke disease, impaired conversion of glucose-6-phosphate to free glucose compromises both glycogenolysis and gluconeogenesis at their shared endpoint."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "McArdle disease impairs muscle glycogen phosphorylase, causing early exertional cramps with a blunted exercise lactate rise. Pompe disease affects lysosomal acid alpha-glucosidase and can present with infantile cardiomyopathy and hypotonia."
+      },
+      {
+        "title": "Active recall",
+        "text": "Why can a patient with McArdle disease develop a second wind after slowing down?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Circulating fuels become more available to working muscle. Blood glucose and fatty acids provide alternatives to mobilizing intramuscular glycogen. Hepatic glucose release remains intact."
+      }
+    ]
+  },
+  {
+    "id": "s1-otc",
+    "title": "Hyperammonemia and orotic acid",
+    "category": "Step 1 · Biochemistry",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Track carbamoyl phosphate across compartments.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK1217/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "In mitochondria, carbamoyl phosphate synthetase I uses ammonia and bicarbonate. Ornithine transcarbamylase combines carbamoyl phosphate with ornithine to make citrulline. A block limits urea production and allows ammonia to accumulate."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "In OTC deficiency, excess mitochondrial carbamoyl phosphate feeds cytosolic pyrimidine synthesis, raising orotic acid. CPS I deficiency usually has low or normal orotic acid. Both can have low citrulline."
+      },
+      {
+        "title": "Active recall",
+        "text": "A neonate has vomiting, tachypnea, respiratory alkalosis, low BUN, high ammonia and elevated urinary orotate. Which inheritance pattern fits?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "X-linked OTC deficiency. Primary orotic aciduria from UMP synthase deficiency is associated with megaloblastic anemia and does not usually cause hyperammonemia."
+      }
+    ]
+  },
+  {
+    "id": "s1-bcell",
+    "title": "Localizing primary immune defects",
+    "category": "Step 1 · Immunology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Use infection timing, organism and lymphocyte subsets.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK500027/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "BTK dysfunction blocks pre-B cell maturation. As maternal IgG declines, recurrent encapsulated bacterial infections emerge. Mature B cells, immunoglobulins and tonsillar tissue are markedly reduced."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Thymic hypoplasia in 22q11.2 deletion impairs T-cell development and may accompany hypocalcemia and conotruncal abnormalities. In severe combined immunodeficiency, T-cell dysfunction compromises both cellular responses and effective antibody responses."
+      },
+      {
+        "title": "Active recall",
+        "text": "Why can an infant with very few B cells seem well for the first months of life?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Placental Fc receptor transport supplies maternal IgG. Its decline unmasks impaired endogenous antibody production. Breast milk provides mucosal IgA but cannot replace circulating IgG."
+      }
+    ]
+  },
+  {
+    "id": "s1-allergy",
+    "title": "Hypersensitivity by effector",
+    "category": "Step 1 · Immunology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Identify the target and the injury mechanism.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK10756/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "In type I reactions, allergen cross-links IgE bound to mast cells. In type II, antibodies bind fixed antigens and may cause destruction, inflammation or altered receptor signaling. Graves disease illustrates receptor stimulation."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Type III involves deposited soluble immune complexes with complement activation. Type IV depends on antigen-specific T cells, with cytokine-driven inflammation or direct cytotoxicity. Timing is helpful but cannot replace the mechanism."
+      },
+      {
+        "title": "Active recall",
+        "text": "Why do anti-GBM disease and immune-complex nephritis yield different immunofluorescence patterns?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Antibody against a distributed basement membrane target gives a linear pattern. Deposited immune complexes typically form granular deposits. Both mechanisms can recruit complement."
+      }
+    ]
+  },
+  {
+    "id": "s1-medulla",
+    "title": "Crossed findings in the medulla",
+    "category": "Step 1 · Neurology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Map face, body and bulbar findings to tracts.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK560896/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "A lateral medullary lesion can interrupt the ipsilateral spinal trigeminal pathway and contralateral body pain and temperature fibers. Nucleus ambiguus injury adds hoarseness and dysphagia. Descending sympathetic injury produces ipsilateral Horner syndrome."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "A medial lesion can involve the pyramid, medial lemniscus and hypoglossal fibers. Expect contralateral weakness and loss of vibration and position sense, with ipsilateral tongue weakness."
+      },
+      {
+        "title": "Active recall",
+        "text": "Left facial and right body pain loss accompany hoarseness and left ataxia. Which side and vascular territory fit?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Left lateral medulla, often in vertebral or posterior inferior cerebellar artery territory. The facial and cerebellar findings lateralize the lesion to the left."
+      }
+    ]
+  },
+  {
+    "id": "s1-cortex",
+    "title": "Cortical vascular territories",
+    "category": "Step 1 · Neurology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Use somatotopy and higher cortical function.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK532297/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Anterior cerebral artery ischemia preferentially affects the medial frontal and parietal cortex, where the contralateral leg is represented. Middle cerebral artery ischemia often affects lateral face and arm regions."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Dominant hemisphere injury can cause aphasia. Nondominant parietal injury may cause neglect. Posterior cerebral artery injury involving the occipital cortex can cause contralateral homonymous hemianopia with possible macular sparing."
+      },
+      {
+        "title": "Active recall",
+        "text": "A patient ignores the left half of a meal and has left face and arm weakness greater than leg weakness. Which vessel fits?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "The right middle cerebral artery. Neglect points toward nondominant association cortex and the motor distribution implicates the lateral hemisphere."
+      }
+    ]
+  },
+  {
+    "id": "s1-cycle",
+    "title": "Ovarian cycle and feedback",
+    "category": "Step 1 · Reproductive",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Follow the switch from negative to positive feedback.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK500020/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "LH stimulates theca cells to make androgens. FSH induces granulosa cell aromatase, converting androgens to estrogens. Sustained high estradiol late in the follicular phase triggers positive feedback and the LH surge."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "The corpus luteum secretes progesterone, converting proliferative endometrium to a secretory state and increasing basal temperature. Without embryonic hCG, luteal regression withdraws steroid support and triggers menstruation."
+      },
+      {
+        "title": "Active recall",
+        "text": "Why does a sustained temperature rise usually identify ovulation retrospectively?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Progesterone increases after luteinization. Its thermogenic effect becomes evident after the fertile interval has largely passed. An LH surge precedes ovulation."
+      }
+    ]
+  },
+  {
+    "id": "s1-receptor",
+    "title": "Potency, efficacy and antagonism",
+    "category": "Step 1 · Pharmacology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Read the axes before comparing drug curves.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK507791/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "EC50 is the concentration producing half of a drug’s own maximal response. A lower EC50 implies greater potency for comparable responses in the same system. Emax describes the response ceiling in that preparation."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "A reversible competitive antagonist usually shifts an agonist curve right with Emax preserved at sufficient agonist concentration. Irreversible blockade may first consume spare receptors before Emax falls."
+      },
+      {
+        "title": "Active recall",
+        "text": "Why can adding a partial agonist reduce the effect of a full agonist?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "The partial agonist competes for receptor occupancy while producing less signaling per occupied receptor. In isolation it can activate the receptor, yet in a mixture it can reduce the net response."
+      }
+    ]
+  },
+  {
+    "id": "s1-gram",
+    "title": "Gram-positive cocci at the bench",
+    "category": "Step 1 · Microbiology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Interpret catalase, coagulase and hemolysis.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK470553/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Catalase breaks down hydrogen peroxide. Staphylococci are usually catalase positive. Streptococci and enterococci are usually negative. A positive coagulase test in a typical cluster-forming isolate supports Staphylococcus aureus."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Among alpha-hemolytic streptococci, pneumococcus is typically optochin sensitive and bile soluble. Viridans streptococci are generally resistant and insoluble. Group A and group B streptococci are commonly beta-hemolytic."
+      },
+      {
+        "title": "Active recall",
+        "text": "A patient without a spleen has pneumonia and lancet-shaped gram-positive diplococci. What impairs clearance?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Loss of splenic filtering and reduced clearance of opsonized encapsulated bacteria increase susceptibility to pneumococcus. The polysaccharide capsule limits efficient phagocytosis without opsonization."
+      }
+    ]
+  },
+  {
+    "id": "s1-imprinting",
+    "title": "Imprinting at chromosome 15",
+    "category": "Step 1 · Genetics",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Identify which parental contribution is missing.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK1330/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Specific genes at 15q11–q13 are expressed according to parental origin. Loss of the normally active paternal contribution causes Prader–Willi syndrome. Mechanisms include paternal deletion and maternal uniparental disomy."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "In neurons the maternal UBE3A allele normally provides most expression. Loss of maternal UBE3A function can cause Angelman syndrome. An identical chromosomal interval can therefore yield different phenotypes."
+      },
+      {
+        "title": "Active recall",
+        "text": "An infant with hypotonia and feeding difficulty develops hyperphagia in childhood. How can both chromosome copies be present?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Maternal uniparental disomy supplies two maternal copies and no active paternal contribution at the imprinted locus. Copy number alone cannot establish normal parental expression."
+      }
+    ]
+  },
+  {
+    "id": "s1-necrosis",
+    "title": "Patterns of cell death",
+    "category": "Step 1 · Pathology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Predict tissue architecture after injury.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK557627/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Ischemia depletes ATP, causing pump failure and swelling. Severe mitochondrial dysfunction and membrane injury drive irreversible injury. Necrotic cells leak contents that provoke inflammation. Apoptotic fragments are usually cleared with little surrounding inflammation."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Coagulative necrosis preserves outlines transiently in most solid organ infarcts. Cerebral infarction tends toward liquefaction. Abscesses also liquefy through enzymatic digestion. In pancreatitis, fatty acids bind calcium to form chalky deposits."
+      },
+      {
+        "title": "Active recall",
+        "text": "Why can a renal infarct retain ghost outlines while an older cerebral infarct becomes a cavity?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Protein denaturation initially preserves renal architecture. Enzymatic digestion predominates in infarcted brain, removing tissue and leaving a fluid-filled space."
+      }
+    ]
+  },
+  {
+    "id": "s1-bayes",
+    "title": "From a test result to probability",
+    "category": "Step 1 · Biostatistics",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Convert pretest odds with a likelihood ratio.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK557491/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Sensitivity is P(positive | disease). Specificity is P(negative | no disease). LR+ equals sensitivity divided by one minus specificity. LR− equals one minus sensitivity, divided by specificity."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Convert probability p to odds p/(1−p). Multiply by the appropriate likelihood ratio, then convert odds back with odds/(1+odds). Predictive values depend on baseline disease frequency."
+      },
+      {
+        "title": "Active recall",
+        "text": "With pretest probability 10%, sensitivity 90% and specificity 90%, what is the chance of disease after a positive result?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Pretest odds are 1 to 9. LR+ is 9, so post-test odds are 1 to 1 and probability is 50%. Among 1,000 people, 90 true positives and 90 false positives yield the same result."
+      }
+    ]
+  },
+  {
     "id": "step2-map",
     "title": "Step 2 CK roadmap",
     "category": "Exam strategy",

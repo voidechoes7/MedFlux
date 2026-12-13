@@ -358,10 +358,10 @@ class QynxApi {
       throw const QynxApiException('Your session expired or was signed out. Sign in again.',sessionEnded:true);
     }
     if (status >= 500) {
-      throw const QynxApiException('The question service could not respond. Your progress is saved. Please retry.',retryable:true);
+      throw const QynxApiException('The service could not confirm this request. Check your last change before retrying.',retryable:true);
     }
     if(status == 422) {
-      throw const QynxApiException('The clinical context for this item is unavailable. Your progress is saved; you can return using the question navigator.');
+      throw const QynxApiException('The clinical context for this item is unavailable. Return using the question navigator.');
     }
     if(status==403&&body.contains('MFA_REVERIFY_REQUIRED')) {throw const QynxApiException('Verify your authenticator again to continue.', code: 'MFA_REVERIFY_REQUIRED');}
     if (status == 403) {
