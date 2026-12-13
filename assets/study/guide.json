@@ -696,6 +696,678 @@
     ]
   },
   {
+    "id": "s1-glycolysis",
+    "title": "Glycolysis",
+    "category": "Step 1 · Biochemistry",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Identify the committed step and the fate of NADH.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK482303/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Phosphofructokinase-1 commits fructose 6-phosphate to glycolysis. AMP and fructose 2,6-bisphosphate activate PFK-1. ATP and citrate signal abundant fuel and inhibit it. Each glucose converted to two pyruvates yields two net ATP and two cytosolic NADH."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "In a mature red cell, lactate dehydrogenase regenerates NAD+ by reducing pyruvate. This permits continued oxidation of glyceraldehyde 3-phosphate even though the cell lacks mitochondria."
+      },
+      {
+        "title": "Active recall",
+        "text": "An erythrocyte has low pyruvate kinase activity. Why can hemolysis occur even with abundant oxygen?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "The last ATP-producing reaction is impaired. Red cells cannot use oxidative phosphorylation to compensate. Loss of ATP disrupts membrane ion gradients and reduces deformability, promoting splenic clearance."
+      }
+    ]
+  },
+  {
+    "id": "s1-gng",
+    "title": "Gluconeogenesis",
+    "category": "Step 1 · Biochemistry",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Follow the carbon and the redox state in fasting.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK544346/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Pyruvate carboxylase uses biotin and ATP to form oxaloacetate in mitochondria. Acetyl-CoA activates it. PEP carboxykinase uses GTP to make phosphoenolpyruvate. Fructose 1,6-bisphosphatase and glucose 6-phosphatase bypass the other irreversible glycolytic steps."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Ethanol metabolism raises hepatic NADH. Pyruvate is shifted toward lactate and oxaloacetate toward malate. Both shifts limit glucose synthesis. Skeletal muscle lacks the glucose 6-phosphatase needed to export free glucose."
+      },
+      {
+        "title": "Active recall",
+        "text": "After a prolonged fast and heavy drinking, a patient has hypoglycemia with elevated lactate. Why is the timing important?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "As hepatic glycogen runs low, glucose production relies increasingly on gluconeogenesis. A reduced cytosolic redox state now limits substrate availability precisely when that pathway is most needed."
+      }
+    ]
+  },
+  {
+    "id": "s1-pk",
+    "title": "Pharmacokinetics",
+    "category": "Step 1 · Pharmacology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Choose the parameter that controls the dose or interval.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK557744/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "In linear kinetics, loading dose equals target concentration times apparent volume of distribution divided by bioavailability. Maintenance dose rate equals target average concentration times clearance divided by bioavailability. For a one-compartment model, half-life is 0.693 × Vd / CL."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Volume of distribution relates amount in the body to plasma concentration. Clearance describes the volume of plasma cleared per unit time. With first-order elimination the same fraction disappears per interval. Saturation can make this approximation fail."
+      },
+      {
+        "title": "Active recall",
+        "text": "Renal dysfunction halves total clearance of an IV drug. Vd is unchanged. What happens to loading dose, maintenance infusion and half-life?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Use the same calculated loading dose, halve the maintenance rate and expect twice the half-life. Without a loading dose, reaching the same fraction of the new steady state takes twice as long."
+      }
+    ]
+  },
+  {
+    "id": "s1-pd",
+    "title": "Pharmacodynamics",
+    "category": "Step 1 · Pharmacology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Predict what a partial agonist does in the presence of a full agonist.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK507791/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Affinity describes binding. Intrinsic efficacy describes the ability of a bound drug to activate signaling. EC50 is the concentration giving half the measured maximal effect of that agonist in the system being studied."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "A partial agonist can have high affinity but lower maximal effect. As it displaces a full agonist at the same site, total activation can fall. A neutral competitive antagonist produces no activation on its own."
+      },
+      {
+        "title": "Active recall",
+        "text": "A drug causes modest signaling alone. Adding it to a fixed dose of a full agonist reduces the response. Which property explains both results?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "It has positive but lower efficacy in this tissue. Occupied receptors contribute some signaling in isolation and less signaling than the full agonist they replace. Binding affinity alone cannot explain the response."
+      }
+    ]
+  },
+  {
+    "id": "s1-gastrulation",
+    "title": "Basics of embryology",
+    "category": "Step 1 · Embryology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Map epiblast cells to the three definitive germ layers.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK554394/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "During week three, epiblast cells ingress through the primitive streak. Early cells replace the hypoblast to form definitive endoderm. Later cells spread between the layers as intraembryonic mesoderm. Surface epiblast becomes ectoderm."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Different tissues in one organ can have different origins. Much of the intestinal epithelium is endodermal. Its smooth muscle comes from splanchnic mesoderm. Enteric ganglia arise from migrating neural crest cells of ectodermal origin."
+      },
+      {
+        "title": "Active recall",
+        "text": "A newborn has an aganglionic distal colon with preserved mucosal epithelium. Which embryologic process is implicated?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Abnormal colonization by enteric neural crest cells can leave distal bowel without ganglia. Endodermal epithelial differentiation can proceed despite loss of the neural elements required for relaxation."
+      }
+    ]
+  },
+  {
+    "id": "s1-outflow",
+    "title": "Cardiovascular system embryology",
+    "category": "Step 1 · Embryology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Separate a common arterial trunk from two misconnected great vessels.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK500299/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Cardiac neural crest cells contribute to remodeling of the aortic arches and partitioning of the outflow tract. Disrupted separation can leave one arterial trunk supplying pulmonary, systemic and coronary circulations, often above a ventricular septal defect."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "In complete transposition two arteries are present, but the aorta arises from the right ventricle and the pulmonary artery from the left. The circulations run in parallel, so survival depends on mixing."
+      },
+      {
+        "title": "Active recall",
+        "text": "An infant has one great vessel overriding a ventricular septal defect. Why can tachypnea progress as pulmonary resistance falls?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "With a common trunk, falling resistance favors flow into the pulmonary bed. Increasing pulmonary flow raises pulmonary venous return and ventricular volume load, even though blood mixes at the outflow."
+      }
+    ]
+  },
+  {
+    "id": "s1-limb",
+    "title": "Embryology of limb development",
+    "category": "Step 1 · Embryology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Use the axis of the defect to localize the developmental signal.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK53162/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "The apical ectodermal ridge supplies fibroblast growth factor signals that support underlying mesenchyme and proximodistal outgrowth. Early loss can truncate much of a limb. Later disruption tends to spare proximal structures."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "The posterior zone of polarizing activity produces sonic hedgehog, which patterns the thumb-to-little-finger axis. Separation of digits also requires regression of intervening tissue, a distinct process."
+      },
+      {
+        "title": "Active recall",
+        "text": "A developing limb acquires a second anterior source of sonic hedgehog. Which pattern would be more likely, fused digits or a mirror-image duplication?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "A second positional signal can create a reversed digit pattern. Persistent interdigital tissue better explains soft-tissue syndactyly, while failed ridge signaling primarily limits outgrowth."
+      }
+    ]
+  },
+  {
+    "id": "s1-psgn",
+    "title": "Poststreptococcal glomerulonephritis",
+    "category": "Step 1 · Renal",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Read infection timing, complement and deposit location together.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK587117/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "After a latent period following streptococcal pharyngitis or impetigo, immune deposits and complement activation can inflame glomerular capillaries. Red cells leak into urine and a drop in filtration promotes salt retention and hypertension."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Typical clues include low C3, granular C3 with or without IgG and subepithelial humps on electron microscopy. IgA nephropathy more often causes hematuria during or shortly after a respiratory illness with normal serum complement."
+      },
+      {
+        "title": "Active recall",
+        "text": "A child develops smoky urine, edema and red cell casts three weeks after impetigo. Which antibody is especially helpful in documenting prior exposure?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Anti-DNase B can support a recent streptococcal skin infection. The antistreptolysin O response may be weak after impetigo. Neither antibody alone establishes the renal diagnosis."
+      }
+    ]
+  },
+  {
+    "id": "s1-mpgn",
+    "title": "Membranoproliferative glomerulonephritis",
+    "category": "Step 1 · Renal",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Treat MPGN as a biopsy pattern and then classify the deposits.",
+    "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2887509/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Mesangial expansion, endocapillary proliferation and remodeling of the capillary wall can produce duplicated basement membrane contours on light microscopy. Subendothelial material and cellular interposition contribute to the tram-track appearance."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Immunoglobulin with complement supports immune complex deposition. Strong C3 dominance raises concern for alternative pathway dysregulation, although infection-related disease can also be C3 dominant. Electron microscopy adds deposit location and density."
+      },
+      {
+        "title": "Active recall",
+        "text": "A patient has hematuria, marked proteinuria, persistent low C3 and double contours. Does the light microscopic pattern establish the underlying cause?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "No. Review immunofluorescence and electron microscopy alongside the infection history and complement profile. Similar structural injury can follow different upstream processes, so double contours alone cannot identify an antigen."
+      }
+    ]
+  },
+  {
+    "id": "s1-ans",
+    "title": "Autonomic nervous system",
+    "category": "Step 1 · Pharmacology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Find the synapse before choosing a receptor.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK538516/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "All autonomic preganglionic neurons release acetylcholine onto neuronal nicotinic receptors. Most sympathetic postganglionic neurons release norepinephrine. Parasympathetic postganglionic neurons release acetylcholine onto muscarinic receptors."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Eccrine sweat glands are supplied by sympathetic cholinergic fibers acting mainly at M3 receptors. Adrenal chromaffin cells receive direct preganglionic input and release catecholamines into blood."
+      },
+      {
+        "title": "Active recall",
+        "text": "A drug blocks muscarinic receptors. Why can the patient have both tachycardia and dry skin despite intact sympathetic ganglia?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Loss of cardiac vagal M2 signaling accelerates the sinus node. Blocking M3 at sweat glands impairs sweating. Both effects occur downstream of the intact nicotinic ganglionic synapse."
+      }
+    ]
+  },
+  {
+    "id": "s1-fao",
+    "title": "Fatty acid oxidation",
+    "category": "Step 1 · Biochemistry",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Explain hypoketotic hypoglycemia during a fast.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK556002/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Hepatic beta-oxidation supplies ATP and NADH for gluconeogenesis and acetyl-CoA for ketogenesis. Long-chain acyl groups use the carnitine shuttle. Malonyl-CoA inhibits CPT I in the fed state."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Medium-chain acyl-CoA dehydrogenase deficiency impairs oxidation after fatty acids enter mitochondria. Elevated octanoylcarnitine (C8) and urinary dicarboxylic acids support this diagnosis. A carnitine transport defect has a different acylcarnitine profile."
+      },
+      {
+        "title": "Active recall",
+        "text": "A toddler becomes lethargic after poor intake during illness. Glucose is low, free fatty acids are high and ketones are unexpectedly low. Which step is failing?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Adipose mobilization is occurring. Hepatic use of fatty acids is impaired, limiting both ketone production and the energy needed to maintain glucose. Excess insulin would usually suppress release of free fatty acids."
+      }
+    ]
+  },
+  {
+    "id": "s1-oxphos",
+    "title": "Oxidative phosphorylation",
+    "category": "Step 1 · Biochemistry",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Predict oxygen consumption from proton movement.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK553192/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Complexes I, III and IV pump protons across the inner mitochondrial membrane. Complex II delivers electrons to coenzyme Q without pumping protons. Oxygen accepts electrons at complex IV. Proton return through ATP synthase powers phosphorylation of ADP."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "A proton leak dissipates the gradient as heat. With fuel and oxygen available, respiration can accelerate while ATP yield falls. Blocking ATP synthase instead builds backpressure and slows electron transfer in coupled mitochondria."
+      },
+      {
+        "title": "Active recall",
+        "text": "Isolated mitochondria have abundant ADP and substrate. Oxygen consumption rises while the membrane potential falls. Which change fits?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Increased proton permeability lets charge return to the matrix without driving ATP synthase. Less resistance to electron transport increases oxygen use, while less energy is captured per oxygen consumed."
+      }
+    ]
+  },
+  {
+    "id": "s1-complement",
+    "title": "Complement deficiencies",
+    "category": "Step 1 · Immunology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Localize the missing component using functional tests.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK557581/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Classical and alternative pathways converge on C3 cleavage. C3b promotes opsonization. C5a recruits inflammatory cells. C5b initiates assembly of the C5b–9 membrane attack complex, particularly important against Neisseria."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "CH50 tests classical through terminal function. AH50 tests alternative through terminal function. An isolated low CH50 suggests an early classical defect. Both can fall with a shared component defect or substantial complement consumption."
+      },
+      {
+        "title": "Active recall",
+        "text": "An adolescent has recurrent meningococcal disease, undetectable CH50 and AH50, and normal C3 concentration. Which components merit particular attention?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "A deficiency of C5 through C9 fits both the pathogen and the shared functional failure. A normal concentration does not guarantee normal function. Individual component assays can distinguish the possibilities."
+      }
+    ]
+  },
+  {
+    "id": "s1-ppp",
+    "title": "Pentose phosphate pathway",
+    "category": "Step 1 · Biochemistry",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Separate a need for ribose from a need for reducing equivalents.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK551687/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "The oxidative branch converts glucose 6-phosphate to ribulose 5-phosphate, producing NADPH and carbon dioxide. NADPH supports reductive synthesis and glutathione recycling. This branch does not directly generate ATP."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "The reversible nonoxidative branch exchanges sugar fragments with glycolysis. Transketolase transfers two-carbon units using thiamine pyrophosphate. Transaldolase transfers three-carbon units."
+      },
+      {
+        "title": "Active recall",
+        "text": "A rapidly dividing cell needs more ribose 5-phosphate than NADPH. Can it meet the extra nucleotide demand without proportionally increasing oxidative flux?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Yes. Running the nonoxidative reactions from fructose 6-phosphate and glyceraldehyde 3-phosphate toward pentose phosphates supplies ribose without obligate NADPH production."
+      }
+    ]
+  },
+  {
+    "id": "s1-mtdna",
+    "title": "Mitochondrial inheritance",
+    "category": "Step 1 · Genetics",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Distinguish maternal transmission from uniform expression.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK1224/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "A pathogenic mitochondrial DNA variant is typically inherited from the mother. Heteroplasmy means variant and normal mitochondrial genomes coexist. The proportion passed to each oocyte can vary widely through the mitochondrial bottleneck."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "A tissue can fail when the fraction of altered genomes exceeds its functional threshold. Energy demand and variant burden vary across organs. Many mitochondrial proteins are encoded in the nucleus and can follow Mendelian inheritance."
+      },
+      {
+        "title": "Active recall",
+        "text": "A mother with mild hearing loss has one child with severe muscle disease and another with no apparent symptoms. Both carry her mitochondrial variant. How can this happen?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Differences in inherited variant fraction and subsequent tissue segregation can place muscle above the functional threshold in one child and below it in another. Presence of the variant alone does not predict severity."
+      }
+    ]
+  },
+  {
+    "id": "s1-nephrosis",
+    "title": "Nephrotic syndrome",
+    "category": "Step 1 · Renal",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Link urinary protein loss to systemic findings.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK470444/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Damage to the glomerular filtration barrier permits marked protein loss. Hypoalbuminemia lowers plasma oncotic pressure. Primary renal sodium retention or compensatory sodium retention after reduced effective filling can further expand interstitial fluid."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Edema also occurs in nephritic disease. Heavy proteinuria, lipiduria and oval fat bodies favor a nephrotic pattern. Dysmorphic red cells and red cell casts point toward glomerular inflammation. Mixed presentations occur."
+      },
+      {
+        "title": "Active recall",
+        "text": "An adult with membranous nephropathy develops renal vein thrombosis. Which imbalance links the two findings?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Urinary loss of anticoagulant proteins such as antithrombin, increased hepatic production of procoagulants and altered platelet function can shift hemostasis toward thrombosis. Edema alone does not explain this risk."
+      }
+    ]
+  },
+  {
+    "id": "s1-arches",
+    "title": "Pharyngeal arches and pouches",
+    "category": "Step 1 · Embryology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Distinguish a motor nerve association from a pouch derivative.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK538487/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "The first arch contributes muscles of mastication supplied by V3. The second supplies facial expression muscles through VII. The third contributes stylopharyngeus through IX. The fourth and sixth associate with superior and recurrent laryngeal branches of X, respectively."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Endodermal pouches form different structures. Thymus and inferior parathyroids originate in the third pouch. Superior parathyroids arise from the fourth. Descent with the thymus accounts for the longer journey of the inferior glands."
+      },
+      {
+        "title": "Active recall",
+        "text": "A small focus of functioning parathyroid tissue is found beside the thymus in the anterior mediastinum. Which pouch most likely supplied it?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "The third pouch. Its dorsal wing gives rise to the inferior parathyroid and its ventral wing to the thymus. Incomplete separation can carry parathyroid tissue farther down with the thymus."
+      }
+    ]
+  },
+  {
+    "id": "s1-lysosome",
+    "title": "Lysosomal storage diseases",
+    "category": "Step 1 · Biochemistry",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Separate failure to deliver enzymes from a single enzyme defect.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK576370/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "In the Golgi, N-acetylglucosamine-1-phosphotransferase initiates tagging of many lysosomal hydrolases. Subsequent processing exposes mannose 6-phosphate, allowing receptors to sort the enzymes toward endosomes and lysosomes."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "In mucolipidosis II, failed tagging sends multiple enzymes into extracellular fluid. Intracellular breakdown of several substrates suffers. A single hydrolase deficiency generally produces a narrower substrate accumulation pattern."
+      },
+      {
+        "title": "Active recall",
+        "text": "An infant has coarse facial features, restricted joints and inclusion bodies in fibroblasts. Several lysosomal enzyme activities are high in plasma. Why is intracellular digestion still poor?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "The enzymes are synthesized but misdirected. Their high extracellular activity is a clue to defective trafficking. The relevant substrates accumulate inside lysosomes where those enzymes are deficient."
+      }
+    ]
+  },
+  {
+    "id": "s1-pft",
+    "title": "Pulmonary function tests",
+    "category": "Step 1 · Pulmonology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Read the ratio before interpreting a low forced vital capacity.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK482339/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "FEV1 measures the volume exhaled in the first second of forced expiration. FVC measures the total forced exhaled volume. A ratio below the lower limit of normal supports airflow obstruction. A total lung capacity below the lower limit confirms restriction."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Spirometry cannot directly measure residual volume, so it cannot determine TLC on its own. In severe obstruction, trapped gas raises residual volume and may reduce FVC even when TLC is normal or high."
+      },
+      {
+        "title": "Active recall",
+        "text": "A patient has a low FEV1/FVC ratio and low FVC. Plethysmography shows high residual volume and elevated TLC. Does the low FVC prove a mixed defect?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "No. Air trapping leaves less gas available for forced expiration. Elevated TLC argues against a restrictive defect. A true mixed ventilatory defect requires both obstruction and a reduced TLC."
+      }
+    ]
+  },
+  {
+    "id": "s1-coag",
+    "title": "Coagulation cascade",
+    "category": "Step 1 · Hematology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Use a mixing study to investigate a prolonged clotting time.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK482253/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "PT probes tissue factor–factor VII and common pathway activity. aPTT probes the contact-activated pathway, including factors VIII, IX, XI and XII, and the common pathway. Both tests end with fibrin formation."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Mixing patient plasma with normal plasma supplies missing factors. Correction suggests a deficiency. Persistent prolongation suggests an inhibitor or interfering anticoagulant. A time-dependent factor VIII inhibitor may only become evident after incubation."
+      },
+      {
+        "title": "Active recall",
+        "text": "A patient with new soft-tissue bleeding has normal PT and prolonged aPTT. A mix corrects immediately but becomes prolonged after incubation. Why repeat the test after waiting?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "An inhibitor can progressively neutralize the factor VIII supplied by normal plasma. Delayed loss of correction with bleeding suggests acquired hemophilia A, which requires specific factor and inhibitor assays for confirmation."
+      }
+    ]
+  },
+  {
+    "id": "s1-nmj",
+    "title": "Neuromuscular junction",
+    "category": "Step 1 · Neurology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Identify which side of the synapse limits muscle activation.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK470413/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Presynaptic depolarization opens voltage-gated calcium channels and triggers acetylcholine release. Postsynaptic nicotinic channels generate an end-plate potential. Once threshold is reached, voltage-gated sodium channels initiate a muscle action potential."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Myasthenia gravis often reduces effective postsynaptic receptor function and causes fatigable ocular weakness. Lambert-Eaton syndrome reduces presynaptic calcium entry and transmitter release. Autonomic symptoms and depressed reflexes favor the latter."
+      },
+      {
+        "title": "Active recall",
+        "text": "A patient has dry mouth, proximal leg weakness and a knee reflex that briefly improves after sustained contraction. What accumulates during repeated stimulation?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Residual calcium builds up in the presynaptic terminal, increasing release probability. More acetylcholine temporarily brings additional end plates to threshold, explaining postexercise facilitation."
+      }
+    ]
+  },
+  {
+    "id": "s1-repair",
+    "title": "DNA repair",
+    "category": "Step 1 · Genetics",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Identify the lesion before naming the repair pathway.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK560563/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Nucleotide excision repair removes a short segment around a bulky helix-distorting lesion such as a UV-induced pyrimidine dimer. Base excision repair begins with a glycosylase that recognizes a damaged base and removes it from the sugar."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Mismatch repair corrects replication errors that escape proofreading, including short insertion or deletion loops in repetitive DNA. Loss of this function can produce microsatellite instability in a tumor."
+      },
+      {
+        "title": "Active recall",
+        "text": "A young adult has colorectal cancer with variable lengths of short tandem repeats in tumor DNA compared with normal tissue. Which repair failure best explains the result?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Defective mismatch repair allows replication slippage errors to accumulate. This finding can occur in Lynch syndrome or sporadically. The tumor phenotype alone does not prove a germline defect."
+      }
+    ]
+  },
+  {
+    "id": "s1-diuresis",
+    "title": "Loop and thiazide diuretics",
+    "category": "Step 1 · Renal",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Connect the site of sodium transport to urinary calcium.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK557838/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "In the thick ascending limb, NKCC2 brings sodium, potassium and chloride into the cell. Potassium recycling contributes to a lumen-positive voltage favoring paracellular calcium and magnesium reabsorption. Loop diuretics reduce that gradient."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Thiazides inhibit NCC in the distal convoluted tubule. Lower intracellular sodium favors basolateral sodium-calcium exchange. Mild volume contraction also increases proximal calcium reabsorption. The net effect is usually lower urinary calcium."
+      },
+      {
+        "title": "Active recall",
+        "text": "An inherited salt-wasting disorder presents with hypokalemic metabolic alkalosis, low magnesium and hypocalciuria. Which class best mimics the transport defect?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Thiazides. The pattern suggests Gitelman syndrome affecting NCC. Increased distal sodium delivery and secondary aldosterone promote potassium and hydrogen loss. Low urinary calcium favors a distal convoluted tubule defect."
+      }
+    ]
+  },
+  {
+    "id": "s1-pku",
+    "title": "Phenylketonuria",
+    "category": "Step 1 · Biochemistry",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Trace the effects of phenylalanine hydroxylase and its cofactor.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK535378/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Phenylalanine hydroxylase uses tetrahydrobiopterin (BH4) to convert phenylalanine to tyrosine. Reduced activity raises phenylalanine and makes tyrosine conditionally essential. High phenylalanine interferes with entry of other large neutral amino acids into the brain."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "BH4 is also required by tyrosine and tryptophan hydroxylases. A defect in cofactor synthesis or recycling can compromise catecholamine and serotonin production alongside phenylalanine metabolism."
+      },
+      {
+        "title": "Active recall",
+        "text": "An infant with hyperphenylalaninemia has persistent neurologic abnormalities despite early normalization of plasma phenylalanine. Why investigate a cofactor disorder?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Lowering phenylalanine alone cannot restore BH4-dependent neurotransmitter synthesis. A shared cofactor defect can impair several hydroxylation reactions, which explains the wider biochemical phenotype."
+      }
+    ]
+  },
+  {
     "id": "step2-map",
     "title": "Step 2 CK roadmap",
     "category": "Exam strategy",

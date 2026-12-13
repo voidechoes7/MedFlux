@@ -8,11 +8,13 @@ enum _ReferenceShelf { browse, saved, recent }
 
 class ReferenceLibraryPage extends StatefulWidget {
   const ReferenceLibraryPage({
+    this.initialSearch = '',
     required this.onRead,
     required this.progressFor,
     super.key,
   });
 
+  final String initialSearch;
   final Future<void> Function(StudyArticle) onRead;
   final LibraryProgress? Function(String) progressFor;
 
@@ -22,7 +24,7 @@ class ReferenceLibraryPage extends StatefulWidget {
 
 class _ReferenceLibraryPageState extends State<ReferenceLibraryPage> {
   final _library = ClinicalReference();
-  final _search = TextEditingController();
+  late final TextEditingController _search;
   final _focus = FocusNode();
   late Future<ReferenceIndex> _index = _library.loadIndex();
   String? _system, _initial;
@@ -30,6 +32,13 @@ class _ReferenceLibraryPageState extends State<ReferenceLibraryPage> {
   ReferenceCollection? _collection;
   _ReferenceShelf _shelf = _ReferenceShelf.browse;
   bool _opening = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _search = TextEditingController(text: widget.initialSearch);
+    if (widget.initialSearch.isNotEmpty) _language = null;
+  }
 
   @override
   void dispose() {

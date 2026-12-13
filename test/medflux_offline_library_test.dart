@@ -13,7 +13,7 @@ void main() {
     () async {
       final guides = await StudyArticle.bundled();
       final cases = guides.where((a) => a.id.startsWith('s1-'));
-      expect(cases.length, greaterThanOrEqualTo(24));
+      expect(cases.length, greaterThanOrEqualTo(48));
       for (final item in cases) {
         expect(item.exams, ['step1']);
         expect(item.sections[2].title, 'Active recall');
@@ -21,6 +21,8 @@ void main() {
         expect(Uri.parse(item.source!).scheme, 'https');
       }
       expect(cases.where((a) => a.matches('ornithine orotate')), hasLength(1));
+      expect(cases.where((a) => a.matches('outflow neural crest')), hasLength(1));
+      expect(cases.where((a) => a.matches('hypocalciuria gitelman')), hasLength(1));
       expect(guides.map((a) => a.id).toSet(), hasLength(guides.length));
       expect(
         guides.where((a) => a.matches('nephron collecting')),

@@ -248,10 +248,13 @@ class _OfflineLibraryPageState extends State<OfflineLibraryPage> {
       }
       final all = [...snapshot.data!, ..._personal];
       final categories = all
-          .where((a) => !a.personal)
+          .where((a) =>
+              !a.personal &&
+              (_shelf != _Shelf.mechanisms || a.id.startsWith('s1-')))
           .map((a) => a.category)
           .toSet()
-          .toList();
+          .toList()
+        ..sort();
       final matches = _filter(all);
       final theme = Theme.of(context);
       return CallbackShortcuts(
@@ -287,13 +290,18 @@ class _OfflineLibraryPageState extends State<OfflineLibraryPage> {
                               : () => Navigator.of(context).push(
                                   MaterialPageRoute<void>(
                                     builder: (_) => ReferenceLibraryPage(
+                                      initialSearch: _query.text.trim(),
                                       onRead: _read,
                                       progressFor: (id) => _progress[id],
                                     ),
                                   ),
                                 ),
                           icon: const Icon(Icons.menu_book_outlined),
-                          label: const Text('Open clinical reference'),
+                          label: Text(
+                            _query.text.trim().isEmpty
+                                ? 'Open clinical reference'
+                                : 'Search clinical reference too',
+                          ),
                         ),
                         const SizedBox(height: 6),
                         const Text(
@@ -380,6 +388,8 @@ class _OfflineLibraryPageState extends State<OfflineLibraryPage> {
                           ),
                       ],
                     ),
+                  ],
+                  if (_shelf == _Shelf.all || _shelf == _Shelf.mechanisms) ...[
                     const SizedBox(height: 10),
                     DropdownButtonFormField<String>(
                       key: ValueKey(_category),
