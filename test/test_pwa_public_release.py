@@ -37,6 +37,13 @@ class PublicReleaseTests(unittest.TestCase):
     def test_mixed_bundle_rejected(self):
         (self.root / 'main.dart.js').write_text('different release')
         self.assertTrue(guard.inspect(self.root))
+    def test_security_headers_enforced_when_present(self):
+        (self.root / '_headers').write_text('/*\n  X-Frame-Options: DENY\n')
+        issues = guard.inspect(self.root)
+        self.assertTrue(any('Strict-Transport-Security' in i for i in issues))
+        self.assertTrue(any('Content-Security-Policy' in i for i in issues))
+        (self.root / '_headers').write_text((Path(__file__).resolve().parents[1] / 'tools/web-shell/_headers').read_text())
+        self.assertEqual(guard.inspect(self.root), [])
 
 if __name__ == '__main__': unittest.main()
 

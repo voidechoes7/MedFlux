@@ -92,7 +92,15 @@ export async function flashcards(request,user,env,base,fetcher){
    !card.front.trim()||card.front.length>500||!card.back.trim()||card.back.length>2000))
    return {error:'INVALID_REQUEST'};
  if(card.action==='create')card.id=crypto.randomUUID();
- return rpc('qynx_flashcard_action',{p_user:user,p_action:card.action,p_card:card},env,base,fetcher);
+ const sanitized={
+   id:card.id,
+   ...(card.revision!==undefined?{revision:card.revision}:{}),
+   ...(card.exam!==undefined?{exam:card.exam}:{}),
+   ...(card.front!==undefined?{front:card.front}:{}),
+   ...(card.back!==undefined?{back:card.back}:{}),
+   ...(typeof card.grade==='string'&&['again','hard','good','easy'].includes(card.grade)?{grade:card.grade}:{}),
+ };
+ return rpc('qynx_flashcard_action',{p_user:user,p_action:card.action,p_card:sanitized},env,base,fetcher);
 }
 const recoveryRpc=(user,action,env,base,fetcher,extra={})=>rpc('qynx_recovery_key',{p_user_id:user,p_owner:env.OWNER_USER_ID,p_action:action,...extra},env,base,fetcher);
 export async function trialInvitation(request,user,env,base,fetcher){

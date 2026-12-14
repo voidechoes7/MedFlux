@@ -45,6 +45,17 @@ def inspect(root):
         assert (root / f'qynx-builds/{revision}/main.dart.js').read_bytes() == (root / 'main.dart.js').read_bytes()
     except (OSError, ValueError, KeyError, AssertionError, TypeError):
         problems.append('release stamp or immutable app bundle is invalid')
+    headers_file = root / '_headers'
+    if headers_file.is_file():
+        headers_text = headers_file.read_text(encoding='utf-8', errors='replace')
+        for required in (
+            'Strict-Transport-Security:',
+            'Content-Security-Policy:',
+            'X-Frame-Options:',
+            'X-Content-Type-Options:',
+        ):
+            if required not in headers_text:
+                problems.append(f'_headers: missing required security header {required}')
     return problems
 
 if __name__ == '__main__':

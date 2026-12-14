@@ -347,12 +347,18 @@ async function createBlock(request, userId, env, base, fetcher) {
   } catch {
     return json({ error: 'INVALID_REQUEST' }, 400);
   }
+  const ALLOWED_POOLS = ['unused', 'incorrect', 'correct', 'omitted', 'marked', 'all'];
+  const ALLOWED_DIFFICULTIES = ['easy', 'medium', 'hard', 'unclassified'];
   if (!body || Array.isArray(body) || typeof body !== 'object' ||
       !['tutor', 'exam'].includes(body.mode) ||
       !Number.isInteger(body.size) || body.size < 1 || body.size > 40 ||
       typeof body.idempotencyKey !== 'string' ||
       !/^[A-Za-z0-9_-]{16,100}$/.test(body.idempotencyKey) ||
-      ![body.subjectIds, body.systemIds].every((ids, index) =>
+      (body.pool !== undefined && !ALLOWED_POOLS.includes(body.pool)) ||
+      (body.difficulties !== undefined && (!Array.isArray(body.difficulties) ||
+        body.difficulties.length === 0 || body.difficulties.length > 4 ||
+        !body.difficulties.every((d) => ALLOWED_DIFFICULTIES.includes(d)))) ||
+      ![body.subjectIds, body.systemIds, body.topicIds].every((ids, index) =>
         ids == null || (Array.isArray(ids) &&
           ids.length > 0 && ids.length <= (index === 0 ? 20 : 200) &&
           ids.every((id) => Number.isInteger(id) && id >= 0)))) {
@@ -367,7 +373,8 @@ async function createBlock(request, userId, env, base, fetcher) {
     return json({error: 'ACCESS_REQUIRED'}, 403);
   }
   // The identity and owner ID come exclusively from verified server state.
-  const rpcName = collection ? 'qynx_create_collection_block' : 'qynx_create_filtered_block';
+  const hasExtendedFilters = body.pool !== undefined || body.topicIds !== undefined || body.difficulties !== undefined;
+  const rpcName = (collection || hasExtendedFilters) ? 'qynx_create_collection_block' : 'qynx_create_filtered_block';
   const rpc = new URL('/rest/v1/rpc/' + rpcName, base);
   const response = await fetcher(rpc, {
     method: 'POST',
@@ -382,7 +389,10 @@ async function createBlock(request, userId, env, base, fetcher) {
         env.OWNER_USER_ID : null,
       p_subject_ids: body.subjectIds ?? null,
       p_system_ids: body.systemIds ?? null,
-      ...(collection ? {p_collection: collection} : {}),
+      ...(collection ? {p_collection: collection} : hasExtendedFilters ? {p_collection: 'step1-main'} : {}),
+      ...(body.pool !== undefined ? {p_pool: body.pool} : {}),
+      ...(body.topicIds !== undefined ? {p_topic_ids: body.topicIds} : {}),
+      ...(body.difficulties !== undefined ? {p_difficulties: body.difficulties} : {}),
     }),
     cache: 'no-store',
   });
@@ -527,6 +537,9 @@ async function savePosition(request, userId, env, base, fetcher, blockId) {
     { id: `eq.${blockId}`, user_id: `eq.${userId}`, deleted_at: 'is.null', limit: '1' }, fetcher))[0];
   if (!block) return json({ error: 'NOT_FOUND' }, 404);
   const access = await accessFor(userId, env, base, fetcher);
+  if (block.collection_id && block.collection_id !== 'step1-main' && access.kind !== 'owner') {
+    return json({ error: 'ACCESS_REQUIRED' }, 403);
+  }
   const allowed = decideQuestionRead({ userId, position, access,
     block: { userId: block.user_id, status: block.status,
       source: block.access_source, grantId: block.trial_grant_id,
@@ -1078,15 +1091,17 @@ async function handleCore(request, env, fetcher = fetch) {
       return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
     }
     const base = configured(env);
+    const entryLimiter = env.QYNX_ENTRY_RATE ?? env.QYNX_RATE;
+    const clientIp = request.headers.get('CF-Connecting-IP') ?? 'unknown';
     if(['/v1/backups/pair','/v1/backups/collect'].includes(url.pathname)) {
       if(request.method!=='POST')return json({error:'METHOD_NOT_ALLOWED'},405);
-      const limited=await env.QYNX_RATE.limit({key:'backup-helper:'+request.headers.get('CF-Connecting-IP')});
+      const limited=await entryLimiter.limit({key:'backup-helper:'+clientIp});
       if(!limited.success)return json({error:'RATE_LIMITED'},429);
       const result=await computerBackup(request,url.pathname,env,base,fetcher);
       return json(result,result.error?(result.error==='UNAUTHORIZED'?401:result.error==='BACKUP_RATE_LIMITED'?429:400):200);
     }
     if(url.pathname==='/v1/auth/recover') {
-      const limited=await env.QYNX_RATE.limit({key:'recovery:'+request.headers.get('CF-Connecting-IP')});
+      const limited=await entryLimiter.limit({key:'recovery:'+clientIp});
       if(!limited.success)return json({error:'RATE_LIMITED'},429);
       const result=await recoverPassword(request,env,base,fetcher);
       return json(result,result.error?400:200);
@@ -1096,6 +1111,10 @@ async function handleCore(request, env, fetcher = fetch) {
     const limit = await env.QYNX_RATE.limit({ key: userId });
     if (!limit.success) return json({ error: 'RATE_LIMITED' }, 429);
     if(url.pathname==='/v1/username'||url.pathname==='/v1/flashcards'){
+      if(url.pathname==='/v1/flashcards' && request.method==='POST'){
+        const acct=(await rows(base,env,'qynx_accounts','blocked',{user_id:`eq.${userId}`,limit:'1'},fetcher))[0];
+        if(acct?.blocked)return json({error:'ACCESS_REQUIRED'},403);
+      }
       const handler=url.pathname.endsWith('/username')?usernameProfile:flashcards;
       const result=await handler(request,userId,env,base,fetcher);
       return json(result,result.error?400:200);

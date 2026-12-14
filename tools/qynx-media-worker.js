@@ -13,6 +13,9 @@ self.addEventListener('message', e => {
     e.ports[0]?.postMessage({url:path});
   }
   if(data?.type==='qynx-media-close' && mediaHandles.get(data.path)?.client===source.id) mediaHandles.delete(data.path);
+  if(data?.type==='qynx-media-clear-all') {
+    for(const [key,value] of mediaHandles) if(value.client===source.id) mediaHandles.delete(key);
+  }
 });
 self.addEventListener('fetch', e => {
   const u=new URL(e.request.url);

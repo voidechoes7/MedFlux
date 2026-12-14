@@ -91,6 +91,7 @@ jobs:
               'versionCode': int(version[2]), 'unsignedSha256': hashlib.sha256(apk.read_bytes()).hexdigest()
           }, indent=2))
           PY
+          python3 tools/audit_android_release.py --apk build/permanent-release/qynx-unsigned.apk --aapt "$sdk_tools/aapt"
           # Verification of this APK must fail until it is signed outside CI.
           if "$sdk_tools/apksigner" verify "$apk" >/dev/null 2>&1; then
             echo '::error::Unexpected pre-signed APK; no debug signing fallback is allowed.'

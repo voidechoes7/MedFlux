@@ -53,8 +53,9 @@ self.addEventListener('fetch', event => {
   const pinned = /^\/qynx-builds\/([a-f0-9]{16})\/(?:[a-zA-Z0-9_.-]+\.js|assets\/[a-zA-Z0-9_./-]+)$/.exec(url.pathname);
   if (engine || app || pinned) {
     // The request chooses its release, even when an older worker controls it.
-    const revision = pinned?.[1] || url.searchParams.get('v');
-    const cacheName = engine ? RUNTIME_CACHE : 'qynx-shell-' + revision;
+    const rawRevision = pinned?.[1] || url.searchParams.get('v') || '';
+    if (!engine && !/^[a-zA-Z0-9_-]{1,32}$/.test(rawRevision)) return;
+    const cacheName = engine ? RUNTIME_CACHE : 'qynx-shell-' + rawRevision;
     let fromNetwork = false;
     const response = (async () => {
       try { const hit = await (await caches.open(cacheName)).match(request); if (hit) return hit; } catch (_) {}
