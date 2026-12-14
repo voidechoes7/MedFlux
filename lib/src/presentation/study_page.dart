@@ -248,7 +248,9 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
           const SnackBar(content: Text('Could not suggest titles. Search the library manually.')));
       }
       if (!mounted || epoch != _epoch || !_foreground || _feedback == null || _paused ||
-          ModalRoute.of(context)?.isCurrent != true) return;
+          ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
       await openOfflineStudyLibrary(context, accountId: _readerAccount, related: matches);
     } finally {
       if (mounted) {
