@@ -82,7 +82,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       _scopedCatalog.groups(_subjects);
   String get _access => _account?['access'] as String? ?? 'unknown';
   bool get _canStudy => ['owner', 'paid', 'trial'].contains(_access);
-  bool get _hasMultipleBanks => _access == 'owner' && _personalCollections.isNotEmpty;
+  bool get _hasMultipleBanks => _canStudy && _personalCollections.isNotEmpty;
 
   @override
   void initState() {
@@ -140,10 +140,10 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         _blocks = (results[2]['blocks'] as List?) ?? const [];
       });
       final collection = _personalCollection?['id'] as String?;
-      final customs = collection != null && _access == 'owner'
+      final customs = collection != null && _canStudy
         ? optional(() => _api.personalCatalog(collection))
         : Future<Map<String, dynamic>?>.value();
-      final personal = await optional(() => _access == 'owner'
+      final personal = await optional(() => _canStudy
         ? _api.personalCollections() : Future.value(<String, dynamic>{}));
       if (!mounted) return;
       if (personal != null) {
@@ -636,11 +636,12 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       ]))));
   }
 
-  void _openStudyResources() {
+  Future<void> _openStudyResources() async {
     final accountId = _account?['userId'];
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
       StudyResourcesPage(api: _api, exam: _libraryExam,
         accountId: accountId is String ? accountId : null)));
+    if (mounted) await _refresh();
   }
 
   Future<void> _openStudyPlan() async {
@@ -865,7 +866,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       QynxPanel(child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('Question source', style: Theme.of(context).textTheme.titleLarge),
-          if (_access == 'owner') Align(alignment: Alignment.centerLeft,
+          if (_canStudy) Align(alignment: Alignment.centerLeft,
             child: TextButton(onPressed: _busy ? null : () => _select(1),
               child: const Text('Change source'))),
           const SizedBox(height: 9),

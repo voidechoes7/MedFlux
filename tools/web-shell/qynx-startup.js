@@ -112,3 +112,74 @@
   preload.crossOrigin = 'anonymous'; preload.href = 'canvaskit/' + variant + 'canvaskit.wasm';
   document.head.append(preload);
 })();
+
+
+// Opt-in, per-account library. No network requests except the local blob URL.
+// The non-exportable key protects stored bytes, not an unlocked browser session.
+(() => {
+  const step = 2 ** 21, total = 258352594;
+  let db;
+  function connect() {
+    return db ??= new Promise((resolve,reject) => {
+      const req = indexedDB.open('medflux-reading',1);
+      req.onupgradeneeded = () => req.result.createObjectStore('library');
+      req.onerror = () => { db = null; reject(req.error); };
+      req.onsuccess = () => {
+        req.result.onversionchange = () => { req.result.close(); db = null; };
+        resolve(req.result);
+      };
+    });
+  }
+  async function transact(run,mode='readwrite') {
+    const connection = await connect();
+    return new Promise((resolve,reject) => {
+      const tx = connection.transaction('library',mode);
+      const request = run(tx.objectStore('library'));
+      tx.oncomplete = () => resolve(request?.result);
+      tx.onabort = () => reject(tx.error || Error('Local data unavailable'));
+    });
+  }
+  const get = key => transact(s=>s.get(key),'readonly');
+  const range = prefix => IDBKeyRange.bound([...prefix,0],[...prefix,Number.MAX_SAFE_INTEGER]);
+  const alg = (iv,i) => ({name:'AES-GCM',iv,additionalData:new TextEncoder().encode('mfl-v1:'+i)});
+  window.mfSave = async (account,url) => {
+    if (!account || !url.startsWith('blob:'+location.origin+'/')) throw Error('Local file required');
+    const file = await (await fetch(url)).blob();
+    if (file.size !== total) throw Error('Size');
+    const key = await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+    const id = crypto.randomUUID();
+    try {
+      for (let pos=0; pos<total; pos+=step) {
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const input = await file.slice(pos,pos+step).arrayBuffer();
+        const data = await crypto.subtle.encrypt(alg(iv,pos),key,input);
+        await transact(s=>s.put({iv,data},[account,id,pos]));
+      }
+      await transact(s=>{
+        const read=s.get(account);
+        read.onsuccess=()=>{
+          if(read.result) s.delete(range([account,read.result.id]));
+          s.put({id,key},account);
+        };
+      });
+    } catch(e) {
+      await transact(s=>s.delete(range([account,id])));
+      throw e;
+    }
+  };
+  window.mfForget = account => transact(s=>{
+    s.delete(account);
+    s.delete(IDBKeyRange.bound([account],[account,[]]));
+  });
+  window.mfRead = async (account,start,length) => {
+    const meta = await get(account);
+    if (!meta || start<0 || start+length>total) throw Error('Open library file');
+    const out = new Uint8Array(length);
+    for(let pos=start-start%step;pos<start+length;pos+=step){
+      const {iv,data} = await get([account,meta.id,pos]);
+      const chunk = new Uint8Array(await crypto.subtle.decrypt(alg(iv,pos),meta.key,data));
+      out.set(chunk.subarray(Math.max(0,start-pos),start+length-pos),Math.max(0,pos-start));
+    }
+    return out;
+  };
+})();

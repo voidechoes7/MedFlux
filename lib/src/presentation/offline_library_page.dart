@@ -1,4 +1,8 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:qynx_qbank/src/data/qynx_api.dart';
+import 'package:qynx_qbank/src/data/reading_cards.dart';
+import 'package:qynx_qbank/src/presentation/topic_tools.dart';
 
 import 'package:qynx_qbank/src/data/clinical_reference.dart';
 import 'package:file_selector/file_selector.dart';
@@ -10,12 +14,12 @@ import 'package:qynx_qbank/src/presentation/reference_library_page.dart';
 import 'package:qynx_qbank/src/presentation/widgets/study_library_sections.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-Future<void> openOfflineStudyLibrary(BuildContext context, {String? accountId, Object? itemId}) async =>
+Future<void> openOfflineStudyLibrary(BuildContext context, {String? accountId, Object? itemId, QynxApi? api}) async =>
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
           appBar: const _LibraryAppBar(),
-          body: QynxBackdrop(child: OfflineLibraryPage(accountId: accountId, itemId: itemId)),
+          body: QynxBackdrop(child: OfflineLibraryPage(accountId: accountId, itemId: itemId, api:api)),
         ),
       ),
     );
@@ -32,7 +36,9 @@ class _LibraryAppBar extends StatelessWidget implements PreferredSizeWidget {
 enum _Shelf { all, linked, saved, recent, personal }
 
 class OfflineLibraryPage extends StatefulWidget {
-  const OfflineLibraryPage({this.accountId, this.initialExam, this.itemId, super.key});
+  const OfflineLibraryPage({this.accountId, this.initialExam, this.itemId, this.api, this.onCard,super.key});
+  final QynxApi? api;
+  final ValueChanged<QynxExam>? onCard;
   final String? accountId;
   final QynxExam? initialExam;
   final Object? itemId;
@@ -45,12 +51,40 @@ class _OfflineLibraryPageState extends State<OfflineLibraryPage> {
   final _query = TextEditingController();
   final _searchFocus = FocusNode();
   late QynxExam? _exam = widget.initialExam;
-  late Future<BoardLibrary?> _book = BoardLibrary.load(widget.accountId);
+  late Future<BoardLibrary?> _book = BoardLibrary.open(widget.accountId,widget.api,widget.itemId);
   BoardLibrary? _active;
   List<StudyArticle> _personal = [];
   Map<String, LibraryProgress> _progress = {};
   late _Shelf _shelf = widget.itemId == null ? _Shelf.all : _Shelf.linked;
   String? _category;
+  String? _path;
+
+  Future<void> _cache(BoardLibrary book) async {
+    final account=widget.accountId;
+    if(account==null || _editing) return;
+    if(book.kept){
+      final remove=await showDialog<bool>(context:context,builder:(context)=>AlertDialog(
+        title:const Text('Remove the local copy?'),
+        content:const Text('Your original file, reading progress and flashcards are kept.'),
+        actions:[TextButton(onPressed:()=>Navigator.pop(context,false),child:const Text('Cancel')),
+          FilledButton(onPressed:()=>Navigator.pop(context,true),child:const Text('Remove copy'))]));
+      if(remove!=true || !mounted)return;
+    }
+    setState(()=>_editing=true);
+    try{
+      if(book.kept){
+        await BoardLibrary.forget(account);
+        if(mounted)setState((){_book=Future.value(null);_active=null;_path=null;_category=null;});
+      }else{
+        await book.keep(account);
+        if(mounted)_message('Encrypted library saved on this device.');
+      }
+    }catch(_){
+      if(mounted)_message('Local storage unavailable. Check free space or reopen your file.');
+    }finally{
+      if(mounted)setState(()=>_editing=false);
+    }
+  }
   String? _storageWarning;
   bool _loadingLocal = true;
   bool _editing = false;
@@ -187,6 +221,9 @@ class _OfflineLibraryPageState extends State<OfflineLibraryPage> {
       MaterialPageRoute<void>(
         builder: (_) => _ArticleReader(
           book: article.personal ? null : _active,
+          api:widget.api,exam:_exam ?? widget.initialExam ?? QynxExam.step1,
+          onCard:widget.onCard,
+          sourceId:_shelf==_Shelf.linked?int.tryParse('${widget.itemId}'):null,
           article: article,
           progress: progress,
           onSave: _storageWarning == null
@@ -260,6 +297,21 @@ class _OfflineLibraryPageState extends State<OfflineLibraryPage> {
       final topics = personal ? <BoardTopic>[] : raw.where((topic) =>
         _include(topic.progressKey) &&
         topic.matches(terms, browse ? _exam?.index : null, _category)).toList();
+      final groups=<String,int>{};
+      if (browse && book!=null) {
+        final path=_path;
+        if(path!=null) topics.removeWhere((t)=>!t.paths.any((p)=>p==path||p.startsWith('$path > ')));
+        for(final topic in topics){
+          final children=<String>{};
+          for(final p in topic.paths){
+            if(path!=null && !p.startsWith('$path > ')) continue;
+            final next=path==null ? p.split(' > ').take(2).join(' > ') :
+              '$path > ${p.substring(path.length+3).split(' > ').first}';
+            children.add(next);
+          }
+          for(final group in children){groups[group]=(groups[group]??0)+1;}
+        }
+      }
       if (_shelf == _Shelf.recent) {
         topics.sort((a,b) => _progress[b.progressKey]!.lastOpened
             .compareTo(_progress[a.progressKey]!.lastOpened));
@@ -306,7 +358,7 @@ class _OfflineLibraryPageState extends State<OfflineLibraryPage> {
                       ])
                         ChoiceChip(label: Text(name), selected: value == _shelf,
                           onSelected: (_) => setState(() {
-                            _shelf = value;
+                            _shelf = value; _path=null;
                             _category = null;
                             _query.clear();
                           })),
@@ -327,12 +379,34 @@ class _OfflineLibraryPageState extends State<OfflineLibraryPage> {
                       Wrap(spacing: 6, children: [
                         for (final provider in book.providers)
                           FilterChip(label: Text(provider), selected: _category == provider,
-                            onSelected: (v) => setState(() => _category = v ? provider : null)),
+                            onSelected: (v) => setState(() {_path=null;_category = v ? provider : null;})),
                       ]),
                     ],
-                    if (book == null && !personal && snapshot.connectionState == ConnectionState.done) ...[
+                    if (browse && book!=null)...[
+                      if(_path!=null)ListTile(contentPadding:EdgeInsets.zero,
+                        leading:const Icon(Icons.arrow_back),title:Text(_path!),
+                        onTap:()=>setState((){
+                          final up=_path!.split(' > ')..removeLast();
+                          _path=up.length<2?null:up.join(' > ');
+                        })),
+                      if(groups.isNotEmpty) PopupMenuButton<String>(
+                        tooltip:'Browse by specialty',onSelected:(v)=>setState(()=>_path=v),
+                        itemBuilder:(_)=>[for(final group in groups.keys.toList()..sort())
+                          PopupMenuItem(value:group,child:Text('${_path==null?group:group.split(" > ").last} · ${groups[group]}'))],
+                        child:const ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.account_tree_outlined),
+                          title:Text('Browse by specialty'),trailing:Icon(Icons.expand_more))),
+                    ],
+                    if(book!=null && book.online && !personal)
+                      const ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.cloud_done_outlined),title:Text('Online library'),subtitle:Text('Articles open on demand during your active access.')),
+                    if(book!=null && !book.online && !personal && kIsWeb && widget.accountId!=null)
+                      TextButton.icon(onPressed:waiting?null:()=>_cache(book),
+                        icon:Icon(book.kept?Icons.lock_outline:Icons.download_outlined),
+                        label:Text(book.kept?'Encrypted on device · Remove copy':'Keep on this device · 258 MB')),
+                    if(snapshot.hasError && !personal)
+                      TextButton.icon(onPressed:()=>setState(()=>_book=BoardLibrary.open(widget.accountId,widget.api,widget.itemId)),icon:const Icon(Icons.refresh),label:const Text('Retry online library')),
+                    if ((book == null || book.online) && !personal && snapshot.connectionState == ConnectionState.done) ...[
                       const SizedBox(height: 10),
-                      const Text('Choose MedFlux-Board-Library.mfl to read locally. Reopen the file after restarting this app.'),
+                      const Text('Optional · Open your own library file for local reading.'),
                       FilledButton.icon(onPressed: waiting || widget.accountId == null ? null : _attach,
                         icon: const Icon(Icons.folder_open), label: const Text('Open library file')),
                     ],
@@ -380,7 +454,12 @@ class _ArticleReader extends StatefulWidget {
     required this.book,
     required this.progress,
     required this.onSave,
+    required this.api, required this.exam, this.sourceId, this.onCard,
   });
+  final QynxApi? api;
+  final QynxExam exam;
+  final ValueChanged<QynxExam>? onCard;
+  final int? sourceId;
   final StudyArticle article;
   final BoardLibrary? book;
   final LibraryProgress progress;
@@ -420,6 +499,18 @@ class _ArticleReaderState extends State<_ArticleReader> {
     });
   }
 
+  Future<void> _card([String? excerpt]) async {
+    final section=widget.article.sections[_index];
+    final drafts=readingCards(section.text,excerpt ?? _selected,section.title);
+    final exam=await showDialog<QynxExam>(context:context,barrierDismissible:false,
+      builder:(_)=>ReadingCardEditor(api:widget.api!,exam:widget.exam,
+        articleId:widget.article.id.substring(6),section:_index,sourceId:widget.sourceId,drafts:drafts));
+    if(mounted && exam!=null){
+      widget.onCard?.call(exam);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Saved to ${exam.label} flashcards.')));
+    }
+  }
+
   void _jump(int index) {
     if (index < 0 || index >= widget.article.sections.length) return;
     setState(() {
@@ -441,9 +532,11 @@ class _ArticleReaderState extends State<_ArticleReader> {
   Widget build(BuildContext context) {
     final article = widget.article;
     final section = article.sections[_index];
+    final ids=widget.book?.forTopic(article.id.substring(6)) ?? const <int>[];
     final color = Theme.of(context).colorScheme;
     final highContrast = _highContrast ?? MediaQuery.highContrastOf(context);
     final marked = widget.progress.marks[_index];
+    final selection = _selected;
     final paper = highContrast
         ? Theme.of(context).brightness == Brightness.dark
               ? Colors.black
@@ -455,6 +548,17 @@ class _ArticleReaderState extends State<_ArticleReader> {
               : Colors.black
         : color.onSurface;
     return Scaffold(
+      bottomNavigationBar:widget.book==null || widget.api==null ? null : SafeArea(top:false,
+        child:Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),
+          child:Wrap(spacing:8,alignment:WrapAlignment.center,children:[
+            FilledButton.tonalIcon(onPressed:ids.isEmpty
+                ? ()=>choosePracticeTopic(context,widget.api!,widget.book!,widget.book!.byId[article.id.substring(6)]!)
+                : ()=>practiceTopic(context,widget.api!,ids,title:article.title),
+              icon:const Icon(Icons.quiz_outlined,size:18),
+              label:Text(ids.isEmpty?'Find practice topics':'Practice · ${ids.length} linked')),
+            OutlinedButton.icon(onPressed:()=>_card(selection),icon:const Icon(Icons.style_outlined,size:18),
+              label:Text(_selected.isEmpty?'Flashcard':'From selection')),
+          ]))),
       appBar: AppBar(
         title: Text(article.title),
         actions: [
@@ -609,6 +713,8 @@ class _ArticleReaderState extends State<_ArticleReader> {
                                     : 'Save selected text',
                               ),
                             ),
+                            if(marked!=null && widget.book!=null && widget.api!=null)
+                              TextButton(onPressed:()=>_card(marked),child:const Text('Card from mark')),
                             if (marked != null)
                               TextButton(
                                 onPressed: () {
@@ -687,5 +793,28 @@ class _ArticleReaderState extends State<_ArticleReader> {
         ),
       ),
     );
+  }
+}
+
+
+Future<void> openCardSource(BuildContext context, QynxApi api, String? account,
+    Map<String,dynamic> card, ValueChanged<QynxExam> onCard) async {
+  try {
+    final book=await BoardLibrary.open(account,api);
+    final topic=book?.byId[card['article_id']];
+    if(book==null || topic==null) throw const FormatException();
+    final article=await book.article(topic);
+    final store=OfflineLibraryStore(account);
+    final all=await store.progress();
+    final progress=all.putIfAbsent(article.id,()=>LibraryProgress());
+    progress.section=card['section_index'] as int? ?? 0;
+    progress.lastOpened=DateTime.now().millisecondsSinceEpoch;
+    if(!context.mounted)return;
+    await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>_ArticleReader(
+      article:article,book:book,api:api,progress:progress,exam:QynxExam.fromId(card['exam']),
+      sourceId:card['source_id'] as int?,onCard:onCard,onSave:()=>store.saveProgress(all))));
+  }catch(_){
+    if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content:Text('Open your library file in Library, then try again.')));
   }
 }

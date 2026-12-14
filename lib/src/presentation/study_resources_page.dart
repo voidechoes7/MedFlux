@@ -122,6 +122,17 @@ class _StudyResourcesPageState extends State<StudyResourcesPage> {
     }
   }
 
+  void _onCard(QynxExam exam){
+    if(!mounted)return;
+    setState((){_exam=exam;_revealed=null;});
+    _reload();
+  }
+
+  Widget _source(Map<String,dynamic> card)=>TextButton.icon(
+    onPressed:()=>openCardSource(context,widget.api,widget.accountId,card,_onCard),
+    icon:const Icon(Icons.menu_book_outlined),
+    label:Text(card['source_id']==null?'Read source':'Read source · Q${card["source_id"]}'));
+
   Widget _flashcards() {
     final cards = _deck.where((card) => card['exam'] == _exam.name).toList();
     final now = DateTime.now();
@@ -165,6 +176,7 @@ class _StudyResourcesPageState extends State<StudyResourcesPage> {
           const SizedBox(height: 12),
           if (_revealed == review['id']) ...[
             SelectableText('${review['back']}'),
+            if(review['article_id']!=null)_source(review),
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final (grade, label) in [
@@ -187,6 +199,7 @@ class _StudyResourcesPageState extends State<StudyResourcesPage> {
       if (_showAll)
         for (final card in cards)
           ListTile(title: Text('${card['front']}', maxLines: 2, overflow: TextOverflow.ellipsis),
+            subtitle:card['article_id']!=null?_source(card):null,
             onTap: _working ? null : () => _edit(card),
             trailing: IconButton(tooltip: 'Delete flashcard',
               icon: const Icon(Icons.delete_outline), onPressed: _working ? null : () => _remove(card))),
@@ -200,7 +213,7 @@ class _StudyResourcesPageState extends State<StudyResourcesPage> {
       Tab(text: 'Library'), Tab(text: 'Flashcards'), Tab(text: 'Anatomy 3D'), Tab(text: 'References'),
     ])),
     body: QynxBackdrop(child: TabBarView(children: [
-      OfflineLibraryPage(accountId: widget.accountId, initialExam: widget.exam),
+      OfflineLibraryPage(accountId: widget.accountId, initialExam: widget.exam, api:widget.api,onCard:_onCard),
       _flashcards(), const _ResourceList(entries: _anatomy), const _ResourceList(entries: _library),
     ])),
   ));

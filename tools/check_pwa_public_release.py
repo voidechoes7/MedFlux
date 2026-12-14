@@ -9,7 +9,7 @@ import sys
 
 SECRET = re.compile(rb'sb_secret_[A-Za-z0-9_-]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----')
 JWT = re.compile(rb'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+')
-PRIVATE_SUFFIX = {'.db', '.sqlite', '.sqlite3', '.sql', '.pem', '.key', '.p12', '.pfx', '.map', '.mp4', '.mkv', '.mp3', '.apk', '.exe', '.zip', '.tar', '.gz'}
+PRIVATE_SUFFIX = {'.mfl', '.db', '.sqlite', '.sqlite3', '.sql', '.pem', '.key', '.p12', '.pfx', '.map', '.mp4', '.mkv', '.mp3', '.apk', '.exe', '.zip', '.tar', '.gz'}
 PRIVATE_NAMES = {'questions.json', 'qbank.json', 'full_bank.json', 'backup.json', 'service-account.json'}
 
 def inspect(root):

@@ -1,12 +1,13 @@
 name: qynx_qbank
 description: Independent USMLE QBank client.
 publish_to: none
-version: 0.9.13+38
+version: 0.9.15+40
 
 environment:
   sdk: '>=3.8.0 <4.0.0'
 
 dependencies:
+  uuid: 4.6.0
   crypto: 3.0.8
   archive: 4.5.2
   http: 1.6.0

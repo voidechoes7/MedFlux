@@ -230,7 +230,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     setState(() => _openingReading = true);
     _updateClock();
     try {
-      await openOfflineStudyLibrary(context, accountId: _readerAccount,
+      await openOfflineStudyLibrary(context, api: _api, accountId: _readerAccount,
           itemId: _question?['sourceId']);
     } finally {
       if (mounted) {
