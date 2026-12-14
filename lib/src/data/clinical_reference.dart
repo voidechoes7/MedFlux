@@ -147,8 +147,9 @@ class BoardLibrary {
   }
 
   static Future<BoardLibrary?> load(String? account) {
-    if (_attached != null && _account == account)
+    if (_attached != null && _account == account) {
       return Future.value(_attached);
+    }
     if (kIsWeb && account != null) {
       if (_account != account) {
         _attached = null;
@@ -176,8 +177,9 @@ class BoardLibrary {
   String? _stored;
   bool get kept => _stored != null;
   Future<void> keep(String account) async {
-    if (_account != account || _attached != this)
+    if (_account != account || _attached != this) {
       throw StateError('Reopen the file');
+    }
     await cache.save(account, _file!.path);
     _stored = account;
   }

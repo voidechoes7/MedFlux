@@ -270,7 +270,7 @@ class _OfflineLibraryPageState extends State<OfflineLibraryPage> {
     } catch (_) {
       if (mounted) {
         setState(() => _editing = false);
-        _message('This article could not be read. Reopen the library.');
+        _message('Could not open this article. Check your access and connection or reopen the local file.');
       }
     }
   }
@@ -814,7 +814,9 @@ Future<void> openCardSource(BuildContext context, QynxApi api, String? account,
       article:article,book:book,api:api,progress:progress,exam:QynxExam.fromId(card['exam']),
       sourceId:card['source_id'] as int?,onCard:onCard,onSave:()=>store.saveProgress(all))));
   }catch(_){
-    if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content:Text('Open your library file in Library, then try again.')));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Check your access and connection, or reopen your local library file.')));
+    }
   }
 }
