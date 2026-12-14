@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:qynx_qbank/src/data/clinical_reference.dart';
+import 'package:qynx_qbank/src/data/related_reading.dart';
+import 'package:qynx_qbank/src/presentation/block_difficulty.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qynx_qbank/src/data/offline_study_library.dart';
@@ -7,6 +10,46 @@ import 'package:qynx_qbank/src/presentation/offline_library_page.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+
+  test('personal difficulty is scoped, removable and independent of scoring', () async {
+    final first = BlockDifficulty('a', 'one');
+    await first.load();
+    await first.rate(0, 2);
+    await first.rate(1, 5);
+    await first.rate(2, 4);
+    await first.rate(3, 6);
+    final restored = BlockDifficulty('a', 'one');
+    await restored.load();
+    expect(restored.difficult([0, 1, 2, 3]), [1, 2]);
+    expect(restored.at(3), isNull);
+    for (final other in [BlockDifficulty('b', 'one'), BlockDifficulty('a', 'two')]) {
+      await other.load();
+      expect(other.at(1), isNull);
+      other.dispose();
+    }
+    await restored.rate(1, null);
+    await first.load();
+    expect(first.at(1), isNull);
+    expect(first.at(2), 4);
+    first.dispose();
+    restored.dispose();
+  });
+
+  test('local reading prioritizes objectives, ignores markup and supports aliases', () async {
+    final guides = await StudyArticle.bundled();
+    expect(caseTerms.keys.every((key) => guides.any((g) => g.id == 's1-$key')), isTrue);
+    final entry = ReferenceEntry.fromJson({
+      'id': 'sample', 't': 'Cystic fibrosis', 'l': 'en', 'u': 'https://example.org',
+      's': ['Genetics'], 'p': 0, 'c': 'conditions', 'a': ['Mucoviscidosis'],
+    });
+    final found = matchReading('<p>CFTR</p>', '<div>Glycolysis and mucoviscidosis</div>',
+        guides, [entry]);
+    expect(found.guides.first.id, 's1-cf');
+    expect(found.references.single.title, 'Cystic fibrosis');
+    final empty = matchReading('', '<span title="CFTR">preCFTRextra</span>', guides, [entry]);
+    expect(empty.guides, isEmpty);
+    expect(empty.references, isEmpty);
+  });
 
   test(
     'offline guides are bundled, searchable and use stable section IDs',

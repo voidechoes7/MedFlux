@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'package:qynx_qbank/src/data/clinical_reference.dart';
+import 'package:qynx_qbank/src/data/related_reading.dart';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
@@ -9,15 +11,16 @@ import 'package:qynx_qbank/src/presentation/reference_library_page.dart';
 import 'package:qynx_qbank/src/presentation/widgets/study_library_sections.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-void openOfflineStudyLibrary(BuildContext context, {String? accountId}) =>
-    Navigator.of(context).push(
+Future<void> openOfflineStudyLibrary(BuildContext context, {String? accountId, ReadingMatches? related}) async {
+  await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
           appBar: const _LibraryAppBar(),
-          body: QynxBackdrop(child: OfflineLibraryPage(accountId: accountId)),
+          body: QynxBackdrop(child: OfflineLibraryPage(accountId: accountId, related: related)),
         ),
       ),
     );
+}
 
 class _LibraryAppBar extends StatelessWidget implements PreferredSizeWidget {
   const _LibraryAppBar();
@@ -31,9 +34,10 @@ class _LibraryAppBar extends StatelessWidget implements PreferredSizeWidget {
 enum _Shelf { all, mechanisms, saved, recent, personal }
 
 class OfflineLibraryPage extends StatefulWidget {
-  const OfflineLibraryPage({this.accountId, this.initialExam, super.key});
+  const OfflineLibraryPage({this.accountId, this.initialExam, this.related, super.key});
   final String? accountId;
   final QynxExam? initialExam;
+  final ReadingMatches? related;
   @override
   State<OfflineLibraryPage> createState() => _OfflineLibraryPageState();
 }
@@ -175,6 +179,22 @@ class _OfflineLibraryPageState extends State<OfflineLibraryPage> {
     }
   }
 
+  Future<void> _openMatch(ReferenceEntry item) async {
+    if (_editing || _loadingLocal) return;
+    setState(() => _editing = true);
+    try {
+      final article = await ClinicalReference().article(item);
+      if (!mounted) return;
+      setState(() => _editing = false);
+      await _read(article);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _editing = false);
+        _message('Unable to open this reference.');
+      }
+    }
+  }
+
   Future<void> _read(StudyArticle article) async {
     if (_loadingLocal || _editing) return;
     final progress = _progress[article.id] ?? LibraryProgress();
@@ -272,6 +292,30 @@ class _OfflineLibraryPageState extends State<OfflineLibraryPage> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
                 children: [
+                  if (widget.related case final ReadingMatches related)
+                    if (_shelf == _Shelf.all && _query.text.isEmpty &&
+                        _category == null && _exam == null) ...[
+                      QynxPanel(child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Related reading', style: theme.textTheme.titleLarge),
+                          const Text('Local keyword matches from this explanation.'),
+                          if (related.guides.isEmpty && related.references.isEmpty)
+                            const Text('No matching titles. Try a topic below.'),
+                          for (final guide in related.guides)
+                            ListTile(contentPadding: EdgeInsets.zero,
+                              title: Text(guide.title), subtitle: Text(guide.category),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: _loadingLocal || _editing ? null : () => _read(guide)),
+                          for (final item in related.references)
+                            ListTile(contentPadding: EdgeInsets.zero,
+                              title: Text(item.title), subtitle: const Text('MedlinePlus'),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: _loadingLocal || _editing ? null : () => _openMatch(item)),
+                        ],
+                      )),
+                      const SizedBox(height: 12),
+                    ],
                   QynxPanel(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

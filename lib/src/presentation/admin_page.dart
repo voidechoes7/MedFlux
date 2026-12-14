@@ -1,6 +1,7 @@
 import 'package:qynx_qbank/src/presentation/trial_requests_page.dart';
 import 'package:qynx_qbank/src/presentation/general_backup_page.dart';
 import 'dart:convert';
+import 'package:qynx_qbank/src/presentation/app_lock_gate.dart';
 import 'dart:async';
 import 'package:qynx_qbank/src/presentation/owner_recovery_page.dart';
 import 'package:qynx_qbank/src/domain/access_deadline.dart';
@@ -31,6 +32,15 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   Timer? _refreshTimer;
   bool _visible=true,_loadingUsers=false;
   int _usersEpoch=0;
+  int _visibilityEpoch = 0;
+  late final String? _initialAccount;
+
+  bool _current(int ticket) => mounted && _visible &&
+      ticket == _visibilityEpoch && _initialAccount != null &&
+      Supabase.instance.client.auth.currentUser?.id == _initialAccount;
+
+  bool _canConfirm(int ticket) =>
+      _current(ticket) && _mfaReady && _sessionHasAal2();
   late final _api = QynxApi(Supabase.instance.client);
   bool _busy = false;
   String? _message;
@@ -44,6 +54,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    _initialAccount = Supabase.instance.client.auth.currentUser?.id;
     WidgetsBinding.instance.addObserver(this);
     _checkMfa();
     _refreshTimer=Timer.periodic(const Duration(seconds:15),(_){if(_visible&&_mfaReady&&!_busy) unawaited(_loadUsers(silent:true));});
@@ -54,10 +65,15 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     _visible=state==AppLifecycleState.resumed;
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden) {
+        state == AppLifecycleState.hidden || state == AppLifecycleState.detached) {
+      _visibilityEpoch++;
+      _usersEpoch++;
+      _loadingUsers = false;
       _totp.clear();
       if (mounted) {
-        setState(() { _enrollmentSecret=null; _users=[]; _mfaReady=false; _mfaChecked=false; });
+        setState(() { _enrollmentSecret=null; _users=[]; _mfaReady=false; _mfaChecked=false;
+          _search=''; _offset=0; _total=0; _pendingTrials=0; _knownRequests=null;
+          _message=null; _busy=false; });
       }
     } else if(state==AppLifecycleState.resumed) {
       _checkMfa();
@@ -76,9 +92,11 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   }
 
   Future<void> _checkMfa() async {
+    final ticket = _visibilityEpoch;
+    if (!_current(ticket)) return;
     try {
       if (_sessionHasAal2()) {
-        if (mounted) {
+        if (_current(ticket)) {
           setState(() { _mfaReady = true; _mfaChecked = true; });
           await _loadUsers();
         }
@@ -87,14 +105,14 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       final factors = await Supabase.instance.client.auth.mfa.listFactors();
       final dynamic result = factors;
       final List<dynamic> totp = result.totp as List<dynamic>;
-      if (mounted) {
+      if (_current(ticket)) {
         setState(() {
           _factorId = totp.isEmpty ? null : totp.first.id as String;
           _mfaChecked = true;
         });
       }
     } catch (_) {
-      if (mounted) {
+      if (_current(ticket)) {
         setState(() {
           _mfaChecked = true;
           _message = 'Could not check owner MFA. Retry after signing in.';
@@ -104,11 +122,13 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   }
 
   Future<void> _enrollMfa() async {
+    final ticket = _visibilityEpoch;
+    if (!_current(ticket)) return;
     setState(() { _busy = true; _message = null; });
     try {
       final dynamic result = await Supabase.instance.client.auth.mfa.enroll(
         factorType: FactorType.totp);
-      if (mounted) {
+      if (_current(ticket)) {
         setState(() {
           _pendingEnrollment=true;
           _factorId = result.id as String;
@@ -116,29 +136,33 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
         });
       }
     } catch (_) {
-      if (mounted) {
+      if (_current(ticket)) {
         setState(() => _message = 'Could not enroll your authenticator.');
       }
     } finally {
-      if (mounted) {
+      if (_current(ticket)) {
         setState(() => _busy = false);
       }
     }
   }
 
   Future<void> _restartSetup() async {
+    final ticket = _visibilityEpoch;
+    if (!_current(ticket)) return;
     if(!_pendingEnrollment || _factorId==null) return;
     setState(()=>_busy=true);
     try {
       await Supabase.instance.client.auth.mfa.unenroll(_factorId!);
-      if(!mounted) return;
+      if(!_current(ticket)) return;
       setState(() { _factorId=null; _pendingEnrollment=false; _enrollmentSecret=null; });
       await _enrollMfa();
-    } catch(_) { if(mounted) setState(()=>_message='Could not restart setup. Sign in again and retry.'); }
-    finally { if(mounted) setState(()=>_busy=false); }
+    } catch(_) { if(_current(ticket)) setState(()=>_message='Could not restart setup. Sign in again and retry.'); }
+    finally { if(_current(ticket)) setState(()=>_busy=false); }
   }
 
   Future<void> _verifyMfa() async {
+    final ticket = _visibilityEpoch;
+    if (!_current(ticket)) return;
     final factor = _factorId;
     if (factor == null || !RegExp(r'^[0-9]{6}$').hasMatch(_totp.text.trim())) {
       setState(() => _message = 'Enter the 6-digit authenticator code.');
@@ -148,7 +172,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     try {
       await Supabase.instance.client.auth.mfa.challengeAndVerify(
         factorId: factor, code: _totp.text.trim());
-      if (mounted) {
+      if (_current(ticket)) {
         setState(() {
           _enrollmentSecret = null;
           _pendingEnrollment=false;
@@ -161,11 +185,11 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
         if(_mfaReady) await _loadUsers();
       }
     } catch (_) {
-      if (mounted) {
+      if (_current(ticket)) {
         setState(() => _message = 'Code rejected. Try the current code.');
       }
     } finally {
-      if (mounted) {
+      if (_current(ticket)) {
         setState(() => _busy = false);
       }
     }
@@ -181,14 +205,20 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   }
 
   Future<void> _loadUsers({bool silent=false,bool force=false}) async {
-    if((_loadingUsers&&!force)||!mounted) return;
+    if((_loadingUsers&&!force)||!mounted||!_visible||!_mfaReady) return;
+    final ticket = _visibilityEpoch;
+    if (!_canConfirm(ticket)) {
+      setState(() { _users=[]; _total=0; _pendingTrials=0; _mfaReady=false; _mfaChecked=false; });
+      return;
+    }
     final epoch=++_usersEpoch;
     _loadingUsers=true;
     if(!silent) setState(() { _busy=true; _message=null; });
     try {
       final result=await _api.users(search:_search,offset:_offset);
+      if (!_canConfirm(ticket) || epoch != _usersEpoch) return;
       final trials=await _api.trialRequests();
-      if(!mounted||!_visible||epoch!=_usersEpoch) return;
+      if(!_canConfirm(ticket)||epoch!=_usersEpoch) return;
       _clock.sync(result['serverTime']);
       if(mounted) setState(() { _users=result['users'] as List? ?? []; _total=result['total'] as int? ?? 0; _pendingTrials=(trials['requests'] as List? ?? []).length; });
       final ids=(trials['requests'] as List? ?? []).whereType<Map>().map((r)=>'${r['userId']}').toSet();
@@ -209,13 +239,14 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   }
 
   Future<void> _change(Map user,String action,int months) async {
+    final ticket = _visibilityEpoch;
     final granted=['grant','renew'].contains(action);
     final confirmed=await showDialog<bool>(context:context,builder:(dialog)=>AlertDialog(
       title:Text('${granted?'${action=='renew'?'Renew':'Grant'} $months month plan':action=='revoke'?'Revoke study access':action=='suspend'?'Suspend study access':'Resume access'}?'),
       content:Text('${user['email']}\nThis takes effect on all devices and is recorded in the audit log.'),
       actions:[TextButton(onPressed:()=>Navigator.pop(dialog,false),child:const Text('Cancel')),
         FilledButton(onPressed:()=>Navigator.pop(dialog,true),child:const Text('Confirm'))]));
-    if(confirmed!=true || !mounted) return;
+    if(confirmed!=true || !mounted || !_canConfirm(ticket)) return;
     setState(()=>_busy=true);
     try {
       await _api.changeUserAccess(userId:user['userId'] as String,action:action,
@@ -227,6 +258,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   }
 
   Future<void> _timedAccess(Map user) async {
+    final ticket = _visibilityEpoch;
     var amount='30',unit='minutes';String? error;
     final choice=await showDialog<Map<String,int>>(context:context,builder:(dialog)=>StatefulBuilder(builder:(dialog,update)=>AlertDialog(
       title:const Text('Set custom access'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -247,13 +279,13 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
           if(parsed==null) {update(()=>error='Enter a valid duration within the allowed range.');return;}
           Navigator.pop(dialog,parsed);
         },child:const Text('Continue'))])));
-    if(choice==null||!mounted) return;
+    if(choice==null||!mounted||!_canConfirm(ticket)) return;
     final months=choice['months'],seconds=choice['seconds'];
     final description=months!=null?'$months calendar months from now':'${Duration(seconds:seconds!).inMinutes} minutes from now';
     final ok=await showDialog<bool>(context:context,builder:(dialog)=>AlertDialog(title:const Text('Replace access period?'),
       content:Text('${user['email']}\n$description. This replaces any remaining trial or subscription and is recorded in the audit log.'),
       actions:[TextButton(onPressed:()=>Navigator.pop(dialog,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(dialog,true),child:const Text('Set access'))]));
-    if(ok!=true||!mounted) return;
+    if(ok!=true||!mounted||!_canConfirm(ticket)) return;
     setState(()=>_busy=true);
     try {await _api.changeUserAccess(userId:user['userId'] as String,action:'set_custom',months:months,durationSeconds:seconds);if(mounted) await _loadUsers(force:true);}
     on QynxApiException catch(e){if(mounted) setState(()=>_message=e.message);}
@@ -276,6 +308,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
 
   Future<void> _deleteInactive(Map user) async {
     if (_busy || !_mfaReady || !_mayBeInactive(user)) return;
+    final ticket = _visibilityEpoch;
     var code = '';
     final confirmed = await showDialog<bool>(context: context,
       builder: (dialog) => StatefulBuilder(builder: (context, update) =>
@@ -305,16 +338,19 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       ),
     );
     if (confirmed != true || !mounted || !_visible || !_mfaReady) return;
+    if (!_canConfirm(ticket)) return;
     setState(() { _busy = true; _message = null; });
     try {
       final auth = Supabase.instance.client.auth;
       final factors = await auth.mfa.listFactors();
+      if (!_canConfirm(ticket)) return;
       if (factors.totp.isEmpty) {
         throw const QynxApiException('Set up your owner authenticator first.');
       }
       await auth.mfa.challengeAndVerify(factorId: factors.totp.first.id, code: code);
       code = '';
       if (!mounted || !_visible) return;
+      if (!_canConfirm(ticket)) return;
       await _api.deleteInactiveUser(user['userId'] as String);
       if (!mounted) return;
       if (_users.length == 1 && _offset >= 50) _offset -= 50;
@@ -392,8 +428,14 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final gate = AppLockScope.maybeOf(context);
+    if (!_current(_visibilityEpoch)) {
+      return const Scaffold(body: Center(child: Text('Owner workspace hidden')));
+    }
     final visible=_users.where((u)=>u is Map && (_filter=='all'||u['access']==_filter));
     return Scaffold(appBar:AppBar(title:const Text('Users · Owner workspace'),actions:[
+      if (gate != null) IconButton(tooltip: 'Lock MedFlux', onPressed: gate.lock,
+          icon: const Icon(Icons.lock_outline)),
       if(_mfaReady) IconButton(tooltip:'Refresh users',onPressed:_busy?null:_loadUsers,icon:const Icon(Icons.refresh))]),
       body:SafeArea(child:ListView(padding:const EdgeInsets.all(20),children:[
         if(!_mfaReady) ...[
@@ -410,7 +452,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
             TextButton.icon(onPressed:() async {await Clipboard.setData(ClipboardData(text:_enrollmentSecret!));},icon:const Icon(Icons.copy),label:const Text('Copy setup key')),],
           if(_pendingEnrollment && _enrollmentSecret==null) TextButton(onPressed:_busy?null:_restartSetup,child:const Text('Start setup again · key was not saved')),
           if(_factorId!=null) ...[
-            TextField(controller:_totp,keyboardType:TextInputType.number,maxLength:6,inputFormatters:[FilteringTextInputFormatter.digitsOnly],decoration:const InputDecoration(labelText:'6-digit authenticator code')),
+            TextField(controller:_totp,obscureText:true,autocorrect:false,enableSuggestions:false,keyboardType:TextInputType.number,maxLength:6,inputFormatters:[FilteringTextInputFormatter.digitsOnly],decoration:const InputDecoration(labelText:'6-digit authenticator code')),
             FilledButton(onPressed:_busy?null:_verifyMfa,child:const Text('Verify MFA'))],
         ] else ...[
           FilledButton.icon(onPressed:_busy?null:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>GeneralBackupPage(api:_api))),icon:const Icon(Icons.enhanced_encryption_outlined),label:const Text('Encrypted general backup')),

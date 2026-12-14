@@ -4,6 +4,11 @@ import 'package:flutter/foundation.dart';
 import 'package:qynx_qbank/src/data/media_blob_stub.dart' if (dart.library.js_interop) 'package:qynx_qbank/src/data/media_blob_web.dart' as media_blob;
 import 'package:qynx_qbank/src/presentation/windows_study_media.dart';
 import 'dart:async';
+import 'package:qynx_qbank/src/presentation/block_difficulty.dart';
+import 'package:qynx_qbank/src/presentation/offline_library_page.dart';
+import 'package:qynx_qbank/src/data/clinical_reference.dart';
+import 'package:qynx_qbank/src/data/offline_study_library.dart';
+import 'package:qynx_qbank/src/data/related_reading.dart';
 import 'package:qynx_qbank/src/presentation/session_results.dart';
 import 'dart:convert';
 import 'package:qynx_qbank/src/presentation/widgets/study_glass_bar.dart';
@@ -99,7 +104,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
 
   void _updateClock() {
     if(!mounted) return;
-    final running=mounted && _foreground && !_paused && !_busy && _question!=null && _block?['status']!='finished' && !_timeExpired;
+    final running=mounted && !_openingReading && _foreground && !_paused && !_busy && _question!=null && _block?['status']!='finished' && !_timeExpired;
     if(!running && _activeWatch.isRunning) {
       _activeWatch.stop(); _accumulatedMilliseconds+=_activeWatch.elapsedMilliseconds; _activeWatch.reset();
     } else if(running && !_activeWatch.isRunning) { _activeWatch.start(); }
@@ -220,10 +225,50 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     }
   }
   final ValueNotifier<int> _clock = ValueNotifier(0);
+  BlockDifficulty? _ratings;
+  String? _readerAccount;
+  bool _openingReading = false;
+  ReferenceIndex? _readingIndex;
+
+  Future<void> _related(ExplanationParts parts) async {
+    if (_openingReading || _feedback == null || (_exam && _block?['status'] != 'finished')) return;
+    final epoch = _epoch;
+    setState(() => _openingReading = true);
+    _updateClock();
+    try {
+      ReadingMatches? matches;
+      try {
+        final guides = await StudyArticle.bundled();
+        _readingIndex ??= await ClinicalReference().loadIndex();
+        if (!mounted || epoch != _epoch || !_foreground) return;
+        matches = matchReading(parts.objective ?? '', parts.body, guides, _readingIndex!.entries);
+      } catch (_) {
+        if (!mounted || epoch != _epoch || !_foreground) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not suggest titles. Search the library manually.')));
+      }
+      if (!mounted || epoch != _epoch || !_foreground || _feedback == null || _paused ||
+          ModalRoute.of(context)?.isCurrent != true) return;
+      await openOfflineStudyLibrary(context, accountId: _readerAccount, related: matches);
+    } finally {
+      if (mounted) {
+        setState(() => _openingReading = false);
+        _updateClock();
+      }
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    if (widget.api == null) {
+      final id = Supabase.instance.client.auth.currentUser?.id;
+      if (id != null) {
+        _readerAccount = id;
+        _ratings = BlockDifficulty(id, widget.blockId);
+        unawaited(_ratings!.load());
+      }
+    }
     WidgetsBinding.instance.addObserver(this);
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if(!mounted) return;
@@ -290,6 +335,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     _activeWatch.stop();
     _clearDisplayMedia(); _api.clearStudyMemory();
     if(widget.api==null) _api.close();
+    _ratings?.dispose();
     _clock.dispose();
     _scroll.dispose();
     PaintingBinding.instance.imageCache.clear();
@@ -848,7 +894,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
       return PopScope(canPop:_canLeave,onPopInvokedWithResult:(didPop,result){if(!didPop) unawaited(_leave());},
         child:Scaffold(appBar:AppBar(title:const Text('Test results'),
           leading:IconButton(tooltip:'Back to sessions',onPressed:_leave,icon:const Icon(Icons.arrow_back))),
-          body:_busy?const Center(child:CircularProgressIndicator()):SessionResults(block:_block!,
+          body:_busy?const Center(child:CircularProgressIndicator()):SessionResults(block:_block!, ratings:_ratings,
             onRetry:()=>unawaited(_loadBlock()),
             onReview:(positions) {
               setState(() { _showResults=false; _reviewPositions=positions; _paused=false; });
@@ -1097,6 +1143,17 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
                         Expanded(child:Text('Educational objective',style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w800)))]),
                       const SizedBox(height:10),_html(explanation.objective!),
                     ])),
+                  if (!_exam || finished) ...[
+                    const SizedBox(height: 16),
+                    OutlinedButton.icon(
+                      onPressed: _openingReading || _busy ? null : () => _related(explanation),
+                      icon: const Icon(Icons.menu_book_outlined),
+                      label: Text(_openingReading ? 'Finding titles…' : 'Related reading'),
+                    ),
+                    if (_ratings case final BlockDifficulty ratings)
+                      Padding(padding: const EdgeInsets.only(top: 12),
+                        child: DifficultyPicker(ratings: ratings, position: _position)),
+                  ],
                 ],
               ],
             ])))),

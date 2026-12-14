@@ -47,9 +47,11 @@ class ReferenceEntry {
       systems = List<String>.from(json['s'] as List),
       translation = json['x'] as String?,
       part = json['p'] as int,
+      aliases = List<String>.from(json['a'] as List),
       _search = _fold([json['t'], ...json['a'] as List].join(' '));
 
   final String id, title, language, source, _search;
+  final List<String> aliases;
   final ReferenceCollection collection;
   final List<String> systems;
   final String? translation;
