@@ -46,7 +46,20 @@ class _StudyToolsSheetState extends State<_StudyToolsSheet> {
       } else if (key == '%') {
         _display = _format((double.tryParse(_display) ?? 0) / 100);
       } else if ('+-×÷'.contains(key) && key.length == 1) {
-        _left = double.tryParse(_display);
+        final current = double.tryParse(_display);
+        if (_left != null && _operation != null && !_fresh && current != null) {
+          final chained = switch (_operation) {
+            '+' => _left! + current,
+            '-' => _left! - current,
+            '×' => _left! * current,
+            '÷' => current == 0 ? double.nan : _left! / current,
+            _ => current,
+          };
+          _display = chained.isFinite ? _format(chained) : 'Error';
+          _left = chained.isFinite ? chained : null;
+        } else {
+          _left = current;
+        }
         _operation = key;
         _fresh = true;
       } else if (key == '=') {

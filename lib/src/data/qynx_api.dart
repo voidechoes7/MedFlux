@@ -178,11 +178,17 @@ class QynxApi {
     required String idempotencyKey,
     List<int>? subjectIds,
     List<int>? systemIds,
+    String? pool,
+    List<int>? topicIds,
+    List<String>? difficulties,
   }) => _request('POST', '/v1/blocks', {
     'collectionId': collectionId, 'mode': mode, 'size': size,
     'idempotencyKey': idempotencyKey,
     if (subjectIds != null) 'subjectIds': subjectIds,
     if (systemIds != null) 'systemIds': systemIds,
+    if (pool != null && pool != 'unused') 'pool': pool,
+    if (topicIds != null && topicIds.isNotEmpty) 'topicIds': topicIds,
+    if (difficulties != null && difficulties.isNotEmpty) 'difficulties': difficulties,
   });
 
   Future<Map<String, dynamic>> createBlock({
@@ -191,10 +197,16 @@ class QynxApi {
     required String idempotencyKey,
     List<int>? subjectIds,
     List<int>? systemIds,
+    String? pool,
+    List<int>? topicIds,
+    List<String>? difficulties,
   }) => _request('POST', '/v1/blocks', {
     'mode': mode, 'size': size, 'idempotencyKey': idempotencyKey,
     if (subjectIds != null) 'subjectIds': subjectIds,
     if (systemIds != null) 'systemIds': systemIds,
+    if (pool != null && pool != 'unused') 'pool': pool,
+    if (topicIds != null && topicIds.isNotEmpty) 'topicIds': topicIds,
+    if (difficulties != null && difficulties.isNotEmpty) 'difficulties': difficulties,
   });
   Future<Map<String, dynamic>> question(String blockId, int position) async {
     if(_memoryLive && _questions.containsKey('$blockId/$position')) return _questions['$blockId/$position']!;

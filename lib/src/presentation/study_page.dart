@@ -45,7 +45,8 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
   final _revisit = <int>{};
   int _position = 0;
   int? _selected;
-  final Set<int> _struck = {};
+  final Map<int, Set<int>> _struckByPosition = {};
+  Set<int> get _struck => _struckByPosition.putIfAbsent(_position, () => <int>{});
   bool _strikeMode = false;
   bool _bookmarked = false;
   String _note = '';
@@ -367,7 +368,6 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
       _selected = _attempts[position];
       _bookmarked = false;
       _note = '';
-      _struck.clear();
       _position = position;
     });
     final requestEpoch = ++_epoch;
@@ -582,7 +582,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     if(identical(_exhibitRoute,route)) _exhibitRoute=null;
   }
 
-  Widget _html(String value) => Html(
+  Widget _html(String value) => SelectionArea(child: Html(
     data: normalizeStudyTables(value),
     onLinkTap:(url,attributes,element)=>_showExhibit(url),
     style:{'body':Style(fontSize:FontSize(16),lineHeight:LineHeight(1.48),color:Theme.of(context).colorScheme.onSurface),
@@ -604,7 +604,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
         );
       }),
     ],
-  );
+  ));
 
   String _clockText(int secondsTotal) {
     final minutes = secondsTotal ~/ 60;
@@ -1169,6 +1169,10 @@ class _StreamMediaState extends State<_StreamMedia> {
     super.didChangeDependencies();
     if (AppLockScope.maybeOf(context)?.notifier?.locked == true) {
       unawaited(_player?.pause());
+      if (kIsWeb) {
+        media_blob.clearAllAuthenticated();
+        _blobUrl = null;
+      }
     }
   }
 
