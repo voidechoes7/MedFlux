@@ -6,6 +6,13 @@ on:
         description: 'Publish frontend staging after checks; API origin authorization is a separate cutover step'
         type: boolean
         default: false
+      target_worker:
+        description: 'Static frontend Worker target to publish'
+        type: choice
+        default: medflux-pwa-web
+        options:
+          - medflux-pwa-web
+          - qynx-pwa-web
 permissions:
   contents: read
 concurrency:
@@ -24,7 +31,8 @@ jobs:
           cache: true
       - run: python3 -m pip install Pillow==11.3.0
       - run: python3 -m unittest discover -s test -p 'test_pwa_*.py'
-      - run: python3 tools/check_pwa_deploy_config.py
+      - run: python3 tools/check_pwa_deploy_config.py deploy/pwa/wrangler.jsonc
+      - run: python3 tools/check_pwa_deploy_config.py deploy/pwa/wrangler.medflux.jsonc
       - run: flutter create --platforms=web --org=com.qynx --project-name=qynx_qbank .
       - run: python3 tools/prepare_web_release.py
       - run: flutter pub get
@@ -52,8 +60,14 @@ jobs:
         with:
           name: qynx-pwa-cloudflare-staging
           path: build/web
-      - run: python3 tools/check_pwa_deploy_config.py
-      - run: python3 tools/check_pwa_public_release.py build/web
+      - name: Verify frontend deploy config and bundle
+        run: |
+          CONFIG="deploy/pwa/wrangler.medflux.jsonc"
+          if [ "${{ inputs.target_worker }}" = "qynx-pwa-web" ]; then
+            CONFIG="deploy/pwa/wrangler.jsonc"
+          fi
+          python3 tools/check_pwa_deploy_config.py "$CONFIG"
+          python3 tools/check_pwa_public_release.py build/web
       - run: npm ci --ignore-scripts --prefix deploy/pwa
       - name: Publish only the dedicated static frontend
         env:
@@ -62,4 +76,8 @@ jobs:
         run: |
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Configure the scoped frontend deployment token in the GitHub environment"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Configure the Cloudflare account ID in the GitHub environment"; exit 1; }
-          node deploy/pwa/node_modules/wrangler/bin/wrangler.js deploy --config deploy/pwa/wrangler.jsonc
+          CONFIG="deploy/pwa/wrangler.medflux.jsonc"
+          if [ "${{ inputs.target_worker }}" = "qynx-pwa-web" ]; then
+            CONFIG="deploy/pwa/wrangler.jsonc"
+          fi
+          node deploy/pwa/node_modules/wrangler/bin/wrangler.js deploy --config "$CONFIG"

@@ -14,6 +14,9 @@ void revoke(String url) => web.URL.revokeObjectURL(url);
 external JSPromise<JSString> _openMedia(JSString url, JSString token);
 @JS('qynxCloseMedia')
 external void _closeMedia(JSString url);
+@JS('qynxClearAllMedia')
+external void _clearAllMedia();
 Future<String> authenticated(String url, String token) async =>
   (await _openMedia(url.toJS, token.toJS).toDart).toDart;
 void closeAuthenticated(String url) => _closeMedia(url.toJS);
+void clearAllAuthenticated() => _clearAllMedia();

@@ -1,5 +1,6 @@
 import 'package:qynx_qbank/src/presentation/widgets/desktop_workspace.dart';
 import 'package:qynx_qbank/src/presentation/widgets/study_library_sections.dart';
+import 'package:qynx_qbank/src/presentation/bank_updates_page.dart';
 import 'package:flutter/foundation.dart';
 import 'package:qynx_qbank/src/presentation/app_lock_gate.dart';
 import 'dart:convert';
@@ -56,8 +57,10 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       : '${QynxExam.fromId(_personalCollection?['exam']).label} · ${_personalCollection?['title']}';
   Map<String, dynamic>? get _testCatalog => _personalCollection == null ? _catalog : _personalCatalog;
   int _size = 20;
-  int get _blockSize => _size.clamp(0, _availableQuestions).toInt();
+  int get _blockSize => _pool == 'unused' ? _size.clamp(0, _availableQuestions).toInt() : _size;
   String _mode = 'tutor';
+  String _pool = 'unused';
+  final Set<String> _difficulties = {};
   String? _linkCode;
   String? _pendingKey;
   String? _pendingFingerprint;
@@ -233,9 +236,10 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     if(count<1) return;
     final selectedSubjects = _subjects.toList()..sort();
     final selectedSystems = _systems.toList()..sort();
+    final selectedDifficulties = _difficulties.toList()..sort();
     final collection = _personalCollection?['id'] as String?;
     final fingerprint = jsonEncode([collection, _mode, count, selectedSubjects,
-      selectedSystems]);
+      selectedSystems, _pool, selectedDifficulties]);
     if (_pendingKey == null || _pendingFingerprint != fingerprint) {
       final random = Random.secure();
       _pendingKey = base64Url.encode(List<int>.generate(
@@ -247,12 +251,16 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       final block = collection == null ? await _api.createBlock(
         mode: _mode, size: count, idempotencyKey: _pendingKey!,
         subjectIds: selectedSubjects.isEmpty ? null : selectedSubjects,
-        systemIds: selectedSystems.isEmpty ? null : selectedSystems)
+        systemIds: selectedSystems.isEmpty ? null : selectedSystems,
+        pool: _pool,
+        difficulties: selectedDifficulties.isEmpty ? null : selectedDifficulties)
           : await _api.createPersonalBlock(
               collectionId: collection, mode: _mode, size: count,
               idempotencyKey: _pendingKey!,
               subjectIds: selectedSubjects.isEmpty ? null : selectedSubjects,
-              systemIds: selectedSystems.isEmpty ? null : selectedSystems);
+              systemIds: selectedSystems.isEmpty ? null : selectedSystems,
+              pool: _pool,
+              difficulties: selectedDifficulties.isEmpty ? null : selectedDifficulties);
       _pendingKey = null;
       _pendingFingerprint = null;
       final id = block['id'] as String;
@@ -368,20 +376,58 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
                 const SizedBox(height: 10),
                 Expanded(child: ListView(children: [
                   for (final group in visible)
-                    CheckboxListTile(
-                      value: group.value.every((item) =>
-                        choice.contains(item['id'] as int)),
-                      title: Text(group.key),
-                      subtitle: Text('${group.value.fold<int>(0,
-                        (sum, item) => sum +
-                          (item['questionCount'] as int? ?? 0))} unused questions'),
-                      onChanged: (selected) => update(() {
-                        for (final item in group.value) {
-                          final id = item['id'] as int;
-                          selected == true ? choice.add(id) : choice.remove(id);
-                        }
-                      }),
-                    ),
+                    if (group.value.length <= 1)
+                      CheckboxListTile(
+                        value: group.value.every((item) =>
+                          choice.contains(item['id'] as int)),
+                        title: Text(group.key),
+                        subtitle: Text('${group.value.fold<int>(0,
+                          (sum, item) => sum +
+                            (item['questionCount'] as int? ?? 0))} unused questions'),
+                        onChanged: (selected) => update(() {
+                          for (final item in group.value) {
+                            final id = item['id'] as int;
+                            selected == true ? choice.add(id) : choice.remove(id);
+                          }
+                        }),
+                      )
+                    else
+                      ExpansionTile(
+                        leading: Checkbox(
+                          tristate: true,
+                          value: group.value.every((item) => choice.contains(item['id'] as int))
+                              ? true
+                              : group.value.any((item) => choice.contains(item['id'] as int))
+                                  ? null
+                                  : false,
+                          onChanged: (selected) => update(() {
+                            final selectAll = selected == true;
+                            for (final item in group.value) {
+                              final id = item['id'] as int;
+                              selectAll ? choice.add(id) : choice.remove(id);
+                            }
+                          }),
+                        ),
+                        title: Text(group.key),
+                        subtitle: Text('${group.value.fold<int>(0,
+                          (sum, item) => sum +
+                            (item['questionCount'] as int? ?? 0))} unused · ${group.value.length} topics'),
+                        children: [
+                          for (final item in group.value)
+                            CheckboxListTile(
+                              contentPadding: const EdgeInsets.only(left: 56, right: 16),
+                              value: choice.contains(item['id'] as int),
+                              title: Text('${item['name']}'.contains(' (')
+                                  ? '${item['name']}'.substring('${item['name']}'.indexOf(' (') + 2).replaceFirst(RegExp(r'\)$'), '')
+                                  : '${item['name']}'),
+                              subtitle: Text('${item['questionCount'] ?? 0} unused'),
+                              onChanged: (selected) => update(() {
+                                final id = item['id'] as int;
+                                selected == true ? choice.add(id) : choice.remove(id);
+                              }),
+                            ),
+                        ],
+                      ),
                 ])),
                 Row(children: [
                   TextButton(onPressed: () => update(choice.clear),
@@ -636,8 +682,10 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   }
 
   void _openStudyResources() {
+    final accountId = _account?['userId'];
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
-      StudyResourcesPage(api: _api, exam: _libraryExam)));
+      StudyResourcesPage(api: _api, exam: _libraryExam,
+        accountId: accountId is String ? accountId : null)));
   }
 
   Future<void> _openStudyPlan() async {
@@ -699,12 +747,18 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       const SizedBox(height: 10),
       OutlinedButton.icon(onPressed: _openStudyResources,
         icon: const Icon(Icons.auto_stories_outlined),
-        label: const Text('Flashcards, library & anatomy')),
+        label: const Text('Study library and tools')),
       if (_canStudy) ...[
         const SizedBox(height: 8),
         OutlinedButton.icon(onPressed: _openStudyPlan,
           icon: const Icon(Icons.event_note_outlined),
           label: const Text('Study planner')),
+        if (_account?['userId'] case final String accountId) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(icon: const Icon(Icons.update_outlined), label: const Text('Bank updates'),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
+              BankUpdatesPage(api: _api, accountId: accountId)))),
+        ],
       ],
       const SizedBox(height:18),
       if(_progress!=null) ProgressOverview(progress:_progress!,total:total),
@@ -861,12 +915,12 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
               child: const Text('Change source'))),
           const SizedBox(height: 9),
           Text(_testSource,
-            style: TextStyle(color: qynxBlue, fontWeight: FontWeight.w600)),
+            style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)),
           const SizedBox(height:12),
           const Divider(height: 27),
           if (!_isAssessment) ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.category_outlined, color: qynxBlue),
+            leading: Icon(Icons.category_outlined, color: Theme.of(context).colorScheme.primary),
             title: const Text('Subjects'),
             subtitle: Text(_subjects.isEmpty ? 'All subjects'
               : '${_subjects.length} selected'),
@@ -875,14 +929,52 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
           ),
           if (!_isAssessment) ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.account_tree_outlined, color: qynxBlue),
+            leading: Icon(Icons.account_tree_outlined, color: Theme.of(context).colorScheme.primary),
             title: const Text('Systems'),
-            subtitle: Text(_systems.isEmpty ? 'All systems'
-              : '${_systemGroups.values.where((items) => items.any((item) =>
-                  _systems.contains(item['id']))).length} selected'),
+            subtitle: Text(_systems.isEmpty ? 'All systems & topics'
+              : '${_systems.length} selected'),
             trailing: const Icon(Icons.chevron_right),
             onTap: _chooseSystems,
           ),
+          if (!_isAssessment) ...[
+            const SizedBox(height: 10),
+            Text('Question pool', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final entry in const [
+                ('unused', 'Unused'),
+                ('incorrect', 'Incorrect'),
+                ('marked', 'Marked'),
+                ('omitted', 'Omitted'),
+                ('correct', 'Correct'),
+                ('all', 'All'),
+              ])
+                ChoiceChip(
+                  label: Text(entry.$2),
+                  selected: _pool == entry.$1,
+                  onSelected: (_) => setState(() => _pool = entry.$1),
+                ),
+            ]),
+            const SizedBox(height: 12),
+            Text('Difficulty (optional)', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final entry in const [
+                ('easy', 'Easy'),
+                ('medium', 'Medium'),
+                ('hard', 'Hard'),
+                ('unclassified', 'Unclassified'),
+              ])
+                FilterChip(
+                  label: Text(entry.$2),
+                  selected: _difficulties.contains(entry.$1),
+                  onSelected: (selected) => setState(() {
+                    selected ? _difficulties.add(entry.$1) : _difficulties.remove(entry.$1);
+                  }),
+                ),
+            ]),
+            const SizedBox(height: 10),
+          ],
           Text(_availabilityCurrent ? '$_availableQuestions unused questions available for these filters'
             : _refreshingDashboard ? 'Refreshing unused questions…' : 'Unused question counts are unavailable. Refresh to retry.',
             style: TextStyle(color: Theme.of(context).colorScheme.primary)),
@@ -894,7 +986,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
             const SizedBox(height:6),
             const Text('New sessions exclude answered questions and pending items in open sessions. Reset progress starts a new pass.'),
           ],
-          if(_availabilityCurrent && _availableQuestions==0) const Padding(
+          if(_availabilityCurrent && _pool == 'unused' && _availableQuestions==0) const Padding(
             padding:EdgeInsets.only(top:8),child:Text('No unused questions match these filters. Resume an open session, choose more categories, or reset progress when you want a new pass.')),
           const Divider(height: 23),
           Text('Questions in this test',
@@ -933,8 +1025,11 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     final unique = progress?['uniqueAnswered'] as int? ?? 0;
     final correct = progress?['correct'] as int? ?? 0;
     final incorrect = progress?['incorrect'] as int? ?? 0;
-    final total = _subjectRows.fold<int>(0, (sum, item) =>
+    final baseTotal = _subjectRows.fold<int>(0, (sum, item) =>
       sum + (item is Map ? (item['questionCount'] as int? ?? 0) : 0));
+    final personalTotal = _personalCollections.fold<int>(0, (sum, item) =>
+      sum + (item['questionCount'] as int? ?? 0));
+    final total = baseTotal + personalTotal;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _intro('My progress',
         'Your answers and finished blocks sync through your MedFlux account.'),

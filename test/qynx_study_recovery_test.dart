@@ -74,6 +74,13 @@ void main() {
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(api.note, 'A private study note');
+      await tester.tap(find.byTooltip('Save and leave'));
+      await tester.pumpAndSettle();
+      expect(find.text('Cloud save unconfirmed'), findsOneWidget);
+      await tester.tap(find.text('Stay'));
+      await tester.pumpAndSettle();
+      expect(find.text('Save progress now'), findsOneWidget);
+      expect(find.text('Resume session'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     });

@@ -2,7 +2,11 @@
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
-  Cache-Control: no-cache
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' https://qynx-medical-qbank.voidrunner-812.workers.dev https://qxmoeeghcjgklwrnnwtp.supabase.co; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'
+/
+  Cache-Control: no-store
 /index.html
   Cache-Control: no-store
 /qynx-sw.js
@@ -11,11 +15,7 @@
   Cache-Control: no-cache
 /__qynx_media/*
   Cache-Control: no-store
-
 /qynx-release.json
-  Cache-Control: no-store
-
-/
   Cache-Control: no-store
 /qynx-builds/*
   Cache-Control: public, max-age=31536000, immutable

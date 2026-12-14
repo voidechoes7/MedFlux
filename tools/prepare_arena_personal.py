@@ -132,9 +132,20 @@ def prepare(apk, out, only_step1_source=False):
     collections = []
     subjects = []
     systems = []
+    topics = []
     expected = Counter()
     imported = Counter()
     rejected = Counter()
+
+    def map_difficulty(raw_label):
+        label = (raw_label or "").strip().casefold()
+        if label in ("very_easy", "easy"):
+            return "easy"
+        if label in ("medium", "average"):
+            return "medium"
+        if label in ("hard", "very_hard"):
+            return "hard"
+        return "unclassified"
 
     with ExitStack() as resources:
         archive = resources.enter_context(zipfile.ZipFile(apk))
@@ -184,9 +195,18 @@ def prepare(apk, out, only_step1_source=False):
             if set(map(str, q["id"])) != set(rows) or len(q["id"]) != len(rows):
                 raise ValueError("Question index does not match local data.")
             taxon_base = 10000 + 1000 * step_index
+            topic_base = 100000 + 10000 * step_index
             for kind, items in (("subjects", subjects), ("systems", systems)):
                 items.extend({"id": taxon_base + i, "name": name, "question_count": 0}
                              for i, name in enumerate(config[kind]))
+            source_topics = config.get("topics") or []
+            topics.extend({"id": topic_base + i, "name": name, "question_count": 0}
+                          for i, name in enumerate(source_topics))
+            source_diffs = config.get("diffs") or []
+            family_by_bank = {}
+            for fam in config.get("families") or []:
+                for b_idx in fam.get("banks") or []:
+                    family_by_bank[b_idx] = fam.get("name")
             items_by_bank = defaultdict(list)
             for index, bank_index in enumerate(q["bank"]):
                 items_by_bank[bank_index].append(index)
@@ -205,6 +225,8 @@ def prepare(apk, out, only_step1_source=False):
                 is_assessment = bank["block"] or title.startswith(("NBME ", "Free 120"))
                 collections.append({"id": collection, "exam": exam, "title": title,
                                     "kind": "assessment" if is_assessment else "practice",
+                                    "bank_family": family_by_bank.get(bank_index),
+                                    "assessment_blocks": bank.get("blocks"),
                                     "owner_only": True, "published": False})
                 expected[collection] = bank["count"]
                 identifiers = {i: str(uuid.uuid5(NAMESPACE, f"{exam}:{q['id'][i]}")) for i in indices}
@@ -270,11 +292,16 @@ def prepare(apk, out, only_step1_source=False):
                         continue
                     if group_position > 0:
                         prior_by_group[(group, group_position)] = question_id
+                    topic_idx = q["top"][index] if "top" in q and index < len(q["top"]) else None
+                    diff_idx = q["diff"][index] if "diff" in q and index < len(q["diff"]) else 0
+                    diff_raw = source_diffs[diff_idx] if isinstance(diff_idx, int) and 0 <= diff_idx < len(source_diffs) else ""
                     row = {
                         "id": question_id,
                         "source_id": 500_000 + 50_000 * step_index + index,
                         "subject_id": taxon_base + q["subj"][index],
                         "system_id": taxon_base + q["sys"][index],
+                        "topic_id": (topic_base + topic_idx) if isinstance(topic_idx, int) and 0 <= topic_idx < len(source_topics) else None,
+                        "editorial_difficulty": map_difficulty(diff_raw),
                         "collection_id": collection, "collection_position": position,
                         "r2_object_key": f"{PREFIX}/questions/{question_id}.json",
                         "content_version": VERSION, "published": False,
@@ -305,8 +332,8 @@ def prepare(apk, out, only_step1_source=False):
     with apk.open("rb") as source:
         checksum = hashlib.file_digest(source, "sha256").hexdigest()
     write_json(out / "catalog.json", {"sourceSha256": checksum, "collections": collections,
-                                    "subjects": subjects, "systems": systems, "counts": dict(imported),
-                                    "rejectedCounts": dict(rejected)})
+                                    "subjects": subjects, "systems": systems, "topics": topics,
+                                    "counts": dict(imported), "rejectedCounts": dict(rejected)})
     return {"questions": sum(imported.values()), "collections": len(collections),
             "media": len(used_media), "quarantined": sum(rejected.values())}
 

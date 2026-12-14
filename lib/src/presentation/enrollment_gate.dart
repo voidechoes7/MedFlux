@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:qynx_qbank/src/presentation/offline_library_page.dart';
 import 'package:flutter/services.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
 import 'package:qynx_qbank/src/presentation/qynx_design.dart';
@@ -13,8 +14,10 @@ Future<void> copyPrivateKey(String key) async {
 }
 
 class EnrollmentGate extends StatefulWidget {
-  const EnrollmentGate({super.key,required this.api,required this.email,required this.onSignOut,required this.child});
+  const EnrollmentGate({super.key,required this.api,required this.email,required this.onSignOut,
+    required this.child,this.offlineLibraryAccountId});
   final QynxApi api; final String email;final Future<void> Function() onSignOut;final Widget child;
+  final String? offlineLibraryAccountId;
   @override State<EnrollmentGate> createState()=>_EnrollmentGateState();
 }
 class _EnrollmentGateState extends State<EnrollmentGate> with WidgetsBindingObserver {
@@ -47,6 +50,8 @@ class _EnrollmentGateState extends State<EnrollmentGate> with WidgetsBindingObse
             if (_error == null) const CircularProgressIndicator()
             else const Text('Your session could not be verified. Reconnect and retry.', textAlign: TextAlign.center),
             if (_error != null) TextButton(onPressed: _refresh, child: const Text('Retry')),
+            TextButton(onPressed: () => openOfflineStudyLibrary(context, accountId: widget.offlineLibraryAccountId),
+              child: const Text('Open offline study library')),
             TextButton(onPressed: widget.onSignOut, child: const Text('Go to sign in')),
           ]))))));
     }

@@ -40,12 +40,43 @@ node.insert(0, ET.Element('uses-permission', {android + 'name': 'android.permiss
 application = node.find('application')
 application.set(android + 'allowBackup', 'false')
 application.set(android + 'fullBackupContent', 'false')
+application.set(android + 'dataExtractionRules', '@xml/data_extraction_rules')
+application.set(android + 'networkSecurityConfig', '@xml/network_security_config')
 application.set(android + 'usesCleartextTraffic', 'false')
 application.set(android + 'label', identity['label'])
 application.set(android + 'icon', '@mipmap/qynx_icon')
 application.set(android + 'roundIcon', '@mipmap/qynx_icon')
 ET.register_namespace('android', 'http://schemas.android.com/apk/res/android')
 tree.write(manifest, encoding='unicode', xml_declaration=True)
+xml_dir = app / 'src/main/res/xml'
+xml_dir.mkdir(parents=True, exist_ok=True)
+(xml_dir / 'data_extraction_rules.xml').write_text('''<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+  <cloud-backup>
+    <exclude domain="root" path="." />
+    <exclude domain="file" path="." />
+    <exclude domain="database" path="." />
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="external" path="." />
+  </cloud-backup>
+  <device-transfer>
+    <exclude domain="root" path="." />
+    <exclude domain="file" path="." />
+    <exclude domain="database" path="." />
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="external" path="." />
+  </device-transfer>
+</data-extraction-rules>
+''')
+(xml_dir / 'network_security_config.xml').write_text('''<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+  <base-config cleartextTrafficPermitted="false">
+    <trust-anchors>
+      <certificates src="system" />
+    </trust-anchors>
+  </base-config>
+</network-security-config>
+''')
 drawable = app / 'src/main/res/drawable'
 drawable.mkdir(parents=True, exist_ok=True)
 shutil.copyfile(root / 'assets/branding/medflux_icon.jpg', drawable / 'medflux_icon.jpg')

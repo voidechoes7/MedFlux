@@ -178,11 +178,17 @@ class QynxApi {
     required String idempotencyKey,
     List<int>? subjectIds,
     List<int>? systemIds,
+    String? pool,
+    List<int>? topicIds,
+    List<String>? difficulties,
   }) => _request('POST', '/v1/blocks', {
     'collectionId': collectionId, 'mode': mode, 'size': size,
     'idempotencyKey': idempotencyKey,
     if (subjectIds != null) 'subjectIds': subjectIds,
     if (systemIds != null) 'systemIds': systemIds,
+    if (pool != null && pool != 'unused') 'pool': pool,
+    if (topicIds != null && topicIds.isNotEmpty) 'topicIds': topicIds,
+    if (difficulties != null && difficulties.isNotEmpty) 'difficulties': difficulties,
   });
 
   Future<Map<String, dynamic>> createBlock({
@@ -191,10 +197,16 @@ class QynxApi {
     required String idempotencyKey,
     List<int>? subjectIds,
     List<int>? systemIds,
+    String? pool,
+    List<int>? topicIds,
+    List<String>? difficulties,
   }) => _request('POST', '/v1/blocks', {
     'mode': mode, 'size': size, 'idempotencyKey': idempotencyKey,
     if (subjectIds != null) 'subjectIds': subjectIds,
     if (systemIds != null) 'systemIds': systemIds,
+    if (pool != null && pool != 'unused') 'pool': pool,
+    if (topicIds != null && topicIds.isNotEmpty) 'topicIds': topicIds,
+    if (difficulties != null && difficulties.isNotEmpty) 'difficulties': difficulties,
   });
   Future<Map<String, dynamic>> question(String blockId, int position) async {
     if(_memoryLive && _questions.containsKey('$blockId/$position')) return _questions['$blockId/$position']!;
@@ -358,10 +370,10 @@ class QynxApi {
       throw const QynxApiException('Your session expired or was signed out. Sign in again.',sessionEnded:true);
     }
     if (status >= 500) {
-      throw const QynxApiException('The question service could not respond. Your progress is saved. Please retry.',retryable:true);
+      throw const QynxApiException('The service could not confirm this request. Check your last change before retrying.',retryable:true);
     }
     if(status == 422) {
-      throw const QynxApiException('The clinical context for this item is unavailable. Your progress is saved; you can return using the question navigator.');
+      throw const QynxApiException('The clinical context for this item is unavailable. Return using the question navigator.');
     }
     if(status==403&&body.contains('MFA_REVERIFY_REQUIRED')) {throw const QynxApiException('Verify your authenticator again to continue.', code: 'MFA_REVERIFY_REQUIRED');}
     if (status == 403) {

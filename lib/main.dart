@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:qynx_qbank/src/presentation/owner_signup_notices.dart';
 import 'package:qynx_qbank/src/presentation/key_password_recovery_page.dart';
 import 'package:qynx_qbank/src/presentation/enrollment_gate.dart';
+import 'package:qynx_qbank/src/presentation/offline_library_page.dart';
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 import 'dart:async';
@@ -140,8 +141,10 @@ class _AccountGateState extends State<_AccountGate> {
             Text('Subscription required · Approval needed'),SizedBox(height:16),CircularProgressIndicator(),
           ])))) : const QynxLoginPage()
       : EnrollmentGate(key:ValueKey('enrollment-${_session!.user.id}'),api:_guardApi,email:'${_session!.user.appMetadata['qynx_username'] ?? 'Your MedFlux account'}',onSignOut:()=>_leaveAccount('session_closed'),
+        offlineLibraryAccountId:_session!.user.id,
         child:AccessSessionGuard(key:ValueKey('guard-${_session!.user.id}'),api:_guardApi,
           onExpired:()=>_leaveAccount('access_required'),onEnded:_leaveAccount,
+          offlineLibraryAccountId:_session!.user.id,
           child:UsernameGate(key:ValueKey('username-${_session!.user.id}'),
             api:_guardApi, onSignOut:()=>_leaveAccount('session_closed'),
             child:ProfileGate(key:ValueKey('profile-${_session!.user.id}'),api:_guardApi,
@@ -277,6 +280,9 @@ class _QynxLoginPageState extends State<QynxLoginPage> {
                   ]),
               ))),
       const SizedBox(height: 16),
+      OutlinedButton.icon(onPressed: () => openOfflineStudyLibrary(context),
+        icon: const Icon(Icons.auto_stories_outlined), label: const Text('Open offline study library')),
+      const SizedBox(height: 8),
       Text('Questions load only when you study.', textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.bodySmall),
     ])),

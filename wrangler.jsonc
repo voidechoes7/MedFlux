@@ -17,7 +17,8 @@
     ],
     "vars": {
       "SUPABASE_URL": "https://qxmoeeghcjgklwrnnwtp.supabase.co",
-      "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_9b-SdxuXMgodvY5-1V4yQg_yCAIRJAP"
+      "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_9b-SdxuXMgodvY5-1V4yQg_yCAIRJAP",
+      "OWNER_USER_ID": "61aa4aa3-cff1-4b83-9121-ce775194ee8f"
     },
     "ratelimits": [
       {
@@ -27,12 +28,21 @@
           "limit": 240,
           "period": 60
         }
+      },
+      {
+        "name": "QYNX_ENTRY_RATE",
+        "namespace_id": "8121004",
+        "simple": {
+          "limit": 12,
+          "period": 60
+        }
       }
     ]
   },
   "vars": {
     "SUPABASE_URL": "https://qxmoeeghcjgklwrnnwtp.supabase.co",
-    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_9b-SdxuXMgodvY5-1V4yQg_yCAIRJAP"
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_9b-SdxuXMgodvY5-1V4yQg_yCAIRJAP",
+    "OWNER_USER_ID": "61aa4aa3-cff1-4b83-9121-ce775194ee8f"
   },
   "ratelimits": [
     {
@@ -40,6 +50,14 @@
       "namespace_id": "8121001",
       "simple": {
         "limit": 240,
+        "period": 60
+      }
+    },
+    {
+      "name": "QYNX_ENTRY_RATE",
+      "namespace_id": "8121003",
+      "simple": {
+        "limit": 12,
         "period": 60
       }
     }

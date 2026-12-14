@@ -38,4 +38,7 @@
   window.qynxCloseMedia = url => {
     navigator.serviceWorker.controller?.postMessage({type:'qynx-media-close', path:new URL(url).pathname});
   };
+  window.qynxClearAllMedia = () => {
+    navigator.serviceWorker.controller?.postMessage({type:'qynx-media-clear-all'});
+  };
 })();

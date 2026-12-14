@@ -3,6 +3,8 @@ import json
 from pathlib import Path
 import sys
 
+ALLOWED_FRONTEND_TARGETS = {'qynx-pwa-web', 'medflux-pwa-web'}
+
 def check(path):
     path = Path(path)
     try:
@@ -13,8 +15,8 @@ def check(path):
     # routes, environments or backend entrypoint can ride with a static release.
     if set(data) != {'name', 'compatibility_date', 'assets'}:
         return ['frontend config contains unexpected deployment capabilities']
-    if data['name'] != 'qynx-pwa-web':
-        return ['frontend deployment target must be qynx-pwa-web']
+    if data['name'] not in ALLOWED_FRONTEND_TARGETS:
+        return ['frontend deployment target must be qynx-pwa-web or medflux-pwa-web']
     if data['assets'] != {'directory':'../../build/web', 'not_found_handling':'single-page-application'}:
         return ['frontend deployment must use only build/web static assets']
     return []

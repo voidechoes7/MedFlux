@@ -1,0 +1,1832 @@
+[
+  {
+    "id": "step1-map",
+    "title": "Step 1 roadmap",
+    "category": "Exam strategy",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Connect mechanisms to question decisions.",
+    "source": "https://www.usmle.org/prepare-your-exam",
+    "sections": [
+      {
+        "title": "Build a mechanism map",
+        "text": "Start with a normal process. Identify the cell, organ or molecule that changes, then trace the direction of each downstream effect. Draw one chain from the change to the clinical clue."
+      },
+      {
+        "title": "Move from systems to mixed blocks",
+        "text": "Use focused blocks while building a system. In mixed practice, classify misses by mechanism, discrimination, data interpretation or timing. Carry the most frequent two causes into your next session."
+      },
+      {
+        "title": "Use readiness evidence",
+        "text": "Use official exam resources to calibrate the interface. Compare practice assessments taken under similar conditions. Review your trend, timing and domain gaps together."
+      }
+    ]
+  },
+  {
+    "id": "s1-pv",
+    "title": "Pressure–volume loops",
+    "category": "Step 1 · Cardiology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Predict which corner moves first.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK493197/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "The loop runs counterclockwise. Filling ends at the lower right corner. Both valves close during the vertical rise in pressure. Ejection begins when ventricular pressure exceeds aortic pressure. Width equals stroke volume, EDV minus ESV."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "With fixed preload and contractility, a sudden rise in aortic pressure delays ejection. More blood remains at end systole. With fixed afterload and greater contractility, the end-systolic relation steepens and ESV falls."
+      },
+      {
+        "title": "Active recall",
+        "text": "A vasoconstrictor raises aortic pressure for one beat. What happens to loop width before reflexes act?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "It narrows. EDV is already set, but the ventricle ejects less against the higher pressure. On later beats, residual volume and autonomic responses can alter the picture."
+      }
+    ]
+  },
+  {
+    "id": "s1-shock",
+    "title": "Shock and filling pressures",
+    "category": "Step 1 · Cardiology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Use flow, vascular tone and upstream pressure.",
+    "source": "https://www.merckmanuals.com/professional/critical-care-medicine/shock-and-fluid-resuscitation/shock",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Mean arterial pressure minus right atrial pressure approximates cardiac output times systemic vascular resistance. Low perfusion can precede hypotension when arterioles compensate by constricting."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Hemorrhage reduces preload, output and wedge pressure. Left ventricular pump failure lowers output but raises wedge pressure. Early distributive shock can produce high output and warm extremities despite low vascular resistance."
+      },
+      {
+        "title": "Active recall",
+        "text": "After acute dyspnea, a patient has elevated jugular venous pressure, hypotension, right ventricular dilation and low left-sided filling. Which circuit is obstructed?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Acute pulmonary vascular obstruction raises right ventricular afterload. Right-sided pressures rise while less blood reaches the left atrium. A large pulmonary embolus fits this pattern."
+      }
+    ]
+  },
+  {
+    "id": "s1-vq",
+    "title": "Shunt, low V/Q and dead space",
+    "category": "Step 1 · Pulmonology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Follow air and blood through a single alveolus.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK526127/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Perfused alveoli with no ventilation form a shunt. Ventilated alveoli with no perfusion contribute alveolar dead space. Low V/Q lies between the extremes and remains partly responsive to greater inspired oxygen."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "With a large shunt, raising inspired oxygen has limited effect because hemoglobin leaving healthy alveoli is already near saturation. In pulmonary embolism, increased dead space can coexist with low V/Q in other regions."
+      },
+      {
+        "title": "Active recall",
+        "text": "A mucus plug completely obstructs ventilation to a perfused lobe. Where does V/Q move?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Toward zero. Perfusion persists while ventilation approaches zero. Restoring airflow addresses the regional defect. A vascular occlusion would instead drive V/Q upward."
+      }
+    ]
+  },
+  {
+    "id": "s1-cf",
+    "title": "CFTR in airways and sweat ducts",
+    "category": "Step 1 · Pulmonology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Explain salty sweat and dehydrated mucus together.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK1250/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "CFTR conducts chloride and bicarbonate. Airway epithelia require anion secretion to hydrate their luminal surface. Impaired transport promotes viscous secretions, defective clearance and recurrent infection."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Sweat ducts normally reclaim chloride and sodium from the lumen. CFTR dysfunction reduces salt reabsorption, leaving sweat chloride high. Pancreatic duct obstruction can impair fat digestion and vitamin absorption."
+      },
+      {
+        "title": "Active recall",
+        "text": "Why can a child with chronic cough, poor weight gain and greasy stools lose excessive salt in hot weather?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "The sweat duct cannot reclaim chloride efficiently. Sodium reabsorption also falls. Volume loss activates aldosterone and can contribute to hypokalemic, hypochloremic metabolic alkalosis."
+      }
+    ]
+  },
+  {
+    "id": "s1-rta",
+    "title": "Renal tubular acidosis",
+    "category": "Step 1 · Renal",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Use potassium and urine acidification in context.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK519044/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "First establish hyperchloremic metabolic acidosis with a normal anion gap. Distal type 1 impairs acid secretion. Urine pH often stays above 5.5 during systemic acidosis. Hypocitraturia favors calcium phosphate stones."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Proximal type 2 wastes bicarbonate, but the distal tubule can lower urine pH once plasma bicarbonate falls. Type 4 involves low aldosterone activity. Hyperkalemia suppresses ammonium production, so urine may be acidic despite inadequate net acid excretion."
+      },
+      {
+        "title": "Active recall",
+        "text": "A patient with diabetic kidney disease has potassium 5.9, bicarbonate 18 and urine pH 5.1. Does acidic urine exclude renal tubular acidosis?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "No. Type 4 can produce this pattern. Urine pH reflects free hydrogen ion concentration, while ammonium carries much of the acid excreted each day."
+      }
+    ]
+  },
+  {
+    "id": "s1-abg",
+    "title": "Mixed acid–base disorders",
+    "category": "Step 1 · Renal",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Check the expected compensation before naming a second process.",
+    "source": "https://www.merckmanuals.com/professional/nephrology/acid-base-regulation-and-disorders/acid-base-disorders",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "In metabolic acidosis, estimate expected PaCO₂ with 1.5 × bicarbonate + 8, allowing about 2 mmHg on either side. A lower measured value suggests additional respiratory alkalosis. A higher value suggests respiratory acidosis."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Calculate the anion gap as sodium minus chloride minus bicarbonate. Interpret it with the local reference range. Low albumin lowers the expected gap and can conceal unmeasured anions."
+      },
+      {
+        "title": "Active recall",
+        "text": "Sodium 140, chloride 104, bicarbonate 12 and PaCO₂ 20. Is this an isolated metabolic acidosis?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "The gap is 24. Expected PaCO₂ is 26 ± 2. The measured 20 indicates a second respiratory alkalosis. Salicylates can cause both processes, though this pattern alone cannot identify the cause."
+      }
+    ]
+  },
+  {
+    "id": "s1-nephrotic",
+    "title": "Proteinuria and glomerular injury",
+    "category": "Step 1 · Renal",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Connect filtration-barrier injury to edema and thrombosis.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK470444/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Loss of podocyte barrier function increases urinary albumin. Reduced oncotic pressure and renal sodium retention both contribute to edema. Loss of anticoagulant proteins and altered hepatic synthesis favor thrombosis."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Minimal change disease shows foot process effacement with nearly normal light microscopy. Focal segmental glomerulosclerosis affects parts of some glomeruli. Membranous nephropathy features subepithelial immune deposits."
+      },
+      {
+        "title": "Active recall",
+        "text": "A patient with heavy proteinuria develops flank pain and hematuria. Which vascular complication deserves consideration?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Renal vein thrombosis, particularly with membranous nephropathy. A hypercoagulable state can coexist with urinary loss of proteins, including antithrombin."
+      }
+    ]
+  },
+  {
+    "id": "s1-microcytic",
+    "title": "Microcytosis and iron handling",
+    "category": "Step 1 · Hematology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Distinguish depleted stores from restricted iron use.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK560876/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Iron deficiency reduces ferritin and transferrin saturation. The liver usually increases transferrin, raising total iron-binding capacity. Red cell size often becomes more variable as progressively smaller cells enter the circulation."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Inflammation increases hepcidin, which promotes ferroportin degradation. Iron stays in macrophages and absorption falls. Ferritin can rise during inflammation. Thalassemia trait can cause striking microcytosis with a relatively preserved red cell count."
+      },
+      {
+        "title": "Active recall",
+        "text": "Serum iron is low, ferritin is high and binding capacity is low in an inflammatory illness. What blocks iron delivery?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Hepcidin limits iron export through ferroportin. Coexisting absolute deficiency remains possible because ferritin also behaves as an acute-phase reactant."
+      }
+    ]
+  },
+  {
+    "id": "s1-g6pd",
+    "title": "Oxidative hemolysis and G6PD",
+    "category": "Step 1 · Hematology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Connect the pentose phosphate pathway to the blood smear.",
+    "source": "https://www.merckmanuals.com/professional/hematology/anemias-caused-by-hemolysis/glucose-6-phosphate-dehydrogenase-g6pd-deficiency",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Mature red cells depend on the oxidative pentose phosphate pathway for NADPH. Glutathione reductase uses NADPH to regenerate reduced glutathione, enabling peroxide detoxification."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Oxidative stress can denature hemoglobin into Heinz bodies, seen with supravital staining. Splenic removal of inclusions produces bite cells. Infection and certain drugs can precipitate a crisis."
+      },
+      {
+        "title": "Active recall",
+        "text": "Why might enzyme activity appear normal during an acute hemolytic episode?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Older, more deficient cells are preferentially destroyed. Reticulocytes have higher residual activity. A sample enriched in young cells can mask deficiency, so repeat testing after recovery may be informative."
+      }
+    ]
+  },
+  {
+    "id": "s1-b12",
+    "title": "Cobalamin and folate",
+    "category": "Step 1 · Hematology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Use two metabolites to localize a vitamin deficiency.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK441923/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Methionine synthase transfers a methyl group from a folate derivative to homocysteine using cobalamin. Disruption impairs folate recycling and DNA synthesis. Either deficiency can cause macro-ovalocytes and hypersegmented neutrophils."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Methylmalonyl-CoA mutase also requires B12. B12 deficiency can raise both methylmalonic acid and homocysteine. Isolated folate deficiency typically raises only homocysteine. Renal dysfunction complicates interpretation of methylmalonic acid."
+      },
+      {
+        "title": "Active recall",
+        "text": "Why might anemia improve while proprioception worsens after isolated folate replacement?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "More folate can restore hematopoiesis while an untreated B12 deficit continues to impair neurologic function. Posterior column and corticospinal tract involvement suggests subacute combined degeneration."
+      }
+    ]
+  },
+  {
+    "id": "s1-cortisol",
+    "title": "Adrenal failure and feedback",
+    "category": "Step 1 · Endocrinology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Localize low cortisol with ACTH and potassium.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK441832/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Primary adrenal cortical failure lowers cortisol, reducing negative feedback and raising ACTH. Increased POMC-derived melanocortin activity contributes to hyperpigmentation. Loss of aldosterone promotes sodium loss and potassium retention."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Pituitary or hypothalamic failure produces low or inappropriately normal ACTH. The renin–angiotensin system usually maintains aldosterone. Cortisol deficiency can increase vasopressin in either setting."
+      },
+      {
+        "title": "Active recall",
+        "text": "After chronic glucocorticoids are stopped abruptly, why can sodium fall while potassium remains normal?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Suppression of the hypothalamic–pituitary–adrenal axis limits cortisol. Water retention dilutes sodium, while preserved aldosterone still supports potassium secretion."
+      }
+    ]
+  },
+  {
+    "id": "s1-thyroid",
+    "title": "Reading TSH with free T4",
+    "category": "Step 1 · Endocrinology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Separate central failure from gland failure.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK519536/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Primary hypothyroidism lowers free T4 and raises TSH through loss of negative feedback. Low free T4 with a low or inappropriately normal TSH suggests central disease when the clinical setting supports pituitary dysfunction."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Estrogen raises thyroxine-binding globulin. In an intact axis, increased bound hormone raises total T4 while feedback generally restores free hormone to the appropriate range. Severe illness can also distort thyroid tests."
+      },
+      {
+        "title": "Active recall",
+        "text": "A patient has amenorrhea, visual field loss, low free T4 and a TSH inside the laboratory range. Is the response appropriate?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "No. Low free T4 should stimulate TSH. The mass-effect symptoms and absent compensatory rise point toward a pituitary process. A TSH-only screen may miss it."
+      }
+    ]
+  },
+  {
+    "id": "s1-glycogen",
+    "title": "Glycogen storage by compartment",
+    "category": "Step 1 · Biochemistry",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Separate fasting intolerance from exercise intolerance.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK539802/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Liver releases glucose during fasting. Muscle uses glycogen locally and lacks glucose-6-phosphatase. In von Gierke disease, impaired conversion of glucose-6-phosphate to free glucose compromises both glycogenolysis and gluconeogenesis at their shared endpoint."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "McArdle disease impairs muscle glycogen phosphorylase, causing early exertional cramps with a blunted exercise lactate rise. Pompe disease affects lysosomal acid alpha-glucosidase and can present with infantile cardiomyopathy and hypotonia."
+      },
+      {
+        "title": "Active recall",
+        "text": "Why can a patient with McArdle disease develop a second wind after slowing down?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Circulating fuels become more available to working muscle. Blood glucose and fatty acids provide alternatives to mobilizing intramuscular glycogen. Hepatic glucose release remains intact."
+      }
+    ]
+  },
+  {
+    "id": "s1-otc",
+    "title": "Hyperammonemia and orotic acid",
+    "category": "Step 1 · Biochemistry",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Track carbamoyl phosphate across compartments.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK1217/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "In mitochondria, carbamoyl phosphate synthetase I uses ammonia and bicarbonate. Ornithine transcarbamylase combines carbamoyl phosphate with ornithine to make citrulline. A block limits urea production and allows ammonia to accumulate."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "In OTC deficiency, excess mitochondrial carbamoyl phosphate feeds cytosolic pyrimidine synthesis, raising orotic acid. CPS I deficiency usually has low or normal orotic acid. Both can have low citrulline."
+      },
+      {
+        "title": "Active recall",
+        "text": "A neonate has vomiting, tachypnea, respiratory alkalosis, low BUN, high ammonia and elevated urinary orotate. Which inheritance pattern fits?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "X-linked OTC deficiency. Primary orotic aciduria from UMP synthase deficiency is associated with megaloblastic anemia and does not usually cause hyperammonemia."
+      }
+    ]
+  },
+  {
+    "id": "s1-bcell",
+    "title": "Localizing primary immune defects",
+    "category": "Step 1 · Immunology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Use infection timing, organism and lymphocyte subsets.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK500027/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "BTK dysfunction blocks pre-B cell maturation. As maternal IgG declines, recurrent encapsulated bacterial infections emerge. Mature B cells, immunoglobulins and tonsillar tissue are markedly reduced."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Thymic hypoplasia in 22q11.2 deletion impairs T-cell development and may accompany hypocalcemia and conotruncal abnormalities. In severe combined immunodeficiency, T-cell dysfunction compromises both cellular responses and effective antibody responses."
+      },
+      {
+        "title": "Active recall",
+        "text": "Why can an infant with very few B cells seem well for the first months of life?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Placental Fc receptor transport supplies maternal IgG. Its decline unmasks impaired endogenous antibody production. Breast milk provides mucosal IgA but cannot replace circulating IgG."
+      }
+    ]
+  },
+  {
+    "id": "s1-allergy",
+    "title": "Hypersensitivity by effector",
+    "category": "Step 1 · Immunology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Identify the target and the injury mechanism.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK10756/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "In type I reactions, allergen cross-links IgE bound to mast cells. In type II, antibodies bind fixed antigens and may cause destruction, inflammation or altered receptor signaling. Graves disease illustrates receptor stimulation."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Type III involves deposited soluble immune complexes with complement activation. Type IV depends on antigen-specific T cells, with cytokine-driven inflammation or direct cytotoxicity. Timing is helpful but cannot replace the mechanism."
+      },
+      {
+        "title": "Active recall",
+        "text": "Why do anti-GBM disease and immune-complex nephritis yield different immunofluorescence patterns?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Antibody against a distributed basement membrane target gives a linear pattern. Deposited immune complexes typically form granular deposits. Both mechanisms can recruit complement."
+      }
+    ]
+  },
+  {
+    "id": "s1-medulla",
+    "title": "Crossed findings in the medulla",
+    "category": "Step 1 · Neurology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Map face, body and bulbar findings to tracts.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK560896/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "A lateral medullary lesion can interrupt the ipsilateral spinal trigeminal pathway and contralateral body pain and temperature fibers. Nucleus ambiguus injury adds hoarseness and dysphagia. Descending sympathetic injury produces ipsilateral Horner syndrome."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "A medial lesion can involve the pyramid, medial lemniscus and hypoglossal fibers. Expect contralateral weakness and loss of vibration and position sense, with ipsilateral tongue weakness."
+      },
+      {
+        "title": "Active recall",
+        "text": "Left facial and right body pain loss accompany hoarseness and left ataxia. Which side and vascular territory fit?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Left lateral medulla, often in vertebral or posterior inferior cerebellar artery territory. The facial and cerebellar findings lateralize the lesion to the left."
+      }
+    ]
+  },
+  {
+    "id": "s1-cortex",
+    "title": "Cortical vascular territories",
+    "category": "Step 1 · Neurology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Use somatotopy and higher cortical function.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK532297/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Anterior cerebral artery ischemia preferentially affects the medial frontal and parietal cortex, where the contralateral leg is represented. Middle cerebral artery ischemia often affects lateral face and arm regions."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Dominant hemisphere injury can cause aphasia. Nondominant parietal injury may cause neglect. Posterior cerebral artery injury involving the occipital cortex can cause contralateral homonymous hemianopia with possible macular sparing."
+      },
+      {
+        "title": "Active recall",
+        "text": "A patient ignores the left half of a meal and has left face and arm weakness greater than leg weakness. Which vessel fits?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "The right middle cerebral artery. Neglect points toward nondominant association cortex and the motor distribution implicates the lateral hemisphere."
+      }
+    ]
+  },
+  {
+    "id": "s1-cycle",
+    "title": "Ovarian cycle and feedback",
+    "category": "Step 1 · Reproductive",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Follow the switch from negative to positive feedback.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK500020/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "LH stimulates theca cells to make androgens. FSH induces granulosa cell aromatase, converting androgens to estrogens. Sustained high estradiol late in the follicular phase triggers positive feedback and the LH surge."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "The corpus luteum secretes progesterone, converting proliferative endometrium to a secretory state and increasing basal temperature. Without embryonic hCG, luteal regression withdraws steroid support and triggers menstruation."
+      },
+      {
+        "title": "Active recall",
+        "text": "Why does a sustained temperature rise usually identify ovulation retrospectively?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Progesterone increases after luteinization. Its thermogenic effect becomes evident after the fertile interval has largely passed. An LH surge precedes ovulation."
+      }
+    ]
+  },
+  {
+    "id": "s1-receptor",
+    "title": "Potency, efficacy and antagonism",
+    "category": "Step 1 · Pharmacology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Read the axes before comparing drug curves.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK507791/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "EC50 is the concentration producing half of a drug’s own maximal response. A lower EC50 implies greater potency for comparable responses in the same system. Emax describes the response ceiling in that preparation."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "A reversible competitive antagonist usually shifts an agonist curve right with Emax preserved at sufficient agonist concentration. Irreversible blockade may first consume spare receptors before Emax falls."
+      },
+      {
+        "title": "Active recall",
+        "text": "Why can adding a partial agonist reduce the effect of a full agonist?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "The partial agonist competes for receptor occupancy while producing less signaling per occupied receptor. In isolation it can activate the receptor, yet in a mixture it can reduce the net response."
+      }
+    ]
+  },
+  {
+    "id": "s1-gram",
+    "title": "Gram-positive cocci at the bench",
+    "category": "Step 1 · Microbiology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Interpret catalase, coagulase and hemolysis.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK470553/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Catalase breaks down hydrogen peroxide. Staphylococci are usually catalase positive. Streptococci and enterococci are usually negative. A positive coagulase test in a typical cluster-forming isolate supports Staphylococcus aureus."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Among alpha-hemolytic streptococci, pneumococcus is typically optochin sensitive and bile soluble. Viridans streptococci are generally resistant and insoluble. Group A and group B streptococci are commonly beta-hemolytic."
+      },
+      {
+        "title": "Active recall",
+        "text": "A patient without a spleen has pneumonia and lancet-shaped gram-positive diplococci. What impairs clearance?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Loss of splenic filtering and reduced clearance of opsonized encapsulated bacteria increase susceptibility to pneumococcus. The polysaccharide capsule limits efficient phagocytosis without opsonization."
+      }
+    ]
+  },
+  {
+    "id": "s1-imprinting",
+    "title": "Imprinting at chromosome 15",
+    "category": "Step 1 · Genetics",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Identify which parental contribution is missing.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK1330/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Specific genes at 15q11–q13 are expressed according to parental origin. Loss of the normally active paternal contribution causes Prader–Willi syndrome. Mechanisms include paternal deletion and maternal uniparental disomy."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "In neurons the maternal UBE3A allele normally provides most expression. Loss of maternal UBE3A function can cause Angelman syndrome. An identical chromosomal interval can therefore yield different phenotypes."
+      },
+      {
+        "title": "Active recall",
+        "text": "An infant with hypotonia and feeding difficulty develops hyperphagia in childhood. How can both chromosome copies be present?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Maternal uniparental disomy supplies two maternal copies and no active paternal contribution at the imprinted locus. Copy number alone cannot establish normal parental expression."
+      }
+    ]
+  },
+  {
+    "id": "s1-necrosis",
+    "title": "Patterns of cell death",
+    "category": "Step 1 · Pathology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Predict tissue architecture after injury.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK557627/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Ischemia depletes ATP, causing pump failure and swelling. Severe mitochondrial dysfunction and membrane injury drive irreversible injury. Necrotic cells leak contents that provoke inflammation. Apoptotic fragments are usually cleared with little surrounding inflammation."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Coagulative necrosis preserves outlines transiently in most solid organ infarcts. Cerebral infarction tends toward liquefaction. Abscesses also liquefy through enzymatic digestion. In pancreatitis, fatty acids bind calcium to form chalky deposits."
+      },
+      {
+        "title": "Active recall",
+        "text": "Why can a renal infarct retain ghost outlines while an older cerebral infarct becomes a cavity?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Protein denaturation initially preserves renal architecture. Enzymatic digestion predominates in infarcted brain, removing tissue and leaving a fluid-filled space."
+      }
+    ]
+  },
+  {
+    "id": "s1-bayes",
+    "title": "From a test result to probability",
+    "category": "Step 1 · Biostatistics",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Convert pretest odds with a likelihood ratio.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK557491/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Sensitivity is P(positive | disease). Specificity is P(negative | no disease). LR+ equals sensitivity divided by one minus specificity. LR− equals one minus sensitivity, divided by specificity."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Convert probability p to odds p/(1−p). Multiply by the appropriate likelihood ratio, then convert odds back with odds/(1+odds). Predictive values depend on baseline disease frequency."
+      },
+      {
+        "title": "Active recall",
+        "text": "With pretest probability 10%, sensitivity 90% and specificity 90%, what is the chance of disease after a positive result?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Pretest odds are 1 to 9. LR+ is 9, so post-test odds are 1 to 1 and probability is 50%. Among 1,000 people, 90 true positives and 90 false positives yield the same result."
+      }
+    ]
+  },
+  {
+    "id": "s1-glycolysis",
+    "title": "Glycolysis",
+    "category": "Step 1 · Biochemistry",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Identify the committed step and the fate of NADH.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK482303/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Phosphofructokinase-1 commits fructose 6-phosphate to glycolysis. AMP and fructose 2,6-bisphosphate activate PFK-1. ATP and citrate signal abundant fuel and inhibit it. Each glucose converted to two pyruvates yields two net ATP and two cytosolic NADH."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "In a mature red cell, lactate dehydrogenase regenerates NAD+ by reducing pyruvate. This permits continued oxidation of glyceraldehyde 3-phosphate even though the cell lacks mitochondria."
+      },
+      {
+        "title": "Active recall",
+        "text": "An erythrocyte has low pyruvate kinase activity. Why can hemolysis occur even with abundant oxygen?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "The last ATP-producing reaction is impaired. Red cells cannot use oxidative phosphorylation to compensate. Loss of ATP disrupts membrane ion gradients and reduces deformability, promoting splenic clearance."
+      }
+    ]
+  },
+  {
+    "id": "s1-gng",
+    "title": "Gluconeogenesis",
+    "category": "Step 1 · Biochemistry",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Follow the carbon and the redox state in fasting.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK544346/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Pyruvate carboxylase uses biotin and ATP to form oxaloacetate in mitochondria. Acetyl-CoA activates it. PEP carboxykinase uses GTP to make phosphoenolpyruvate. Fructose 1,6-bisphosphatase and glucose 6-phosphatase bypass the other irreversible glycolytic steps."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Ethanol metabolism raises hepatic NADH. Pyruvate is shifted toward lactate and oxaloacetate toward malate. Both shifts limit glucose synthesis. Skeletal muscle lacks the glucose 6-phosphatase needed to export free glucose."
+      },
+      {
+        "title": "Active recall",
+        "text": "After a prolonged fast and heavy drinking, a patient has hypoglycemia with elevated lactate. Why is the timing important?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "As hepatic glycogen runs low, glucose production relies increasingly on gluconeogenesis. A reduced cytosolic redox state now limits substrate availability precisely when that pathway is most needed."
+      }
+    ]
+  },
+  {
+    "id": "s1-pk",
+    "title": "Pharmacokinetics",
+    "category": "Step 1 · Pharmacology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Choose the parameter that controls the dose or interval.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK557744/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "In linear kinetics, loading dose equals target concentration times apparent volume of distribution divided by bioavailability. Maintenance dose rate equals target average concentration times clearance divided by bioavailability. For a one-compartment model, half-life is 0.693 × Vd / CL."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Volume of distribution relates amount in the body to plasma concentration. Clearance describes the volume of plasma cleared per unit time. With first-order elimination the same fraction disappears per interval. Saturation can make this approximation fail."
+      },
+      {
+        "title": "Active recall",
+        "text": "Renal dysfunction halves total clearance of an IV drug. Vd is unchanged. What happens to loading dose, maintenance infusion and half-life?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Use the same calculated loading dose, halve the maintenance rate and expect twice the half-life. Without a loading dose, reaching the same fraction of the new steady state takes twice as long."
+      }
+    ]
+  },
+  {
+    "id": "s1-pd",
+    "title": "Pharmacodynamics",
+    "category": "Step 1 · Pharmacology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Predict what a partial agonist does in the presence of a full agonist.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK507791/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Affinity describes binding. Intrinsic efficacy describes the ability of a bound drug to activate signaling. EC50 is the concentration giving half the measured maximal effect of that agonist in the system being studied."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "A partial agonist can have high affinity but lower maximal effect. As it displaces a full agonist at the same site, total activation can fall. A neutral competitive antagonist produces no activation on its own."
+      },
+      {
+        "title": "Active recall",
+        "text": "A drug causes modest signaling alone. Adding it to a fixed dose of a full agonist reduces the response. Which property explains both results?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "It has positive but lower efficacy in this tissue. Occupied receptors contribute some signaling in isolation and less signaling than the full agonist they replace. Binding affinity alone cannot explain the response."
+      }
+    ]
+  },
+  {
+    "id": "s1-gastrulation",
+    "title": "Basics of embryology",
+    "category": "Step 1 · Embryology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Map epiblast cells to the three definitive germ layers.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK554394/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "During week three, epiblast cells ingress through the primitive streak. Early cells replace the hypoblast to form definitive endoderm. Later cells spread between the layers as intraembryonic mesoderm. Surface epiblast becomes ectoderm."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Different tissues in one organ can have different origins. Much of the intestinal epithelium is endodermal. Its smooth muscle comes from splanchnic mesoderm. Enteric ganglia arise from migrating neural crest cells of ectodermal origin."
+      },
+      {
+        "title": "Active recall",
+        "text": "A newborn has an aganglionic distal colon with preserved mucosal epithelium. Which embryologic process is implicated?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Abnormal colonization by enteric neural crest cells can leave distal bowel without ganglia. Endodermal epithelial differentiation can proceed despite loss of the neural elements required for relaxation."
+      }
+    ]
+  },
+  {
+    "id": "s1-outflow",
+    "title": "Cardiovascular system embryology",
+    "category": "Step 1 · Embryology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Separate a common arterial trunk from two misconnected great vessels.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK500299/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Cardiac neural crest cells contribute to remodeling of the aortic arches and partitioning of the outflow tract. Disrupted separation can leave one arterial trunk supplying pulmonary, systemic and coronary circulations, often above a ventricular septal defect."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "In complete transposition two arteries are present, but the aorta arises from the right ventricle and the pulmonary artery from the left. The circulations run in parallel, so survival depends on mixing."
+      },
+      {
+        "title": "Active recall",
+        "text": "An infant has one great vessel overriding a ventricular septal defect. Why can tachypnea progress as pulmonary resistance falls?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "With a common trunk, falling resistance favors flow into the pulmonary bed. Increasing pulmonary flow raises pulmonary venous return and ventricular volume load, even though blood mixes at the outflow."
+      }
+    ]
+  },
+  {
+    "id": "s1-limb",
+    "title": "Embryology of limb development",
+    "category": "Step 1 · Embryology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Use the axis of the defect to localize the developmental signal.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK53162/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "The apical ectodermal ridge supplies fibroblast growth factor signals that support underlying mesenchyme and proximodistal outgrowth. Early loss can truncate much of a limb. Later disruption tends to spare proximal structures."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "The posterior zone of polarizing activity produces sonic hedgehog, which patterns the thumb-to-little-finger axis. Separation of digits also requires regression of intervening tissue, a distinct process."
+      },
+      {
+        "title": "Active recall",
+        "text": "A developing limb acquires a second anterior source of sonic hedgehog. Which pattern would be more likely, fused digits or a mirror-image duplication?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "A second positional signal can create a reversed digit pattern. Persistent interdigital tissue better explains soft-tissue syndactyly, while failed ridge signaling primarily limits outgrowth."
+      }
+    ]
+  },
+  {
+    "id": "s1-psgn",
+    "title": "Poststreptococcal glomerulonephritis",
+    "category": "Step 1 · Renal",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Read infection timing, complement and deposit location together.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK587117/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "After a latent period following streptococcal pharyngitis or impetigo, immune deposits and complement activation can inflame glomerular capillaries. Red cells leak into urine and a drop in filtration promotes salt retention and hypertension."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Typical clues include low C3, granular C3 with or without IgG and subepithelial humps on electron microscopy. IgA nephropathy more often causes hematuria during or shortly after a respiratory illness with normal serum complement."
+      },
+      {
+        "title": "Active recall",
+        "text": "A child develops smoky urine, edema and red cell casts three weeks after impetigo. Which antibody is especially helpful in documenting prior exposure?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Anti-DNase B can support a recent streptococcal skin infection. The antistreptolysin O response may be weak after impetigo. Neither antibody alone establishes the renal diagnosis."
+      }
+    ]
+  },
+  {
+    "id": "s1-mpgn",
+    "title": "Membranoproliferative glomerulonephritis",
+    "category": "Step 1 · Renal",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Treat MPGN as a biopsy pattern and then classify the deposits.",
+    "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2887509/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Mesangial expansion, endocapillary proliferation and remodeling of the capillary wall can produce duplicated basement membrane contours on light microscopy. Subendothelial material and cellular interposition contribute to the tram-track appearance."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Immunoglobulin with complement supports immune complex deposition. Strong C3 dominance raises concern for alternative pathway dysregulation, although infection-related disease can also be C3 dominant. Electron microscopy adds deposit location and density."
+      },
+      {
+        "title": "Active recall",
+        "text": "A patient has hematuria, marked proteinuria, persistent low C3 and double contours. Does the light microscopic pattern establish the underlying cause?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "No. Review immunofluorescence and electron microscopy alongside the infection history and complement profile. Similar structural injury can follow different upstream processes, so double contours alone cannot identify an antigen."
+      }
+    ]
+  },
+  {
+    "id": "s1-ans",
+    "title": "Autonomic nervous system",
+    "category": "Step 1 · Pharmacology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Find the synapse before choosing a receptor.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK538516/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "All autonomic preganglionic neurons release acetylcholine onto neuronal nicotinic receptors. Most sympathetic postganglionic neurons release norepinephrine. Parasympathetic postganglionic neurons release acetylcholine onto muscarinic receptors."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Eccrine sweat glands are supplied by sympathetic cholinergic fibers acting mainly at M3 receptors. Adrenal chromaffin cells receive direct preganglionic input and release catecholamines into blood."
+      },
+      {
+        "title": "Active recall",
+        "text": "A drug blocks muscarinic receptors. Why can the patient have both tachycardia and dry skin despite intact sympathetic ganglia?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Loss of cardiac vagal M2 signaling accelerates the sinus node. Blocking M3 at sweat glands impairs sweating. Both effects occur downstream of the intact nicotinic ganglionic synapse."
+      }
+    ]
+  },
+  {
+    "id": "s1-fao",
+    "title": "Fatty acid oxidation",
+    "category": "Step 1 · Biochemistry",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Explain hypoketotic hypoglycemia during a fast.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK556002/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Hepatic beta-oxidation supplies ATP and NADH for gluconeogenesis and acetyl-CoA for ketogenesis. Long-chain acyl groups use the carnitine shuttle. Malonyl-CoA inhibits CPT I in the fed state."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Medium-chain acyl-CoA dehydrogenase deficiency impairs oxidation after fatty acids enter mitochondria. Elevated octanoylcarnitine (C8) and urinary dicarboxylic acids support this diagnosis. A carnitine transport defect has a different acylcarnitine profile."
+      },
+      {
+        "title": "Active recall",
+        "text": "A toddler becomes lethargic after poor intake during illness. Glucose is low, free fatty acids are high and ketones are unexpectedly low. Which step is failing?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Adipose mobilization is occurring. Hepatic use of fatty acids is impaired, limiting both ketone production and the energy needed to maintain glucose. Excess insulin would usually suppress release of free fatty acids."
+      }
+    ]
+  },
+  {
+    "id": "s1-oxphos",
+    "title": "Oxidative phosphorylation",
+    "category": "Step 1 · Biochemistry",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Predict oxygen consumption from proton movement.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK553192/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Complexes I, III and IV pump protons across the inner mitochondrial membrane. Complex II delivers electrons to coenzyme Q without pumping protons. Oxygen accepts electrons at complex IV. Proton return through ATP synthase powers phosphorylation of ADP."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "A proton leak dissipates the gradient as heat. With fuel and oxygen available, respiration can accelerate while ATP yield falls. Blocking ATP synthase instead builds backpressure and slows electron transfer in coupled mitochondria."
+      },
+      {
+        "title": "Active recall",
+        "text": "Isolated mitochondria have abundant ADP and substrate. Oxygen consumption rises while the membrane potential falls. Which change fits?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Increased proton permeability lets charge return to the matrix without driving ATP synthase. Less resistance to electron transport increases oxygen use, while less energy is captured per oxygen consumed."
+      }
+    ]
+  },
+  {
+    "id": "s1-complement",
+    "title": "Complement deficiencies",
+    "category": "Step 1 · Immunology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Localize the missing component using functional tests.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK557581/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Classical and alternative pathways converge on C3 cleavage. C3b promotes opsonization. C5a recruits inflammatory cells. C5b initiates assembly of the C5b–9 membrane attack complex, particularly important against Neisseria."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "CH50 tests classical through terminal function. AH50 tests alternative through terminal function. An isolated low CH50 suggests an early classical defect. Both can fall with a shared component defect or substantial complement consumption."
+      },
+      {
+        "title": "Active recall",
+        "text": "An adolescent has recurrent meningococcal disease, undetectable CH50 and AH50, and normal C3 concentration. Which components merit particular attention?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "A deficiency of C5 through C9 fits both the pathogen and the shared functional failure. A normal concentration does not guarantee normal function. Individual component assays can distinguish the possibilities."
+      }
+    ]
+  },
+  {
+    "id": "s1-ppp",
+    "title": "Pentose phosphate pathway",
+    "category": "Step 1 · Biochemistry",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Separate a need for ribose from a need for reducing equivalents.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK551687/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "The oxidative branch converts glucose 6-phosphate to ribulose 5-phosphate, producing NADPH and carbon dioxide. NADPH supports reductive synthesis and glutathione recycling. This branch does not directly generate ATP."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "The reversible nonoxidative branch exchanges sugar fragments with glycolysis. Transketolase transfers two-carbon units using thiamine pyrophosphate. Transaldolase transfers three-carbon units."
+      },
+      {
+        "title": "Active recall",
+        "text": "A rapidly dividing cell needs more ribose 5-phosphate than NADPH. Can it meet the extra nucleotide demand without proportionally increasing oxidative flux?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Yes. Running the nonoxidative reactions from fructose 6-phosphate and glyceraldehyde 3-phosphate toward pentose phosphates supplies ribose without obligate NADPH production."
+      }
+    ]
+  },
+  {
+    "id": "s1-mtdna",
+    "title": "Mitochondrial inheritance",
+    "category": "Step 1 · Genetics",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Distinguish maternal transmission from uniform expression.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK1224/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "A pathogenic mitochondrial DNA variant is typically inherited from the mother. Heteroplasmy means variant and normal mitochondrial genomes coexist. The proportion passed to each oocyte can vary widely through the mitochondrial bottleneck."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "A tissue can fail when the fraction of altered genomes exceeds its functional threshold. Energy demand and variant burden vary across organs. Many mitochondrial proteins are encoded in the nucleus and can follow Mendelian inheritance."
+      },
+      {
+        "title": "Active recall",
+        "text": "A mother with mild hearing loss has one child with severe muscle disease and another with no apparent symptoms. Both carry her mitochondrial variant. How can this happen?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Differences in inherited variant fraction and subsequent tissue segregation can place muscle above the functional threshold in one child and below it in another. Presence of the variant alone does not predict severity."
+      }
+    ]
+  },
+  {
+    "id": "s1-nephrosis",
+    "title": "Nephrotic syndrome",
+    "category": "Step 1 · Renal",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Link urinary protein loss to systemic findings.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK470444/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Damage to the glomerular filtration barrier permits marked protein loss. Hypoalbuminemia lowers plasma oncotic pressure. Primary renal sodium retention or compensatory sodium retention after reduced effective filling can further expand interstitial fluid."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Edema also occurs in nephritic disease. Heavy proteinuria, lipiduria and oval fat bodies favor a nephrotic pattern. Dysmorphic red cells and red cell casts point toward glomerular inflammation. Mixed presentations occur."
+      },
+      {
+        "title": "Active recall",
+        "text": "An adult with membranous nephropathy develops renal vein thrombosis. Which imbalance links the two findings?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Urinary loss of anticoagulant proteins such as antithrombin, increased hepatic production of procoagulants and altered platelet function can shift hemostasis toward thrombosis. Edema alone does not explain this risk."
+      }
+    ]
+  },
+  {
+    "id": "s1-arches",
+    "title": "Pharyngeal arches and pouches",
+    "category": "Step 1 · Embryology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Distinguish a motor nerve association from a pouch derivative.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK538487/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "The first arch contributes muscles of mastication supplied by V3. The second supplies facial expression muscles through VII. The third contributes stylopharyngeus through IX. The fourth and sixth associate with superior and recurrent laryngeal branches of X, respectively."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Endodermal pouches form different structures. Thymus and inferior parathyroids originate in the third pouch. Superior parathyroids arise from the fourth. Descent with the thymus accounts for the longer journey of the inferior glands."
+      },
+      {
+        "title": "Active recall",
+        "text": "A small focus of functioning parathyroid tissue is found beside the thymus in the anterior mediastinum. Which pouch most likely supplied it?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "The third pouch. Its dorsal wing gives rise to the inferior parathyroid and its ventral wing to the thymus. Incomplete separation can carry parathyroid tissue farther down with the thymus."
+      }
+    ]
+  },
+  {
+    "id": "s1-lysosome",
+    "title": "Lysosomal storage diseases",
+    "category": "Step 1 · Biochemistry",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Separate failure to deliver enzymes from a single enzyme defect.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK576370/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "In the Golgi, N-acetylglucosamine-1-phosphotransferase initiates tagging of many lysosomal hydrolases. Subsequent processing exposes mannose 6-phosphate, allowing receptors to sort the enzymes toward endosomes and lysosomes."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "In mucolipidosis II, failed tagging sends multiple enzymes into extracellular fluid. Intracellular breakdown of several substrates suffers. A single hydrolase deficiency generally produces a narrower substrate accumulation pattern."
+      },
+      {
+        "title": "Active recall",
+        "text": "An infant has coarse facial features, restricted joints and inclusion bodies in fibroblasts. Several lysosomal enzyme activities are high in plasma. Why is intracellular digestion still poor?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "The enzymes are synthesized but misdirected. Their high extracellular activity is a clue to defective trafficking. The relevant substrates accumulate inside lysosomes where those enzymes are deficient."
+      }
+    ]
+  },
+  {
+    "id": "s1-pft",
+    "title": "Pulmonary function tests",
+    "category": "Step 1 · Pulmonology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Read the ratio before interpreting a low forced vital capacity.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK482339/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "FEV1 measures the volume exhaled in the first second of forced expiration. FVC measures the total forced exhaled volume. A ratio below the lower limit of normal supports airflow obstruction. A total lung capacity below the lower limit confirms restriction."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Spirometry cannot directly measure residual volume, so it cannot determine TLC on its own. In severe obstruction, trapped gas raises residual volume and may reduce FVC even when TLC is normal or high."
+      },
+      {
+        "title": "Active recall",
+        "text": "A patient has a low FEV1/FVC ratio and low FVC. Plethysmography shows high residual volume and elevated TLC. Does the low FVC prove a mixed defect?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "No. Air trapping leaves less gas available for forced expiration. Elevated TLC argues against a restrictive defect. A true mixed ventilatory defect requires both obstruction and a reduced TLC."
+      }
+    ]
+  },
+  {
+    "id": "s1-coag",
+    "title": "Coagulation cascade",
+    "category": "Step 1 · Hematology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Use a mixing study to investigate a prolonged clotting time.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK482253/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "PT probes tissue factor–factor VII and common pathway activity. aPTT probes the contact-activated pathway, including factors VIII, IX, XI and XII, and the common pathway. Both tests end with fibrin formation."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Mixing patient plasma with normal plasma supplies missing factors. Correction suggests a deficiency. Persistent prolongation suggests an inhibitor or interfering anticoagulant. A time-dependent factor VIII inhibitor may only become evident after incubation."
+      },
+      {
+        "title": "Active recall",
+        "text": "A patient with new soft-tissue bleeding has normal PT and prolonged aPTT. A mix corrects immediately but becomes prolonged after incubation. Why repeat the test after waiting?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "An inhibitor can progressively neutralize the factor VIII supplied by normal plasma. Delayed loss of correction with bleeding suggests acquired hemophilia A, which requires specific factor and inhibitor assays for confirmation."
+      }
+    ]
+  },
+  {
+    "id": "s1-nmj",
+    "title": "Neuromuscular junction",
+    "category": "Step 1 · Neurology",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Identify which side of the synapse limits muscle activation.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK470413/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Presynaptic depolarization opens voltage-gated calcium channels and triggers acetylcholine release. Postsynaptic nicotinic channels generate an end-plate potential. Once threshold is reached, voltage-gated sodium channels initiate a muscle action potential."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Myasthenia gravis often reduces effective postsynaptic receptor function and causes fatigable ocular weakness. Lambert-Eaton syndrome reduces presynaptic calcium entry and transmitter release. Autonomic symptoms and depressed reflexes favor the latter."
+      },
+      {
+        "title": "Active recall",
+        "text": "A patient has dry mouth, proximal leg weakness and a knee reflex that briefly improves after sustained contraction. What accumulates during repeated stimulation?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Residual calcium builds up in the presynaptic terminal, increasing release probability. More acetylcholine temporarily brings additional end plates to threshold, explaining postexercise facilitation."
+      }
+    ]
+  },
+  {
+    "id": "s1-repair",
+    "title": "DNA repair",
+    "category": "Step 1 · Genetics",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Identify the lesion before naming the repair pathway.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK560563/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Nucleotide excision repair removes a short segment around a bulky helix-distorting lesion such as a UV-induced pyrimidine dimer. Base excision repair begins with a glycosylase that recognizes a damaged base and removes it from the sugar."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Mismatch repair corrects replication errors that escape proofreading, including short insertion or deletion loops in repetitive DNA. Loss of this function can produce microsatellite instability in a tumor."
+      },
+      {
+        "title": "Active recall",
+        "text": "A young adult has colorectal cancer with variable lengths of short tandem repeats in tumor DNA compared with normal tissue. Which repair failure best explains the result?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Defective mismatch repair allows replication slippage errors to accumulate. This finding can occur in Lynch syndrome or sporadically. The tumor phenotype alone does not prove a germline defect."
+      }
+    ]
+  },
+  {
+    "id": "s1-diuresis",
+    "title": "Loop and thiazide diuretics",
+    "category": "Step 1 · Renal",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Connect the site of sodium transport to urinary calcium.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK557838/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "In the thick ascending limb, NKCC2 brings sodium, potassium and chloride into the cell. Potassium recycling contributes to a lumen-positive voltage favoring paracellular calcium and magnesium reabsorption. Loop diuretics reduce that gradient."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "Thiazides inhibit NCC in the distal convoluted tubule. Lower intracellular sodium favors basolateral sodium-calcium exchange. Mild volume contraction also increases proximal calcium reabsorption. The net effect is usually lower urinary calcium."
+      },
+      {
+        "title": "Active recall",
+        "text": "An inherited salt-wasting disorder presents with hypokalemic metabolic alkalosis, low magnesium and hypocalciuria. Which class best mimics the transport defect?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Thiazides. The pattern suggests Gitelman syndrome affecting NCC. Increased distal sodium delivery and secondary aldosterone promote potassium and hydrogen loss. Low urinary calcium favors a distal convoluted tubule defect."
+      }
+    ]
+  },
+  {
+    "id": "s1-pku",
+    "title": "Phenylketonuria",
+    "category": "Step 1 · Biochemistry",
+    "exams": [
+      "step1"
+    ],
+    "summary": "Trace the effects of phenylalanine hydroxylase and its cofactor.",
+    "source": "https://www.ncbi.nlm.nih.gov/books/NBK535378/",
+    "sections": [
+      {
+        "title": "Mechanism",
+        "text": "Phenylalanine hydroxylase uses tetrahydrobiopterin (BH4) to convert phenylalanine to tyrosine. Reduced activity raises phenylalanine and makes tyrosine conditionally essential. High phenylalanine interferes with entry of other large neutral amino acids into the brain."
+      },
+      {
+        "title": "How to distinguish it",
+        "text": "BH4 is also required by tyrosine and tryptophan hydroxylases. A defect in cofactor synthesis or recycling can compromise catecholamine and serotonin production alongside phenylalanine metabolism."
+      },
+      {
+        "title": "Active recall",
+        "text": "An infant with hyperphenylalaninemia has persistent neurologic abnormalities despite early normalization of plasma phenylalanine. Why investigate a cofactor disorder?"
+      },
+      {
+        "title": "Reasoning",
+        "text": "Lowering phenylalanine alone cannot restore BH4-dependent neurotransmitter synthesis. A shared cofactor defect can impair several hydroxylation reactions, which explains the wider biochemical phenotype."
+      }
+    ]
+  },
+  {
+    "id": "step2-map",
+    "title": "Step 2 CK roadmap",
+    "category": "Exam strategy",
+    "exams": [
+      "step2ck"
+    ],
+    "summary": "Build a repeatable clinical reasoning sequence.",
+    "source": "https://www.usmle.org/prepare-your-exam",
+    "sections": [
+      {
+        "title": "Name the decision",
+        "text": "Identify whether the item asks for diagnosis, the next test, immediate action, prevention or follow-up. Put the task in your own words before reading the choices."
+      },
+      {
+        "title": "Season the differential with context",
+        "text": "Organize the vignette by time course, setting and stability. Identify the single finding that would change your leading option and verify whether it appears in the stem."
+      },
+      {
+        "title": "Close the loop",
+        "text": "For a miss, write a one-line reason the distractor was plausible and a second line naming the fact that separates it from the intended option. Revisit the contrast in your next mixed session."
+      }
+    ]
+  },
+  {
+    "id": "step3-map",
+    "title": "Step 3 and CCS roadmap",
+    "category": "Exam strategy",
+    "exams": [
+      "step3"
+    ],
+    "summary": "Prepare for question blocks and case simulations.",
+    "source": "https://www.usmle.org/step-exams/step-3",
+    "sections": [
+      {
+        "title": "Plan both formats",
+        "text": "Split your sessions between question review and hands-on practice in the official computer-based case simulation. Keep a record of decisions you missed and navigation errors separately."
+      },
+      {
+        "title": "Keep track of case state",
+        "text": "When practicing CCS, record presenting priorities, what information changed your assessment, the simulated time and the follow-up plan. Reassess after each change in the case."
+      },
+      {
+        "title": "Review the sequence",
+        "text": "After a practice case, reconstruct the earliest useful action, the point where new information arrived, what you monitored and when you could stop. Practice that sequence again."
+      }
+    ]
+  },
+  {
+    "id": "block-review",
+    "title": "Review a question block",
+    "category": "Exam strategy",
+    "exams": [
+      "step1",
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Turn a block of questions into a short follow-up plan.",
+    "source": "https://www.usmle.org/prepare-your-exam",
+    "sections": [
+      {
+        "title": "First pass",
+        "text": "Mark each miss and each uncertain correct response. Before reading the explanation, write what you thought the question was asking and the clue you used."
+      },
+      {
+        "title": "Build one contrast",
+        "text": "Summarize the mechanism or decision in one sentence. Contrast your choice with the correct one using the smallest meaningful difference. Keep one prompt per concept."
+      },
+      {
+        "title": "Select the next session",
+        "text": "Review your largest recurring gap first. Combine a focused review with a mixed block later in the week, then compare mistakes by category."
+      }
+    ]
+  },
+  {
+    "id": "cardiovascular-flow",
+    "title": "Cardiovascular flow and pressure",
+    "category": "Cardiovascular",
+    "exams": [
+      "step1",
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Trace circulation and relate pressures to flow.",
+    "source": "https://openstax.org/details/books/anatomy-and-physiology-2e",
+    "sections": [
+      {
+        "title": "Orientation",
+        "text": "Follow blood from the right atrium through the tricuspid valve and right ventricle to the lungs. Return through the pulmonary veins to the left atrium, across the mitral valve, and through the left ventricle to the aorta."
+      },
+      {
+        "title": "Pressure and valves",
+        "text": "Label the upstream and downstream chamber for each valve. In a pressure tracing, use the pressure difference to decide when the valve opens or closes. Draw a valve diagram next to the tracing."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "Sketch both circulations from memory. On a second sketch label where venous return, ventricular filling and resistance enter the model. Explain the difference between pressure, flow and volume."
+      }
+    ]
+  },
+  {
+    "id": "respiration-map",
+    "title": "Ventilation, perfusion and gas exchange",
+    "category": "Pulmonary",
+    "exams": [
+      "step1",
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Separate airway movement, blood flow and transfer.",
+    "source": "https://openstax.org/details/books/anatomy-and-physiology-2e",
+    "sections": [
+      {
+        "title": "Follow the gas",
+        "text": "Track gas from the conducting airways to the alveoli, across the alveolar-capillary barrier and into the pulmonary circulation. A disturbance at each segment changes a different part of the process."
+      },
+      {
+        "title": "Organize the variables",
+        "text": "Keep alveolar ventilation, perfusion and diffusion conceptually separate. Use a two-column sketch to compare an alveolus with low ventilation and an alveolus with low perfusion."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "Draw a simplified lung unit. Label airway, alveolus and capillary, then point to the part involved in each mechanism you reviewed."
+      }
+    ]
+  },
+  {
+    "id": "nephron-map",
+    "title": "Nephron and acid–base map",
+    "category": "Renal",
+    "exams": [
+      "step1",
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Trace filtration, tubular transport and compensation.",
+    "source": "https://openstax.org/details/books/anatomy-and-physiology-2e",
+    "sections": [
+      {
+        "title": "Follow the filtrate",
+        "text": "Begin at the glomerulus and trace filtrate through proximal tubule, loop of Henle, distal tubule and collecting duct. Label reabsorption and secretion relative to the tubular lumen."
+      },
+      {
+        "title": "Separate processes",
+        "text": "Distinguish filtration across the glomerular barrier, tubular handling and the final contents of urine. Keep acid–base variables in a separate diagram so you can reason about the primary change and its compensation."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "Draw the nephron without a reference. For each segment name one process and predict the direction of movement between lumen, interstitium and blood."
+      }
+    ]
+  },
+  {
+    "id": "neuro-localize",
+    "title": "Neuroanatomy localization",
+    "category": "Neurology",
+    "exams": [
+      "step1",
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Compare central pathways and peripheral patterns.",
+    "source": "https://openstax.org/details/books/anatomy-and-physiology-2e",
+    "sections": [
+      {
+        "title": "Name the pathway",
+        "text": "Separate sensory modality, motor output and coordination. Trace the relevant pathway through peripheral nerve, cord or brainstem, and cortex as appropriate."
+      },
+      {
+        "title": "Keep laterality visible",
+        "text": "Mark where the pathway crosses. Look at the location of the suspected disruption relative to that crossing before deciding which side should be affected."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "Make two columns for upstream and downstream of the crossing. Give an example from your own notes for each column, and explain which findings distinguish the two."
+      }
+    ]
+  },
+  {
+    "id": "endocrine-feedback",
+    "title": "Endocrine feedback loops",
+    "category": "Endocrine",
+    "exams": [
+      "step1",
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Reason from hormone source through target and feedback.",
+    "source": "https://openstax.org/details/books/anatomy-and-physiology-2e",
+    "sections": [
+      {
+        "title": "Draw the axis",
+        "text": "For a multi-level axis, draw the upstream signal, endocrine gland and target. Add the feedback arrow before trying to interpret a laboratory pattern."
+      },
+      {
+        "title": "Compare levels",
+        "text": "Work through changes at the gland and upstream regulator separately. Predict the direction of the axes in your diagram rather than treating each laboratory value as independent."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "Hide the labels in one axis. Rebuild the arrows from memory and identify which measurement is downstream and which reflects upstream regulation."
+      }
+    ]
+  },
+  {
+    "id": "gi-route",
+    "title": "GI blood flow and absorption",
+    "category": "Gastrointestinal",
+    "exams": [
+      "step1",
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Trace food, absorbed nutrients, bile and portal blood.",
+    "source": "https://openstax.org/details/books/anatomy-and-physiology-2e",
+    "sections": [
+      {
+        "title": "Separate routes",
+        "text": "On a single sketch, draw the lumen, enterocytes, portal circulation and lymphatic pathway. Trace movement one compartment at a time."
+      },
+      {
+        "title": "Match structure and function",
+        "text": "Locate the liver, gallbladder and pancreas on the sketch. For each organ, describe how its output enters a digestive or circulatory route."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "Explain where digestion and absorption occur in a meal. After reading, hide the diagram and redraw the distinct routes."
+      }
+    ]
+  },
+  {
+    "id": "immune-compare",
+    "title": "Immune response map",
+    "category": "Immunology",
+    "exams": [
+      "step1",
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Compare innate and adaptive response, recognition and memory.",
+    "source": "https://openstax.org/details/books/anatomy-and-physiology-2e",
+    "sections": [
+      {
+        "title": "Organize by task",
+        "text": "Sort cells and molecules by recognition, signaling, killing, antibody production and memory. Draw arrows between the steps that depend on one another."
+      },
+      {
+        "title": "Track location and time",
+        "text": "Consider where an antigen is encountered and where a response develops. Compare a first exposure and a repeat exposure in a small time-line exercise."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "Rebuild your diagram from memory and explain the difference between an effector function and a memory function."
+      }
+    ]
+  },
+  {
+    "id": "hematology-framework",
+    "title": "Blood, oxygen transport and hemostasis",
+    "category": "Hematology",
+    "exams": [
+      "step1",
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Organize red cells, platelets and coagulation in one map.",
+    "source": "https://openstax.org/details/books/anatomy-and-physiology-2e",
+    "sections": [
+      {
+        "title": "Distinguish roles",
+        "text": "Draw separate columns for red cells, platelets and plasma proteins. Label oxygen transport, primary platelet plug formation and fibrin stabilization."
+      },
+      {
+        "title": "Read patterns together",
+        "text": "When reviewing a vignette, list the clinical context, the laboratory pattern and the explanatory mechanism on separate lines. Link each clue to your map."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "From memory, explain which part of the map you would inspect first for a question about oxygen carriage, bruising or clot formation."
+      }
+    ]
+  },
+  {
+    "id": "msk-layer",
+    "title": "Musculoskeletal anatomy by layers",
+    "category": "Musculoskeletal",
+    "exams": [
+      "step1",
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Organize movement, joints and innervation.",
+    "source": "https://openstax.org/details/books/anatomy-and-physiology-2e",
+    "sections": [
+      {
+        "title": "Trace force",
+        "text": "Start at a joint, define the motion, and follow the structures from muscle through tendon to bone. Compare muscles that produce similar movement but have different innervation."
+      },
+      {
+        "title": "Localize deficits",
+        "text": "Build a table of movement, named nerve, sensory territory and relevant landmark. Use it to compare alternative levels of injury in practice vignettes."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "Pick a movement and answer it in both directions: from muscle to motion, and from absent motion back to possible structures."
+      }
+    ]
+  },
+  {
+    "id": "reproductive-feedback",
+    "title": "Reproductive physiology map",
+    "category": "Reproductive",
+    "exams": [
+      "step1",
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Connect feedback, cycle phases and target tissues.",
+    "source": "https://openstax.org/details/books/anatomy-and-physiology-2e",
+    "sections": [
+      {
+        "title": "Draw parallel timelines",
+        "text": "Draw hormone signals in one row and ovarian or uterine events on separate rows. Align the events by sequence and label where feedback acts."
+      },
+      {
+        "title": "Compare settings",
+        "text": "When reviewing a question, first classify the physiological setting. Use the timing and the relevant organ to narrow which part of the diagram the question addresses."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "Reconstruct the diagram without reading. Identify the input, target and observable event for three transitions."
+      }
+    ]
+  },
+  {
+    "id": "stats-2x2",
+    "title": "Biostatistics with a 2 × 2 table",
+    "category": "Biostatistics",
+    "exams": [
+      "step1",
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Keep denominators visible in diagnostic test questions.",
+    "source": "https://www.usmle.org/prepare-your-exam",
+    "sections": [
+      {
+        "title": "Label rows and columns",
+        "text": "Use test result for one axis and disease status for the other. Put true positives, false positives, true negatives and false negatives into the resulting cells."
+      },
+      {
+        "title": "Read the denominator first",
+        "text": "Sensitivity conditions on disease present. Specificity conditions on disease absent. Predictive values condition on the observed test result. Rebuild the denominators from the table."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "Draw a new table from memory. Change the number of people with disease while keeping test performance fixed, then compare what happens to the predictive values."
+      }
+    ]
+  },
+  {
+    "id": "stats-study-types",
+    "title": "Study designs and interpretation",
+    "category": "Biostatistics",
+    "exams": [
+      "step1",
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Separate design, effect estimates and uncertainty.",
+    "source": "https://www.usmle.org/prepare-your-exam",
+    "sections": [
+      {
+        "title": "Ask how participants entered",
+        "text": "Identify whether selection started with exposure, outcome or a sampling frame. Record whether the investigator assigned a treatment and when outcome information was measured."
+      },
+      {
+        "title": "Read estimates with their scale",
+        "text": "Write down the measure and its comparison group before interpreting it. Find the confidence interval and ask which effects remain compatible with the observed data."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "Take one practice abstract and annotate population, exposure or assignment, outcome, time and the strongest possible source of bias."
+      }
+    ]
+  },
+  {
+    "id": "safety-handoffs",
+    "title": "Patient safety and handoffs",
+    "category": "Clinical reasoning",
+    "exams": [
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Distinguish immediate actions from system improvements.",
+    "source": "https://www.usmle.org/prepare-your-exam",
+    "sections": [
+      {
+        "title": "Track handoff information",
+        "text": "In a learning case, summarize active issues, relevant background, what was done, the next decision and the trigger for reassessment. Keep the handoff short enough to use on the next step."
+      },
+      {
+        "title": "Build the timeline",
+        "text": "In a safety scenario, reconstruct events before assigning causes. Distinguish the first response to risk from the work needed later to improve the process."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "Rewrite one case summary as a handoff. Verify that a colleague would know what to do if the patient’s state changed."
+      }
+    ]
+  },
+  {
+    "id": "communication-ethics",
+    "title": "Communication and ethics reasoning",
+    "category": "Clinical reasoning",
+    "exams": [
+      "step1",
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Structure conversations in exam scenarios.",
+    "source": "https://www.usmle.org/prepare-your-exam",
+    "sections": [
+      {
+        "title": "Clarify the task",
+        "text": "Identify the decision, the participants and whose preferences need to be understood. Look for missing facts before judging whether the scenario is about understanding, capacity, disclosure or follow-up."
+      },
+      {
+        "title": "Use a clear sequence",
+        "text": "Practice acknowledging the concern, asking an open question, summarizing the response and checking understanding. Add a concrete next step when the scenario calls for one."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "Take a practice scenario and rewrite the opening sentence to name the patient’s concern in neutral language. Write a follow-up question that could change your understanding."
+      }
+    ]
+  },
+  {
+    "id": "prevention-map",
+    "title": "Prevention and follow-up",
+    "category": "Clinical reasoning",
+    "exams": [
+      "step2ck",
+      "step3"
+    ],
+    "summary": "Separate screening, diagnosis, surveillance and monitoring.",
+    "source": "https://www.usmle.org/prepare-your-exam",
+    "sections": [
+      {
+        "title": "Identify the purpose",
+        "text": "Determine whether the person has symptoms, a known diagnosis, a prior finding that needs surveillance, or a risk factor that prompts prevention. Keep these purposes distinct as you read choices."
+      },
+      {
+        "title": "Find the relevant context",
+        "text": "Check age, risk, previous testing and timeline. Use current official study references for changing recommendations rather than memorizing a threshold from an undated note."
+      },
+      {
+        "title": "Retrieval checkpoint",
+        "text": "Compare two scenarios involving the same test for different purposes. Explain how the purpose changes what information you need."
+      }
+    ]
+  }
+]
