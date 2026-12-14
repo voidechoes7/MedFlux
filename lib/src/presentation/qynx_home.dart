@@ -60,7 +60,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   int get _blockSize => _pool == 'unused' ? _size.clamp(0, _availableQuestions).toInt() : _size;
   String _mode = 'tutor';
   String _pool = 'unused';
-  Set<String> _difficulties = {};
+  final Set<String> _difficulties = {};
   String? _linkCode;
   String? _pendingKey;
   String? _pendingFingerprint;
