@@ -46,16 +46,19 @@ test('an old client request reads its own cache under a newer worker',async()=>{
 test('Home Screen navigations bypass HTTP cache, including update query strings',async()=>{
  const f=fixture();await f.fetch('/?qynx-update='+revision);assert.equal(f.network[0].options.cache,'no-store');
 });
-test('an installed shell opens the public guide and renderer after losing connectivity',async()=>{
+test('an installed shell opens the public app and renderer without private data after losing connectivity',async()=>{
  const f=fixture({active:false,offline:true});
  await f.event('install');
  for(const path of ['/', '/canvaskit/chromium/canvaskit.wasm',
    '/qynx-builds/'+revision+'/main.dart.js?v='+revision,
-   '/qynx-builds/'+revision+'/assets/assets/study/guide.json',
-   '/qynx-builds/'+revision+'/assets/assets/study/reference/index.bin',
-   '/qynx-builds/'+revision+'/assets/assets/study/reference/part-15.bin']) {
+   '/qynx-builds/'+revision+'/assets/AssetManifest.bin',
+   '/qynx-builds/'+revision+'/assets/assets/branding/medflux_icon.jpg']) {
    assert.equal(await (await f.fetch(path)).text(),'cached:'+path);
  }
- assert.equal(await f.fetch('/v1/blocks'),undefined);
+ for(const path of ['/v1/blocks','/v1/reading/catalog','/v1/reading/a123']) {
+   assert.equal(await f.fetch(path),undefined);
+ }
+ for(const entries of f.cachesByName.values())
+   for(const url of entries.keys()) assert.doesNotMatch(url,/assets\/study|\.mfl|\/v1\//);
  assert.deepEqual(f.network.map(({url})=>url),['https://qynx.test/']);
 });

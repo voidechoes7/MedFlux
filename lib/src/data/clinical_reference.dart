@@ -208,7 +208,8 @@ class BoardLibrary {
   final _locations = <String, (int, int, String)>{};
   final Map<String, dynamic> _items;
 
-  late final _byTopic = reverseItems(_items);
+  // A remote item describes one question only. Fetch the entire topic separately.
+  late final _byTopic = online ? <String, List<int>>{} : reverseItems(_items);
   List<int> forTopic(String id) => _byTopic[id] ?? const <int>[];
 
   ItemContext? forItem(Object? id) {

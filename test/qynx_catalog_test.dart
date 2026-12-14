@@ -1,7 +1,40 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+import 'package:qynx_qbank/src/data/clinical_reference.dart';
+import 'package:qynx_qbank/src/data/qynx_api.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qynx_qbank/src/domain/qynx_catalog.dart';
 
+class _ReadingApi implements QynxApi {
+  final calls = <String>[];
+  @override
+  Future<Uint8List> readingEntry(String key) async {
+    calls.add(key);
+    final entries = <String,Object>{
+      'catalog': {'date':'fixture','sources':['Sample'],'paths':[],
+        'articles':{'42':['Sample topic',0,[],1]}, 'counts':{'42':12}},
+      'q7': [20,1,['42']],
+      'a42': [['Section','Example']],
+      't42': List.generate(12,(i)=>i+1),
+    };
+    return Uint8List.fromList(gzip.encode(utf8.encode(jsonEncode(entries[key]!))));
+  }
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  test('opening an article from one question loads all linked questions once', () async {
+    final api = _ReadingApi();
+    final book = (await BoardLibrary.open('fixture',api,7))!;
+    expect(book.forItem(7)!.links,['42']);
+    await book.article(book.byId['42']!);
+    expect(book.forTopic('42'),List.generate(12,(i)=>i+1));
+    await book.linkedIds('42');
+    expect(api.calls,['catalog','q7','a42','t42']);
+  });
   test('Biostatistics scopes systems to four real groups and 121 questions', () {
     final catalog = QynxCatalog({
       'systems': [
