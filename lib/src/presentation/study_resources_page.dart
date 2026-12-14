@@ -259,10 +259,6 @@ const _library = <_Resource>[
     'https://www.usmle.org/exam-resources/step-2-ck-materials/step-2-ck-content-outline-specifications'),
   ('Step 3 materials and CCS practice', 'USMLE · Step 3',
     'https://www.usmle.org/step-exams/step-3'),
-  ('Anatomy and Physiology 2e', 'OpenStax · Foundations',
-    'https://openstax.org/details/books/anatomy-and-physiology-2e'),
-  ('Medical literature', 'PubMed · National Library of Medicine',
-    'https://pubmed.ncbi.nlm.nih.gov/'),
 ];
 
 const _anatomy = <_Resource>[

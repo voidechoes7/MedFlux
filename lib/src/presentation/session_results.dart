@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:qynx_qbank/src/presentation/block_difficulty.dart';
 import 'package:flutter/services.dart';
 import 'package:qynx_qbank/src/presentation/qynx_design.dart';
 
@@ -11,11 +10,10 @@ String studyDuration(int seconds) {
 /// Results are derived exclusively from the finished, account-scoped response.
 class SessionResults extends StatefulWidget {
   const SessionResults({required this.block,required this.onReview,
-    required this.onRetry,this.ratings,super.key});
+    required this.onRetry,super.key});
   final Map<String,dynamic> block;
   final void Function(List<int> positions) onReview;
   final VoidCallback onRetry;
-  final BlockDifficulty? ratings;
   @override State<SessionResults> createState()=>_SessionResultsState();
 }
 
@@ -87,18 +85,6 @@ class _SessionResultsState extends State<SessionResults> {
         FilledButton.icon(onPressed:()=>_review(rows),icon:const Icon(Icons.menu_book_outlined),label:const Text('Review all questions')),
         const SizedBox(height:9),
         OutlinedButton.icon(onPressed:bad.isEmpty?null:()=>_review(bad),icon:const Icon(Icons.rule_rounded),label:Text('Review incorrect ($incorrect)')),
-        if (widget.ratings case final BlockDifficulty ratings)
-          ListenableBuilder(listenable: ratings, builder: (context, _) {
-            final hard = ratings.difficult(rows.map((r) => r['position']).whereType<int>());
-            if (hard.isEmpty) return const SizedBox.shrink();
-            return Padding(padding: const EdgeInsets.only(top: 9),
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.bolt_outlined),
-                onPressed: () => widget.onReview(hard),
-                label: Text('Review my 4–5 ratings (${hard.length})'),
-              ),
-            );
-          }),
         const SizedBox(height:22),
         Text('Performance by discipline',style:Theme.of(context).textTheme.titleMedium),
         const SizedBox(height:10),
