@@ -1,3 +1,4 @@
+import 'package:qynx_qbank/src/presentation/error_card.dart';
 import 'package:flutter/material.dart';
 import 'package:qynx_qbank/src/data/anki_export.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
@@ -133,8 +134,9 @@ class _StudyResourcesPageState extends State<StudyResourcesPage> {
     icon:const Icon(Icons.menu_book_outlined),
     label:Text(card['source_id']==null?'Read source':'Read source · Q${card["source_id"]}'));
 
+  String _topic = 'All topics';
   Widget _flashcards() {
-    final cards = _deck.where((card) => card['exam'] == _exam.name).toList();
+    final cards = _deck.where((card) => card['exam'] == _exam.name && (_topic=='All topics'||topicOf(card['back'])==_topic)).toList()..sort((a,b)=>_due(a).compareTo(_due(b)));
     final now = DateTime.now();
     final due = cards.where((card) => !_due(card).isAfter(now)).toList();
     final upcoming = cards.where((card) {
@@ -145,9 +147,14 @@ class _StudyResourcesPageState extends State<StudyResourcesPage> {
     return ListView(padding: const EdgeInsets.all(18), children: [
       StudyLibraryExamPicker(selected: _exam, onChanged: (exam) => setState(() {
         _exam = exam;
+        _topic = 'All topics';
         _revealed = null;
       })),
       const SizedBox(height: 14),
+      DropdownButton<String>(isExpanded:true,value:_topic,
+        items:[for(final t in ['All topics',...topics.keys])
+          DropdownMenuItem(value:t,child:Text(t))],
+        onChanged:(v)=>setState((){_topic=v!;_revealed=null;})),
       Wrap(spacing: 12, runSpacing: 8, children: [
         FilledButton.icon(onPressed: _working ? null : () => _edit(),
           icon: const Icon(Icons.add), label: const Text('New flashcard')),

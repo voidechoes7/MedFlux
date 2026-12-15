@@ -1,3 +1,5 @@
+import 'package:qynx_qbank/src/presentation/error_card.dart';
+import 'package:qynx_qbank/src/presentation/widgets/study_library_sections.dart';
 import 'package:qynx_qbank/src/presentation/app_lock_gate.dart';
 import 'package:qynx_qbank/src/presentation/widgets/study_table_viewport.dart';
 import 'package:flutter/foundation.dart';
@@ -1090,6 +1092,21 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
                     Row(children:[Icon(correct?Icons.check_circle:Icons.cancel,color:correct?const Color(0xFF2D8A57):const Color(0xFFC74440)),
                       const SizedBox(width:9),Expanded(child:Text(_selected==null?'Not answered':correct?'Correct answer':'Incorrect answer',style:Theme.of(context).textTheme.titleMedium)),
                       TextButton(onPressed:()=>appearance.setTint(!appearance.tintedExplanation),child:Text(appearance.tintedExplanation?'Tinted':'Clear'))]),
+                    if ((!_exam || finished) && !correct && _selected!=null && _feedback?['correctAnswerId']!=null)
+                      OutlinedButton.icon(
+                        icon:const Icon(Icons.style_outlined),
+                        label:const Text('Create flashcard from error'),
+                        onPressed:() async {
+                          final option=choices.whereType<Map>().where((o)=>o['id']==_feedback?['correctAnswerId']).firstOrNull;
+                          final saved=await showDialog<bool>(context:context,barrierDismissible:false,
+                            builder:(_)=>ErrorCard(api:_api,
+                              exam:QynxExam.fromId(_block?['exam']),
+                              source:'${_question?['sourceId']??_position+1}',
+                              markup:explanation.objective??source,
+                              answer:'${option?['html']??''}'));
+                          if(context.mounted&&saved==true)ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content:Text('Saved to Flashcards.')));
+                        }),
                     if ((!_exam || finished) && _readerAccount != null)
                       BoardFeedback(accountId: _readerAccount!, itemId: _question?['sourceId']),
                     if(!correct && _selected!=null) Text('Your answer: ${_answerLetter(choices,_selected)}',style:const TextStyle(fontWeight:FontWeight.w600)),
