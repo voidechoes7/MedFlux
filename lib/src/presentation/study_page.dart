@@ -1104,8 +1104,8 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
                               source:'${_question?['sourceId']??_position+1}',
                               markup:explanation.objective??source,
                               answer:'${option?['html']??''}'));
-                          if(context.mounted&&saved==true)ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content:Text('Saved to Flashcards.')));
+                          if(context.mounted&&saved==true){ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content:Text('Saved to Flashcards.')));}
                         }),
                     if ((!_exam || finished) && _readerAccount != null)
                       BoardFeedback(accountId: _readerAccount!, itemId: _question?['sourceId']),

@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:qynx_qbank/src/data/recall.dart';
 import 'package:qynx_qbank/src/presentation/error_card.dart';
 import 'package:flutter/material.dart';
 import 'package:qynx_qbank/src/data/anki_export.dart';
@@ -26,10 +28,22 @@ class _StudyResourcesPageState extends State<StudyResourcesPage> {
   bool _showAll = false;
   String? _error;
   String? _revealed;
+  Timer? _clock;
+
+  @override
+  void dispose() {
+    _clock?.cancel();
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
+    _clock = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (mounted && !_working && _revealed == null && _deck.isNotEmpty) {
+        setState(() {});
+      }
+    });
     _reload();
   }
 
@@ -144,6 +158,7 @@ class _StudyResourcesPageState extends State<StudyResourcesPage> {
       return time.isAfter(now) && time.isBefore(now.add(const Duration(days: 7)));
     }).length;
     final review = due.firstOrNull;
+    final next = cards.isEmpty ? null : _due(cards.first).toLocal();
     return ListView(padding: const EdgeInsets.all(18), children: [
       StudyLibraryExamPicker(selected: _exam, onChanged: (exam) => setState(() {
         _exam = exam;
@@ -175,6 +190,9 @@ class _StudyResourcesPageState extends State<StudyResourcesPage> {
       QynxPanel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Review schedule', style: Theme.of(context).textTheme.titleMedium),
         Text('${due.length} due now · $upcoming due in the next 7 days'),
+        if (next != null && review == null)
+          Text('Next review · ${MaterialLocalizations.of(context).formatMediumDate(next)} · ${TimeOfDay.fromDateTime(next).format(context)}'),
+        Text('${_deck.length} / 250 cards in your account', style: Theme.of(context).textTheme.bodySmall),
       ])),
       if (review != null) ...[
         const SizedBox(height: 12),
@@ -191,7 +209,7 @@ class _StudyResourcesPageState extends State<StudyResourcesPage> {
               ])
                 OutlinedButton(onPressed: _working ? null :
                   () => _change({..._cardAction('review', review), 'grade': grade}),
-                  child: Text(label)),
+                  child: Text('$label · ${nextReview((review['days'] as int?) ?? 0, grade)}')),
             ]),
           ] else
             FilledButton.tonal(onPressed: () => setState(() => _revealed = review['id'] as String),

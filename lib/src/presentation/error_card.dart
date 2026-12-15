@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:html/parser.dart' as html;
 import 'package:qynx_qbank/src/data/qynx_api.dart';
-import 'package:qynx_qbank/src/data/reading_cards.dart';
+import 'package:qynx_qbank/src/data/recall.dart';
 import 'package:qynx_qbank/src/data/prompt_stub.dart'
   if (dart.library.js_interop) 'package:qynx_qbank/src/data/prompt_web.dart';
 import 'package:qynx_qbank/src/presentation/widgets/study_library_sections.dart';
@@ -43,7 +43,7 @@ class ErrorCard extends StatefulWidget {
 class _ErrorCardState extends State<ErrorCard>{
  late final content=cleanText(widget.markup);
  late final answer=cleanText(widget.answer);
- late final drafts=readingCards(widget.markup,answer,'the mechanism (item ${widget.source})');
+ late final drafts=errorDrafts(content,answer,widget.source);
  late final front=TextEditingController(text:drafts.first.front);
  late final back=TextEditingController(text:drafts.first.back);
  late String topic=inferTopic('$answer $content');
@@ -69,6 +69,7 @@ class _ErrorCardState extends State<ErrorCard>{
   try{
    final cards=(await widget.api.flashcards())['cards'] as List;
    if(!mounted)return;
+   if(cards.length>=250){message='Your account has 250 cards. Manage the deck in Flashcards before adding another.';return;}
    if(cards.whereType<Map>().any((c)=>c['exam']==exam.name&&c['front']==f)){
     message='This prompt already exists in the deck.';return;
    }
@@ -81,7 +82,7 @@ class _ErrorCardState extends State<ErrorCard>{
  Widget build(BuildContext context)=>AlertDialog(
   title:const Text('Learn from this error'),
   content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-   const Text('Review the draft. Saving syncs this card to your MedFlux account.'),
+   const Text('Drafted on this device from the explanation. Check the facts before saving to your MedFlux account.'),
    DropdownButton<QynxExam>(isExpanded:true,value:exam,items:[for(final e in QynxExam.values)DropdownMenuItem(value:e,child:Text(e.label))],onChanged:busy?null:(x)=>setState(()=>exam=x!)),
    DropdownButton<String>(isExpanded:true,value:topic,items:[for(final t in topics.keys)DropdownMenuItem(value:t,child:Text(t))],onChanged:busy?null:(x)=>setState(()=>topic=x!)),
    if(drafts.length>1) Wrap(children:[for(var i=0;i<drafts.length&&i<5;i++)TextButton(onPressed:busy?null:(){front.text=drafts[i].front;back.text=drafts[i].back;},child:Text('Draft ${i+1}'))]),
