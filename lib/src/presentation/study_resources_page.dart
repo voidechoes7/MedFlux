@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'package:qynx_qbank/src/data/recall.dart';
+import 'package:qynx_qbank/src/presentation/error_card.dart';
 import 'package:flutter/material.dart';
 import 'package:qynx_qbank/src/data/anki_export.dart';
 import 'package:qynx_qbank/src/data/qynx_api.dart';
@@ -25,10 +28,22 @@ class _StudyResourcesPageState extends State<StudyResourcesPage> {
   bool _showAll = false;
   String? _error;
   String? _revealed;
+  Timer? _clock;
+
+  @override
+  void dispose() {
+    _clock?.cancel();
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
+    _clock = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (mounted && !_working && _revealed == null && _deck.isNotEmpty) {
+        setState(() {});
+      }
+    });
     _reload();
   }
 
@@ -122,8 +137,20 @@ class _StudyResourcesPageState extends State<StudyResourcesPage> {
     }
   }
 
+  void _onCard(QynxExam exam){
+    if(!mounted)return;
+    setState((){_exam=exam;_revealed=null;});
+    _reload();
+  }
+
+  Widget _source(Map<String,dynamic> card)=>TextButton.icon(
+    onPressed:()=>openCardSource(context,widget.api,widget.accountId,card,_onCard),
+    icon:const Icon(Icons.menu_book_outlined),
+    label:Text(card['source_id']==null?'Read source':'Read source · Q${card["source_id"]}'));
+
+  String _topic = 'All topics';
   Widget _flashcards() {
-    final cards = _deck.where((card) => card['exam'] == _exam.name).toList();
+    final cards = _deck.where((card) => card['exam'] == _exam.name && (_topic=='All topics'||topicOf(card['back'])==_topic)).toList()..sort((a,b)=>_due(a).compareTo(_due(b)));
     final now = DateTime.now();
     final due = cards.where((card) => !_due(card).isAfter(now)).toList();
     final upcoming = cards.where((card) {
@@ -131,12 +158,18 @@ class _StudyResourcesPageState extends State<StudyResourcesPage> {
       return time.isAfter(now) && time.isBefore(now.add(const Duration(days: 7)));
     }).length;
     final review = due.firstOrNull;
+    final next = cards.isEmpty ? null : _due(cards.first).toLocal();
     return ListView(padding: const EdgeInsets.all(18), children: [
       StudyLibraryExamPicker(selected: _exam, onChanged: (exam) => setState(() {
         _exam = exam;
+        _topic = 'All topics';
         _revealed = null;
       })),
       const SizedBox(height: 14),
+      DropdownButton<String>(isExpanded:true,value:_topic,
+        items:[for(final t in ['All topics',...topics.keys])
+          DropdownMenuItem(value:t,child:Text(t))],
+        onChanged:(v)=>setState((){_topic=v!;_revealed=null;})),
       Wrap(spacing: 12, runSpacing: 8, children: [
         FilledButton.icon(onPressed: _working ? null : () => _edit(),
           icon: const Icon(Icons.add), label: const Text('New flashcard')),
@@ -157,6 +190,9 @@ class _StudyResourcesPageState extends State<StudyResourcesPage> {
       QynxPanel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Review schedule', style: Theme.of(context).textTheme.titleMedium),
         Text('${due.length} due now · $upcoming due in the next 7 days'),
+        if (next != null && review == null)
+          Text('Next review · ${MaterialLocalizations.of(context).formatMediumDate(next)} · ${TimeOfDay.fromDateTime(next).format(context)}'),
+        Text('${_deck.length} / 250 cards in your account', style: Theme.of(context).textTheme.bodySmall),
       ])),
       if (review != null) ...[
         const SizedBox(height: 12),
@@ -165,6 +201,7 @@ class _StudyResourcesPageState extends State<StudyResourcesPage> {
           const SizedBox(height: 12),
           if (_revealed == review['id']) ...[
             SelectableText('${review['back']}'),
+            if(review['article_id']!=null)_source(review),
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final (grade, label) in [
@@ -172,7 +209,7 @@ class _StudyResourcesPageState extends State<StudyResourcesPage> {
               ])
                 OutlinedButton(onPressed: _working ? null :
                   () => _change({..._cardAction('review', review), 'grade': grade}),
-                  child: Text(label)),
+                  child: Text('$label · ${nextReview((review['days'] as int?) ?? 0, grade)}')),
             ]),
           ] else
             FilledButton.tonal(onPressed: () => setState(() => _revealed = review['id'] as String),
@@ -187,6 +224,7 @@ class _StudyResourcesPageState extends State<StudyResourcesPage> {
       if (_showAll)
         for (final card in cards)
           ListTile(title: Text('${card['front']}', maxLines: 2, overflow: TextOverflow.ellipsis),
+            subtitle:card['article_id']!=null?_source(card):null,
             onTap: _working ? null : () => _edit(card),
             trailing: IconButton(tooltip: 'Delete flashcard',
               icon: const Icon(Icons.delete_outline), onPressed: _working ? null : () => _remove(card))),
@@ -200,7 +238,7 @@ class _StudyResourcesPageState extends State<StudyResourcesPage> {
       Tab(text: 'Library'), Tab(text: 'Flashcards'), Tab(text: 'Anatomy 3D'), Tab(text: 'References'),
     ])),
     body: QynxBackdrop(child: TabBarView(children: [
-      OfflineLibraryPage(accountId: widget.accountId, initialExam: widget.exam),
+      OfflineLibraryPage(accountId: widget.accountId, initialExam: widget.exam, api:widget.api,onCard:_onCard),
       _flashcards(), const _ResourceList(entries: _anatomy), const _ResourceList(entries: _library),
     ])),
   ));
@@ -259,10 +297,6 @@ const _library = <_Resource>[
     'https://www.usmle.org/exam-resources/step-2-ck-materials/step-2-ck-content-outline-specifications'),
   ('Step 3 materials and CCS practice', 'USMLE · Step 3',
     'https://www.usmle.org/step-exams/step-3'),
-  ('Anatomy and Physiology 2e', 'OpenStax · Foundations',
-    'https://openstax.org/details/books/anatomy-and-physiology-2e'),
-  ('Medical literature', 'PubMed · National Library of Medicine',
-    'https://pubmed.ncbi.nlm.nih.gov/'),
 ];
 
 const _anatomy = <_Resource>[

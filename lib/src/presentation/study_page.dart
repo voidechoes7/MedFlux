@@ -1,9 +1,13 @@
+import 'package:qynx_qbank/src/presentation/error_card.dart';
+import 'package:qynx_qbank/src/presentation/widgets/study_library_sections.dart';
 import 'package:qynx_qbank/src/presentation/app_lock_gate.dart';
 import 'package:qynx_qbank/src/presentation/widgets/study_table_viewport.dart';
 import 'package:flutter/foundation.dart';
 import 'package:qynx_qbank/src/data/media_blob_stub.dart' if (dart.library.js_interop) 'package:qynx_qbank/src/data/media_blob_web.dart' as media_blob;
 import 'package:qynx_qbank/src/presentation/windows_study_media.dart';
 import 'dart:async';
+import 'package:qynx_qbank/src/presentation/offline_library_page.dart';
+import 'package:qynx_qbank/src/data/related_reading.dart';
 import 'package:qynx_qbank/src/presentation/session_results.dart';
 import 'dart:convert';
 import 'package:qynx_qbank/src/presentation/widgets/study_glass_bar.dart';
@@ -99,7 +103,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
 
   void _updateClock() {
     if(!mounted) return;
-    final running=mounted && _foreground && !_paused && !_busy && _question!=null && _block?['status']!='finished' && !_timeExpired;
+    final running=mounted && !_openingReading && _foreground && !_paused && !_busy && _question!=null && _block?['status']!='finished' && !_timeExpired;
     if(!running && _activeWatch.isRunning) {
       _activeWatch.stop(); _accumulatedMilliseconds+=_activeWatch.elapsedMilliseconds; _activeWatch.reset();
     } else if(running && !_activeWatch.isRunning) { _activeWatch.start(); }
@@ -140,15 +144,35 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     } finally { _leaseBusy=false; }
   }
   Future<void> _pauseAndSave() async {
-    _paused=true; _updateClock(); await _persistClock();
-    if(_block?['status']=='active') {
-      final position=_position, elapsed=_elapsedSeconds;
-      _cursorQueue=_cursorQueue.then((_) async {
-        try { await _api.saveClock(widget.blockId,position,elapsed,true); } catch (_) { /* Locally saved progress metadata can retry. */ }
-      });
-      await _cursorQueue.timeout(const Duration(seconds:5),onTimeout:(){});
-    }
+    _paused = true;
+    _updateClock();
+    await _persistClock();
+    if (_block?['status'] != 'active') return;
+    final position = _position;
+    final epoch = _epoch;
+    final elapsed = _elapsedSeconds;
+    _cursorQueue = _cursorQueue.then((_) async {
+      try {
+        await _api.saveClock(widget.blockId, position, elapsed, true);
+        if (mounted && epoch == _epoch && _cursorWarning != null) {
+          setState(() => _cursorWarning = null);
+        }
+      } catch (_) {
+        _warnPendingPause(epoch);
+      }
+    });
+    await _cursorQueue.timeout(
+      const Duration(seconds: 5),
+      onTimeout: () => _warnPendingPause(epoch),
+    );
   }
+
+  void _warnPendingPause(int epoch) {
+    if (!mounted || epoch != _epoch || _block?['status'] != 'active') return;
+    setState(() => _cursorWarning =
+        'Cloud save unconfirmed. Retry before switching devices.');
+  }
+
   Future<void> _leave() async {
     if(_canLeave || _leaving) return;
     if(_block?['status']=='finished' && !_showResults) {
@@ -158,6 +182,34 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     // Set synchronously, before any I/O: repeated Android Back must pop once.
     _leaving=true;
     await _pauseAndSave();
+    if (!mounted) return;
+    if (_cursorWarning != null && _block?['status'] == 'active') {
+      final leave = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: const Text('Cloud save unconfirmed'),
+          content: const Text(
+            'Your position and time may differ on another device. '
+            'Stay to retry, or exit without confirmation.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: const Text('Exit anyway'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: const Text('Stay'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (leave != true) {
+        setState(() => _leaving = false);
+        return;
+      }
+    }
     _clearDisplayMedia(); _api.clearStudyMemory();
     if(!mounted) { return; }
     setState(()=>_canLeave=true);
@@ -172,10 +224,33 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
     }
   }
   final ValueNotifier<int> _clock = ValueNotifier(0);
+  String? _readerAccount;
+  bool _openingReading = false;
+
+  Future<void> _related() async {
+    if (_openingReading || _feedback == null || (_exam && _block?['status'] != 'finished')) return;
+    setState(() => _openingReading = true);
+    _updateClock();
+    try {
+      await openOfflineStudyLibrary(context, api: _api, accountId: _readerAccount,
+          itemId: _question?['sourceId']);
+    } finally {
+      if (mounted) {
+        setState(() => _openingReading = false);
+        _updateClock();
+      }
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    if (widget.api == null) {
+      final id = Supabase.instance.client.auth.currentUser?.id;
+      if (id != null) {
+        _readerAccount = id;
+      }
+    }
     WidgetsBinding.instance.addObserver(this);
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if(!mounted) return;
@@ -951,7 +1026,7 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
             children: [
               if(_paused && !finished) Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(children:[
                 Text(_timeExpired?'Time is up':'Session paused',style:Theme.of(context).textTheme.titleLarge),
-                Text(_timeExpired?'Your answers are saved. Finish the block to review.':'Your question and active study time are saved.'),
+                Text(_timeExpired?'Finish the block to review confirmed answers.':'Resume to continue from this question.'),
                 FilledButton(onPressed:_timeExpired?_finish:_togglePause,child:Text(_timeExpired?'Finish and review':'Resume session')),
               ]))),
               if (_busy) const LinearProgressIndicator(),
@@ -1017,6 +1092,23 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
                     Row(children:[Icon(correct?Icons.check_circle:Icons.cancel,color:correct?const Color(0xFF2D8A57):const Color(0xFFC74440)),
                       const SizedBox(width:9),Expanded(child:Text(_selected==null?'Not answered':correct?'Correct answer':'Incorrect answer',style:Theme.of(context).textTheme.titleMedium)),
                       TextButton(onPressed:()=>appearance.setTint(!appearance.tintedExplanation),child:Text(appearance.tintedExplanation?'Tinted':'Clear'))]),
+                    if ((!_exam || finished) && !correct && _selected!=null && _feedback?['correctAnswerId']!=null)
+                      OutlinedButton.icon(
+                        icon:const Icon(Icons.style_outlined),
+                        label:const Text('Create flashcard from error'),
+                        onPressed:() async {
+                          final option=choices.whereType<Map>().where((o)=>o['id']==_feedback?['correctAnswerId']).firstOrNull;
+                          final saved=await showDialog<bool>(context:context,barrierDismissible:false,
+                            builder:(_)=>ErrorCard(api:_api,
+                              exam:QynxExam.fromId(_block?['exam']),
+                              source:'${_question?['sourceId']??_position+1}',
+                              markup:explanation.objective??source,
+                              answer:'${option?['html']??''}'));
+                          if(context.mounted&&saved==true){ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content:Text('Saved to Flashcards.')));}
+                        }),
+                    if ((!_exam || finished) && _readerAccount != null)
+                      BoardFeedback(accountId: _readerAccount!, itemId: _question?['sourceId']),
                     if(!correct && _selected!=null) Text('Your answer: ${_answerLetter(choices,_selected)}',style:const TextStyle(fontWeight:FontWeight.w600)),
                     const SizedBox(height:10),
                     Text('Correct answer: ${_answerLetter(choices,_feedback!['correctAnswerId'] as int?)}',style:const TextStyle(fontWeight:FontWeight.w800)),
@@ -1049,6 +1141,15 @@ class _StudyPageState extends State<StudyPage> with WidgetsBindingObserver {
                         Expanded(child:Text('Educational objective',style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w800)))]),
                       const SizedBox(height:10),_html(explanation.objective!),
                     ])),
+                  if (!_exam || finished) ...[
+                    const SizedBox(height: 16),
+                    OutlinedButton.icon(
+                      onPressed: _openingReading || _busy ? null : _related,
+                      icon: const Icon(Icons.menu_book_outlined),
+                      label: const Text('Related reading'),
+                    ),
+
+                  ],
                 ],
               ],
             ])))),

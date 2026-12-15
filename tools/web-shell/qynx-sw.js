@@ -8,17 +8,14 @@ const OFFLINE_BUILD = [
     'qynx-passkeys', 'qynx-media-bridge'].map(name => `${BUILD_PATH}${name}.js?v=__QYNX_RELEASE__`),
   ...['AssetManifest.bin', 'AssetManifest.bin.json', 'FontManifest.json',
     'fonts/MaterialIcons-Regular.otf', 'fonts/fallback/Roboto-Regular.ttf',
-    'assets/branding/medflux_icon.jpg', 'assets/study/guide.json'].map(name => `${BUILD_PATH}assets/${name}`),
+    'assets/branding/medflux_icon.jpg'].map(name => `${BUILD_PATH}assets/${name}`),
 ];
 const OFFLINE_ENGINE = ['/canvaskit/', '/canvaskit/chromium/'].flatMap(path =>
   [`${path}canvaskit.js`, `${path}canvaskit.wasm`]);
-const OFFLINE_REFERENCE = ['index', ...Array.from({length: 16}, (_, part) =>
-  `part-${String(part).padStart(2, '0')}`)].map(name => `${BUILD_PATH}assets/assets/study/reference/${name}.bin`);
 self.addEventListener('install', event => {
-  // Cache only public shell/guide assets. Cache failure cannot block online access.
+  // Cache only public shell assets. Cache failure cannot block online access.
   event.waitUntil(Promise.allSettled([
     caches.open(SHELL_CACHE).then(cache => cache.addAll([...SHELL, ...OFFLINE_BUILD])),
-    caches.open(SHELL_CACHE).then(cache => cache.addAll(OFFLINE_REFERENCE)),
     caches.open(RUNTIME_CACHE).then(cache => cache.addAll(OFFLINE_ENGINE)),
   ]));
   // First install can activate immediately; upgrades wait for explicit consent.

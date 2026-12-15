@@ -20,7 +20,9 @@
   // Safari can lose transient activation while the server prepares options.
   // Obtain a fresh explicit tap before calling the native credential API.
   const withGesture = (operation, label) => {
-    if (navigator.userActivation?.isActive !== false) return operation();
+    const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent || '') ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (!appleMobile && navigator.userActivation?.isActive !== false) return operation();
     return new Promise((resolve, reject) => {
       const dialog = document.createElement('dialog');
       dialog.id = 'qynx-passkey-confirmation';
@@ -54,7 +56,7 @@
   };
   window.qynxPasskeys={
     supported:()=>!!(window.isSecureContext&&window.PublicKeyCredential&&navigator.credentials&&window.top===window),
-    create:async text=>response(await withGesture(() => navigator.credentials.create({publicKey:options(text)}), 'Save your QYNX passkey')),
-    get:async text=>response(await withGesture(() => navigator.credentials.get({publicKey:options(text)}), 'Unlock QYNX with your passkey')),
+    create:async text=>response(await withGesture(() => navigator.credentials.create({publicKey:options(text)}), 'Save your MedFlux passkey')),
+    get:async text=>response(await withGesture(() => navigator.credentials.get({publicKey:options(text)}), 'Unlock MedFlux with your passkey')),
   };
 })();

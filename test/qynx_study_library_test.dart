@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'package:qynx_qbank/src/domain/imported_plan.dart';
+import 'package:qynx_qbank/src/presentation/progress_overview.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qynx_qbank/src/data/anki_export.dart';
@@ -34,7 +37,59 @@ class _Step1Api implements QynxApi {
       super.noSuchMethod(invocation);
 }
 
+class _MultiBankApi extends _Step1Api {
+  @override
+  Future<Map<String,dynamic>> personalCollections() async => {
+    'collections': [<String,dynamic>{'id':'test-30','kind':'assessment','exam':'step1',
+      'title':'NBME 30','questionCount':200,'mainProgress':<String,dynamic>{'uniqueAnswered':2},
+      'bankProgress':<String,dynamic>{'uniqueAnswered':1,'correct':0,'incorrect':0}}]
+  };
+  @override
+  Future<Map<String,dynamic>> progress() async => {'uniqueAnswered':3,'correct':2};
+}
+
 void main() {
+  test('import validates bounds, date sequence and exact bank filters',(){
+    final task=<String,dynamic>{'size':40,'minutes':100,'title':'Block','detail':'Tutor','filters':['Pathology'],'subject':true};
+    final row={'date':'2027-01-02','title':'Tutor','topic':'Cell','mode':'tutor','tasks':[task]};
+    List<PrepDay> parse(List rows)=>readPrepPlan(jsonEncode({'format':'medflux-step1-v1','days':rows}));
+    final plan=parse([row]);
+    expect(plan.single.count,40);
+    expect(plan.single.tasks.first.resolve({'subjects':[{'id':7,'name':'Pathology'}]}),{7});
+    expect(()=>plan.single.tasks.first.resolve({}),throwsFormatException);
+    expect(()=>parse([row,row]),throwsFormatException);
+    task['size']=41;
+    expect(()=>parse([row]),throwsFormatException);
+    expect(()=>parse([]),throwsFormatException);
+  });
+  testWidgets('dashboard separates practice from an open exam', (tester) async {
+    await tester.pumpWidget(MaterialApp(home:QynxHome(api:_MultiBankApi())));
+    await tester.pumpAndSettle();
+    expect(find.text('4.76%'),findsWidgets);
+    expect(find.text('242'),findsNothing);
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('NBME 30').last);
+    await tester.pumpAndSettle();
+    expect(find.text('200'),findsWidgets);
+    expect(find.text('0.5%'),findsWidgets);
+    expect(find.text('4.76%'),findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  test('bank percentage preserves small values and cannot round up to completion', () {
+    expect(completionLabel(1,200),'0.5%');
+    expect(completionLabel(1,3659),'0.03%');
+    expect(completionLabel(3658,3659),'99.97%');
+    expect(completionLabel(3659,3659),'100%');
+    expect(completionLabel(0,3659),'0%');
+  });
+  test('calendar omits empty days and handles year boundaries', () {
+    final data=calendarPlan([(date:DateTime(2026,12,31),questions:12),
+      (date:DateTime(2027),questions:0)],'step1-main',DateTime.utc(2026));
+    expect(data,contains('DTEND;VALUE=DATE:20270101'));
+    expect(data.split('BEGIN:VEVENT'),hasLength(2));
+    expect(data,contains('12 questions'));
+  });
   test('the planner spreads the unused pool across selected days', () {
     final monday = DateTime(2026, 12, 7);
     final friday = DateTime(2026, 12, 11);

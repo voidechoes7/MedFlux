@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 typedef StudySection = ({String title, String text});
@@ -69,13 +68,6 @@ class StudyArticle {
       for (final s in sections) {'title': s.title, 'text': s.text},
     ],
   };
-
-  static Future<List<StudyArticle>> bundled() async => [
-    for (final row in jsonDecode(
-      await rootBundle.loadString('assets/study/guide.json'),
-    ) as List)
-      StudyArticle.fromJson(Map<String, dynamic>.from(row as Map)),
-  ];
 
   static StudyArticle fromText(String name, String text, String? exam) {
     final title = name

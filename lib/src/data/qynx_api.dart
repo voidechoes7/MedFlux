@@ -185,6 +185,9 @@ class QynxApi {
     if (systemIds != null) 'systemIds': systemIds,
   });
 
+  Future<Map<String, dynamic>> topicPractice(Map<String,dynamic> filters) =>
+      _request('POST', '/v1/topic', filters);
+
   Future<Map<String, dynamic>> createBlock({
     required String mode,
     required int size,
@@ -222,6 +225,23 @@ class QynxApi {
     if (months != null) 'months': months,
     if (reference != null) 'reference': reference,
   });
+
+  Future<Uint8List> readingEntry(String key) async {
+    if (!RegExp(r'^(catalog|[atq][0-9]{1,9}|i[a-zA-Z0-9]{1,40})$').hasMatch(key)) {
+      throw const FormatException();
+    }
+    final session=await _authorizedSession();
+    final uri=Uri.parse(workerUrl).resolve('/v1/reading/$key');
+    if(uri.scheme!='https') throw const FormatException();
+    final req=http.Request('GET',uri);
+    req.headers['Authorization']='Bearer ${session.accessToken}';
+    final r=await _http.send(req).timeout(const Duration(seconds:25));
+    if(r.statusCode!=200) {
+      await r.stream.drain<void>();
+      throw const QynxApiException('Library access is unavailable. Check your plan or connection.');
+    }
+    return r.stream.toBytes().timeout(const Duration(seconds:25));
+  }
 
   Future<Uint8List> media(
     String blockId, int position, String mediaId, {int? start}
@@ -358,10 +378,10 @@ class QynxApi {
       throw const QynxApiException('Your session expired or was signed out. Sign in again.',sessionEnded:true);
     }
     if (status >= 500) {
-      throw const QynxApiException('The question service could not respond. Your progress is saved. Please retry.',retryable:true);
+      throw const QynxApiException('The service could not confirm this request. Check your last change before retrying.',retryable:true);
     }
     if(status == 422) {
-      throw const QynxApiException('The clinical context for this item is unavailable. Your progress is saved; you can return using the question navigator.');
+      throw const QynxApiException('The clinical context for this item is unavailable. Return using the question navigator.');
     }
     if(status==403&&body.contains('MFA_REVERIFY_REQUIRED')) {throw const QynxApiException('Verify your authenticator again to continue.', code: 'MFA_REVERIFY_REQUIRED');}
     if (status == 403) {
@@ -375,6 +395,9 @@ class QynxApi {
       if (body.contains('"PROTECTED_ACCOUNT"')) {
         throw const QynxApiException('Owner and administrator accounts are protected from deletion.');
       }
+      if (body.contains('TOPIC_CHANGED')) {
+        throw const QynxApiException('Availability changed. Choose a smaller set or refresh.');
+      }
       if (body.contains('NOT_ENOUGH_QUESTIONS')) {
         throw const QynxApiException(
           'There are not enough unused questions for these filters. Counts have been refreshed. Choose more categories or resume an open session.');
@@ -385,6 +408,9 @@ class QynxApi {
     if (status == 404) {
       throw const QynxApiException(
         'This item was not found in your available blocks.');
+    }
+    if (status == 429 && body.contains('BLOCK_RATE_LIMIT')) {
+      throw const QynxApiException('Personal question limit reached for the last 24 hours.');
     }
     if (status == 429) {
       throw const QynxApiException(

@@ -14,17 +14,19 @@ __SECURE_ON_CREATE__
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
         MethodChannel(engine.dartExecutor.binaryMessenger, "qynx/recovery_file").setMethodCallHandler { call, result ->
-            if (call.method != "save" && call.method != "open" && call.method != "saveAnki") {
+            if (call.method != "save" && call.method != "open" && call.method != "saveAnki" && call.method != "saveCalendar") {
                 result.notImplemented()
                 return@setMethodCallHandler
             }
             if (pendingRecovery != null) { result.error("BUSY", "Another file request is open.", null); return@setMethodCallHandler }
             try {
-                val intent = if (call.method == "save" || call.method == "saveAnki") {
+                val intent = if (call.method == "save" || call.method == "saveAnki" || call.method == "saveCalendar") {
                     val anki = call.method == "saveAnki"
                     val text = call.argument<String>("data") ?: error("No file data")
                     val filename = call.argument<String>("filename") ?: "QYNX-progress.qynxbackup"
                     require(filename.matches(Regex("[A-Za-z0-9_.-]{1,100}")))
+                    val calendar = call.method == "saveCalendar"
+                    if (calendar) require(filename == "MedFlux-plan.ics" && text.startsWith("BEGIN:VCALENDAR"))
                     if (anki) {
                         require(filename.matches(Regex("(qynx|medflux)-(step1|step2ck|step3)-flashcards\\.tsv")))
                         require(text.startsWith("#separator:tab\n#html:true\n#columns:Front\tBack\n"))
@@ -33,7 +35,7 @@ __SECURE_ON_CREATE__
                     require(pendingBytes!!.size <= 12 * 1024 * 1024)
                     Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
-                        type = if (anki) "text/tab-separated-values" else "application/octet-stream"
+                        type = if (calendar) "text/calendar" else if (anki) "text/tab-separated-values" else "application/octet-stream"
                         putExtra(Intent.EXTRA_TITLE, filename)
                     }
                 } else {

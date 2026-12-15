@@ -50,6 +50,7 @@ jobs:
       - run: flutter test --no-pub test/qynx_lock_080_test.dart test/qynx_private_auth_079_test.dart test/qynx_forgot_password_078_test.dart test/qynx_email_078_test.dart test/qynx_table_078_test.dart test/qynx_general_backup_077_test.dart test/qynx_profile_recovery_076_test.dart test/qynx_question_pool_075_test.dart test/qynx_access_ui_074_test.dart test/qynx_results_073_test.dart test/qynx_appearance_scope_test.dart test/qynx_catalog_test.dart test/qynx_study_recovery_test.dart test/qynx_study_tools_test.dart test/qynx_feedback_clock_test.dart test/qynx_cyber_flow_test.dart test/qynx_exhibit_glass_test.dart test/qynx_release_072_test.dart test/qynx_secure_session_test.dart test/qynx_study_library_test.dart test/medflux_offline_library_test.dart test/medflux_clinical_reference_test.dart
 
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         if: always()
         with:
           name: qynx-072-visual-review

@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:qynx_qbank/src/presentation/widgets/desktop_workspace.dart';
 import 'package:qynx_qbank/src/presentation/widgets/study_library_sections.dart';
 import 'package:qynx_qbank/src/presentation/bank_updates_page.dart';
@@ -53,7 +54,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
 
   bool get _isAssessment => _personalCollection?['kind'] == 'assessment';
   String get _testSource => _personalCollection == null
-      ? 'Step 1 · Original MedFlux bank'
+      ? 'UWorld Step 1'
       : '${QynxExam.fromId(_personalCollection?['exam']).label} · ${_personalCollection?['title']}';
   Map<String, dynamic>? get _testCatalog => _personalCollection == null ? _catalog : _personalCatalog;
   int _size = 20;
@@ -82,7 +83,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       _scopedCatalog.groups(_subjects);
   String get _access => _account?['access'] as String? ?? 'unknown';
   bool get _canStudy => ['owner', 'paid', 'trial'].contains(_access);
-  bool get _hasMultipleBanks => _access == 'owner' && _personalCollections.isNotEmpty;
+  bool get _hasMultipleBanks => _canStudy && _personalCollections.isNotEmpty;
 
   @override
   void initState() {
@@ -140,13 +141,22 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         _blocks = (results[2]['blocks'] as List?) ?? const [];
       });
       final collection = _personalCollection?['id'] as String?;
-      final customs = collection != null && _access == 'owner'
+      final customs = collection != null && _canStudy
         ? optional(() => _api.personalCatalog(collection))
         : Future<Map<String, dynamic>?>.value();
-      final personal = await optional(() => _access == 'owner'
+      final personal = await optional(() => _canStudy
         ? _api.personalCollections() : Future.value(<String, dynamic>{}));
       if (!mounted) return;
       if (personal != null) {
+        if (!_restoredBank && _account?['userId'] is String) {
+          try {
+            final saved = await _bankPrefs.getString("medflux.bank.${_account?['userId']}");
+            if (!mounted) return;
+            if (!_restoredBank && saved != null) _dashboardId = saved;
+          } catch (_) {}
+          if (!mounted) return;
+          _restoredBank = true;
+        }
         setState(() {
           _personalCollections = (personal['collections'] as List? ?? const [])
             .whereType<Map<String, dynamic>>().toList();
@@ -398,16 +408,17 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     if (selected != null && mounted) setState(() => _systems = selected);
   }
 
-  void _choosePersonalCollection(Map<String, dynamic> collection, {int? subject, int? initialSize}) {
+  void _choosePersonalCollection(Map<String, dynamic> collection, {int? subject, int? initialSize, String? initialMode, Set<int>? planSystems, Set<int>? planSubjects}) {
     if (_busy) return;
+    unawaited(_rememberBank(collection['id'] as String));
     setState(() {
       _error = null;
       _personalCollection = collection['id'] == 'step1-main' ? null : collection;
       _personalCatalog = null;
-      _subjects = {if (subject != null) subject};
-      _systems = {};
+      _subjects = planSubjects ?? {if (subject != null) subject};
+      _systems = planSystems ?? {};
       _availabilityCurrent = _personalCollection == null && _scopedCatalog.hasAvailability;
-      _mode = collection['kind'] == 'assessment' ? 'exam' : 'tutor';
+      _mode = collection['kind'] == 'assessment' ? 'exam' : (initialMode ?? 'tutor');
       _size = initialSize ?? (collection['kind'] == 'assessment' ? 40 : 20);
     });
     _select(2, keepCollection: true);
@@ -612,7 +623,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
 
   Widget _subjectCard(Map item) {
     final s=Theme.of(context).colorScheme;
-    final rows=_progress?['subjects'] as List? ?? const [];
+    final rows=_mainReport?['subjects'] as List? ?? const [];
     final performance=rows.whereType<Map>().where((r)=>r['id']==item['id']).firstOrNull;
     final answered=performance?['scored'] as int? ?? performance?['answered'] as int? ?? 0;
     final correct=performance?['correct'] as int? ?? 0;
@@ -636,11 +647,12 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       ]))));
   }
 
-  void _openStudyResources() {
+  Future<void> _openStudyResources() async {
     final accountId = _account?['userId'];
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
       StudyResourcesPage(api: _api, exam: _libraryExam,
         accountId: accountId is String ? accountId : null)));
+    if (mounted) await _refresh();
   }
 
   Future<void> _openStudyPlan() async {
@@ -653,19 +665,82 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     ];
     final choice = await Navigator.of(context).push(MaterialPageRoute<PlannedBlock>(
       builder: (_) => StudyPlanPage(api: _api, accountId: accountId,
-        collections: collections),
+        collections: collections, selectedBank: _chosen['id'] as String),
     ));
     if (!mounted || !_canStudy || choice == null) return;
+    final guided=choice.guided;
+    if (guided!=null) {
+      final form=guided.day.form;
+      if(form!=null) {
+        final bank=_personalCollections.where((row)=>row['exam']=='step1' &&
+          row['kind']=='assessment' && '${row['title']}'.split(' (').first=='NBME $form').firstOrNull;
+        if(bank==null){
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('This form is unavailable. Check your Step 1 catalog.')));
+          return;
+        }
+        _choosePersonalCollection(bank,initialSize:guided.task.size);
+        return;
+      }
+      try {
+        final filters=guided.task.resolve(_catalog??{});
+        _choosePersonalCollection(_originalCollection,initialSize:choice.size,initialMode:guided.day.mode,
+          planSubjects:guided.task.subject?filters:null,planSystems:guided.task.subject?null:filters);
+      } on FormatException {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('This filter is unavailable. Choose the topic manually.')));
+      }
+      return;
+    }
     final collection = collections.firstWhere((row) => row['id'] == choice.collection);
     _choosePersonalCollection(collection, initialSize: choice.size);
   }
 
+  String _dashboardId = 'step1-main';
+  bool _restoredBank = false;
+  late final _bankPrefs = SharedPreferencesAsync();
+  Future<void> _rememberBank(String id) async {
+    final user = _account?['userId'];
+    _restoredBank = true;
+    setState(() => _dashboardId = id);
+    if (user is String) {
+      try { await _bankPrefs.setString('medflux.bank.$user', id); } catch (_) {}
+    }
+  }
+
+  int get _mainTotal => (_catalog?['availability']?['total'] as int?) ??
+    _subjectRows.fold<int>(0,(sum,item)=>sum+(item is Map?(item['questionCount'] as int? ?? 0):0));
+  List<Map<String,dynamic>> get _banks => [
+    {..._originalCollection, 'questionCount':_mainTotal}, ..._personalCollections,
+  ];
+  Map<String,dynamic> get _chosen => _banks.firstWhere(
+    (bank) => bank['id']==_dashboardId, orElse:()=>_banks.first);
+  Map<String,dynamic>? get _mainReport {
+    for (final row in _personalCollections) {
+      if (row['mainProgress'] is Map<String,dynamic>) return row['mainProgress'] as Map<String,dynamic>;
+    }
+    if (_catalog?['availability']?['total'] != null) return null;
+    return _personalCollections.isEmpty ? _progress : null;
+  }
+  Map<String,dynamic>? get _report => _chosen['id']=='step1-main'
+      ? _mainReport : _chosen['bankProgress'] as Map<String,dynamic>?;
+
+  Widget _bankPicker() => Padding(padding:const EdgeInsets.only(bottom:14),
+    child:DropdownButtonFormField<String>(
+      key:ValueKey(_chosen['id']),initialValue:_chosen['id'] as String,
+      isExpanded:true,menuMaxHeight:420,
+      decoration:const InputDecoration(labelText:'Progress for'),
+      items:[for(final row in _banks) DropdownMenuItem<String>(
+        value:row['id'] as String,
+        child:Text(row['id']=='step1-main' ? 'UWorld Step 1' :
+          "${QynxExam.fromId(row['exam']).label} · ${row['title']}",
+          maxLines:1,overflow:TextOverflow.ellipsis))],
+      onChanged:(id){if(id!=null)unawaited(_rememberBank(id));}));
+
   Widget _homePage() {
-    final originalTotal=_subjectRows.fold<int>(0,(sum,item)=>sum+(item is Map?(item['questionCount'] as int? ?? 0):0));
-    final total=originalTotal+_personalCollections.fold<int>(0,(sum,item)=>sum+(item['questionCount'] as int? ?? 0));
-    final answered=(_progress?['correct'] as int? ?? 0)+(_progress?['incorrect'] as int? ?? 0);
-    final correct=_progress?['correct'] as int? ?? 0;
-    final unique=_progress?['uniqueAnswered'] as int? ?? 0;
+    final total = _chosen['questionCount'] as int;
+    final progress = _report;
+    final correct = progress?['correct'] as int? ?? 0;
+    final answered = correct+(progress?['incorrect'] as int? ?? 0);
+    final unique = progress?['uniqueAnswered'] as int? ?? 0;
     final s=Theme.of(context).colorScheme;
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Padding(padding:const EdgeInsets.symmetric(vertical:16),child:Row(children:[
@@ -688,10 +763,11 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       ],
       Align(alignment:Alignment.centerLeft,child:Chip(avatar:const Icon(Icons.verified_user_outlined,size:16),label:Text(accessSummary(_account??{})))),
       const SizedBox(height:12),
+      _bankPicker(),
       Row(children:[
-        Expanded(child:QynxMetric(icon:Icons.quiz_outlined,value:'$total',label:'Accessible questions')),const SizedBox(width:8),
+        Expanded(child:QynxMetric(icon:Icons.quiz_outlined,value:'$total',label:'Bank questions')),const SizedBox(width:8),
         Expanded(child:QynxMetric(icon:Icons.track_changes_rounded,value:answered==0?'—':'${(100*correct/answered).round()}%',label:'Correct')),const SizedBox(width:8),
-        Expanded(child:QynxMetric(icon:Icons.donut_large_rounded,value:_progress==null?'—':total==0?'0%':'${(100*unique/total).round()}%',label:'Completed')),
+        Expanded(child:QynxMetric(icon:Icons.donut_large_rounded,value:progress==null?'—':completionLabel(unique,total),label:'Completed')),
       ]),
       const SizedBox(height:18),
       DecoratedBox(decoration:BoxDecoration(borderRadius:BorderRadius.circular(17),
@@ -716,23 +792,26 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         ],
       ],
       const SizedBox(height:18),
-      if(_progress!=null) ProgressOverview(progress:_progress!,total:total),
+      if(progress!=null) ProgressOverview(progress:progress,total:total)
+      else if(!_refreshingDashboard) const Text('Bank progress unavailable. Pull down to refresh.'),
       if(_progressUnavailable) const Padding(padding:EdgeInsets.only(top:10),child:Text('Progress could not refresh. Your saved history remains in your account. Pull down to retry.')),
       const SizedBox(height:22),
       Row(children:[Expanded(child:Text('Continue studying',style:Theme.of(context).textTheme.titleLarge)),
         TextButton(onPressed:()=>_select(4),child:const Text('All sessions'))]),
       if(_blocks.isEmpty) const QynxPanel(child:Text('Start a block to build your study history.')) else _blockTile(_blocks.first),
       const SizedBox(height:22),
-      Row(children:[Expanded(child:Text('Original Step 1 subjects',style:Theme.of(context).textTheme.titleLarge)),
+      if (_chosen['id']=='step1-main') ...[
+      Row(children:[Expanded(child:Text('UWorld Step 1 subjects',style:Theme.of(context).textTheme.titleLarge)),
         TextButton(onPressed:()=>_select(1),child:const Text('See all'))]),
       for(final item in _subjectRows.take(6)) if(item is Map) _subjectCard(item),
+      ],
       const SizedBox(height:12),_statusCard(),
       if(_linkCode!=null) Padding(padding:const EdgeInsets.only(top:12),child:QynxPanel(child:SelectableText('Your account code: $_linkCode'))),
     ]);
   }
 
   static const _originalCollection = {
-    'id': 'step1-main', 'title': 'Original MedFlux bank',
+    'id': 'step1-main', 'title': 'UWorld Step 1',
     'kind': 'practice', 'exam': 'step1',
   };
 
@@ -790,7 +869,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         if (exam == QynxExam.step1 && selected == QynxBank.uworld &&
             _subjectRows.isNotEmpty) ...[
           const SizedBox(height: 20),
-          Text('Original MedFlux bank by subject',
+          Text('UWorld Step 1 by subject',
             style: Theme.of(context).textTheme.titleMedium),
           for (final item in _subjectRows) if (item is Map) _subjectCard(item),
         ],
@@ -865,13 +944,19 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
       QynxPanel(child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('Question source', style: Theme.of(context).textTheme.titleLarge),
-          if (_access == 'owner') Align(alignment: Alignment.centerLeft,
+          if (_canStudy) Align(alignment: Alignment.centerLeft,
             child: TextButton(onPressed: _busy ? null : () => _select(1),
               child: const Text('Change source'))),
           const SizedBox(height: 9),
           Text(_testSource,
             style: TextStyle(color: qynxBlue, fontWeight: FontWeight.w600)),
           const SizedBox(height:12),
+          if (_testSource.contains('NBME')) ...[
+            const SizedBox(height:8),
+            const Text('Practice only. Block scores are raw percentages. No official CBSSA score or pass probability.'),
+            if (_testSource.contains('(partial)'))
+              const Text('Partial marks a source import with excluded records. The total below shows the questions available in this form.'),
+          ],
           const Divider(height: 27),
           if (!_isAssessment) ListTile(
             contentPadding: EdgeInsets.zero,
@@ -910,7 +995,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
             style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 12),
           if (!_isAssessment) Wrap(spacing: 8, children: [
-            for (final count in [10,20,40])
+            for (final count in <int>{10,20,40,_size})
               ChoiceChip(label:Text('$count'),selected:_size==count,
                 onSelected:(_) => setState(() => _size=count)),
           ]),
@@ -938,15 +1023,15 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
   );
 
   Widget _progressPage() {
-    final progress = _progress;
+    final progress = _report;
     final unique = progress?['uniqueAnswered'] as int? ?? 0;
     final correct = progress?['correct'] as int? ?? 0;
     final incorrect = progress?['incorrect'] as int? ?? 0;
-    final total = _subjectRows.fold<int>(0, (sum, item) =>
-      sum + (item is Map ? (item['questionCount'] as int? ?? 0) : 0));
+    final total = _chosen['questionCount'] as int;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _intro('My progress',
         'Your answers and finished blocks sync through your MedFlux account.'),
+      _bankPicker(),
       if (progress == null)
         const QynxPanel(child: Text(
           'Progress is temporarily unavailable. Pull down to retry.'))

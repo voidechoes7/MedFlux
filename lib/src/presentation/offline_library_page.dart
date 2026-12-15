@@ -1,5 +1,10 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:qynx_qbank/src/data/qynx_api.dart';
+import 'package:qynx_qbank/src/data/reading_cards.dart';
+import 'package:qynx_qbank/src/presentation/topic_tools.dart';
 
+import 'package:qynx_qbank/src/data/clinical_reference.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,12 +14,12 @@ import 'package:qynx_qbank/src/presentation/reference_library_page.dart';
 import 'package:qynx_qbank/src/presentation/widgets/study_library_sections.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-void openOfflineStudyLibrary(BuildContext context, {String? accountId}) =>
+Future<void> openOfflineStudyLibrary(BuildContext context, {String? accountId, Object? itemId, QynxApi? api}) async =>
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
           appBar: const _LibraryAppBar(),
-          body: QynxBackdrop(child: OfflineLibraryPage(accountId: accountId)),
+          body: QynxBackdrop(child: OfflineLibraryPage(accountId: accountId, itemId: itemId, api:api)),
         ),
       ),
     );
@@ -28,12 +33,15 @@ class _LibraryAppBar extends StatelessWidget implements PreferredSizeWidget {
       AppBar(title: const Text('Study library'));
 }
 
-enum _Shelf { all, saved, recent, personal }
+enum _Shelf { all, linked, saved, recent, personal }
 
 class OfflineLibraryPage extends StatefulWidget {
-  const OfflineLibraryPage({this.accountId, this.initialExam, super.key});
+  const OfflineLibraryPage({this.accountId, this.initialExam, this.itemId, this.api, this.onCard,super.key});
+  final QynxApi? api;
+  final ValueChanged<QynxExam>? onCard;
   final String? accountId;
   final QynxExam? initialExam;
+  final Object? itemId;
   @override
   State<OfflineLibraryPage> createState() => _OfflineLibraryPageState();
 }
@@ -43,11 +51,40 @@ class _OfflineLibraryPageState extends State<OfflineLibraryPage> {
   final _query = TextEditingController();
   final _searchFocus = FocusNode();
   late QynxExam? _exam = widget.initialExam;
-  late final Future<List<StudyArticle>> _guide = StudyArticle.bundled();
+  late Future<BoardLibrary?> _book = BoardLibrary.open(widget.accountId,widget.api,widget.itemId);
+  BoardLibrary? _active;
   List<StudyArticle> _personal = [];
   Map<String, LibraryProgress> _progress = {};
-  _Shelf _shelf = _Shelf.all;
+  late _Shelf _shelf = widget.itemId == null ? _Shelf.all : _Shelf.linked;
   String? _category;
+  String? _path;
+
+  Future<void> _cache(BoardLibrary book) async {
+    final account=widget.accountId;
+    if(account==null || _editing) return;
+    if(book.kept){
+      final remove=await showDialog<bool>(context:context,builder:(context)=>AlertDialog(
+        title:const Text('Remove the local copy?'),
+        content:const Text('Your original file, reading progress and flashcards are kept.'),
+        actions:[TextButton(onPressed:()=>Navigator.pop(context,false),child:const Text('Cancel')),
+          FilledButton(onPressed:()=>Navigator.pop(context,true),child:const Text('Remove copy'))]));
+      if(remove!=true || !mounted)return;
+    }
+    setState(()=>_editing=true);
+    try{
+      if(book.kept){
+        await BoardLibrary.forget(account);
+        if(mounted)setState((){_book=Future.value(null);_active=null;_path=null;_category=null;});
+      }else{
+        await book.keep(account);
+        if(mounted)_message('Encrypted library saved on this device.');
+      }
+    }catch(_){
+      if(mounted)_message('Local storage unavailable. Check free space or reopen your file.');
+    }finally{
+      if(mounted)setState(()=>_editing=false);
+    }
+  }
   String? _storageWarning;
   bool _loadingLocal = true;
   bool _editing = false;
@@ -74,7 +111,7 @@ class _OfflineLibraryPageState extends State<OfflineLibraryPage> {
     } catch (_) {
       if (mounted) {
         setState(
-          () => _storageWarning = 'Local reading data is unavailable. You can still open the guides.',
+          () => _storageWarning = 'Local reading data is unavailable. You can still read the library.',
         );
       }
     } finally {
@@ -183,6 +220,10 @@ class _OfflineLibraryPageState extends State<OfflineLibraryPage> {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => _ArticleReader(
+          book: article.personal ? null : _active,
+          api:widget.api,exam:_exam ?? widget.initialExam ?? QynxExam.step1,
+          onCard:widget.onCard,
+          sourceId:_shelf==_Shelf.linked?int.tryParse('${widget.itemId}'):null,
           article: article,
           progress: progress,
           onSave: _storageWarning == null
@@ -194,34 +235,6 @@ class _OfflineLibraryPageState extends State<OfflineLibraryPage> {
     if (mounted) setState(() {});
   }
 
-  List<StudyArticle> _filter(List<StudyArticle> articles) {
-    final result = articles.where((article) {
-      if (_shelf == _Shelf.saved && _progress[article.id]?.saved != true) {
-        return false;
-      }
-      if (_shelf == _Shelf.recent &&
-          (_progress[article.id]?.lastOpened ?? 0) == 0) {
-        return false;
-      }
-      if (_shelf == _Shelf.personal && !article.personal) return false;
-      if (_shelf == _Shelf.all &&
-          _exam != null &&
-          article.exams.isNotEmpty &&
-          !article.exams.contains(_exam!.name)) {
-        return false;
-      }
-      return (_category == null || article.category == _category) &&
-          article.matches(_query.text);
-    }).toList();
-    if (_shelf == _Shelf.recent) {
-      result.sort(
-        (a, b) =>
-            _progress[b.id]!.lastOpened.compareTo(_progress[a.id]!.lastOpened),
-      );
-    }
-    return result;
-  }
-
   @override
   void dispose() {
     _query.dispose();
@@ -229,224 +242,207 @@ class _OfflineLibraryPageState extends State<OfflineLibraryPage> {
     super.dispose();
   }
 
+  Future<void> _attach() async {
+    final account = widget.accountId;
+    if (_editing || account == null) return;
+    setState(() => _editing = true);
+    try {
+      final file = await openFile();
+      if (file == null || !mounted) return;
+      final book = await BoardLibrary.attach(file, account);
+      if (mounted) setState(() => _book = Future.value(book));
+    } catch (_) {
+      if (mounted) _message('Select the original MedFlux-Board-Library.mfl file.');
+    } finally {
+      if (mounted) setState(() => _editing = false);
+    }
+  }
+
+  Future<void> _open(BoardLibrary book, BoardTopic topic) async {
+    if (_editing || _loadingLocal) return;
+    setState(() => _editing = true);
+    try {
+      final article = await book.article(topic);
+      if (!mounted) return;
+      _active = book;
+      setState(() => _editing = false);
+      await _read(article);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _editing = false);
+        _message('Could not open this article. Check your access and connection or reopen the local file.');
+      }
+    }
+  }
+
+  bool _include(String id) => switch (_shelf) {
+    _Shelf.saved => _progress[id]?.saved == true,
+    _Shelf.recent => (_progress[id]?.lastOpened ?? 0) > 0,
+    _ => true,
+  };
+
   @override
-  Widget build(BuildContext context) => FutureBuilder<List<StudyArticle>>(
-    future: _guide,
+  Widget build(BuildContext context) => FutureBuilder<BoardLibrary?>(
+    future: _book,
     builder: (context, snapshot) {
-      if (snapshot.hasError) {
-        return const Center(child: Text('The bundled guides could not open.'));
+      final book = snapshot.data;
+      final links = book?.forItem(widget.itemId)?.links ?? const <String>[];
+      final terms = _query.text.toLowerCase().trim().split(RegExp(r'\s+'));
+      final related = _shelf == _Shelf.linked;
+      final personal = _shelf == _Shelf.personal;
+      final browse = _shelf == _Shelf.all;
+      final raw = related
+          ? links.map((id) => book?.byId[id]).whereType<BoardTopic>()
+          : (book?.topics ?? const <BoardTopic>[]);
+      final topics = personal ? <BoardTopic>[] : raw.where((topic) =>
+        _include(topic.progressKey) &&
+        topic.matches(terms, browse ? _exam?.index : null, _category)).toList();
+      final groups=<String,int>{};
+      if (browse && book!=null) {
+        final path=_path;
+        if(path!=null) topics.removeWhere((t)=>!t.paths.any((p)=>p==path||p.startsWith('$path > ')));
+        for(final topic in topics){
+          final children=<String>{};
+          for(final p in topic.paths){
+            if(path!=null && !p.startsWith('$path > ')) continue;
+            final next=path==null ? p.split(' > ').take(2).join(' > ') :
+              '$path > ${p.substring(path.length+3).split(' > ').first}';
+            children.add(next);
+          }
+          for(final group in children){groups[group]=(groups[group]??0)+1;}
+        }
       }
-      if (!snapshot.hasData) {
-        return const Center(
-          child: CircularProgressIndicator(
-            semanticsLabel: 'Loading study library',
-          ),
-        );
+      if (_shelf == _Shelf.recent) {
+        topics.sort((a,b) => _progress[b.progressKey]!.lastOpened
+            .compareTo(_progress[a.progressKey]!.lastOpened));
       }
-      final all = [...snapshot.data!, ..._personal];
-      final categories = all
-          .where((a) => !a.personal)
-          .map((a) => a.category)
-          .toSet()
-          .toList();
-      final matches = _filter(all);
+      final notes = _personal.where((n) => !browse && !related &&
+          _include(n.id) && n.matches(_query.text)).toList();
       final theme = Theme.of(context);
+      final waiting = _loadingLocal || _editing;
       return CallbackShortcuts(
         bindings: {
-          const SingleActivator(LogicalKeyboardKey.keyF, control: true):
-              _searchFocus.requestFocus,
-          const SingleActivator(LogicalKeyboardKey.keyF, meta: true):
-              _searchFocus.requestFocus,
+          const SingleActivator(LogicalKeyboardKey.keyF, control: true): _searchFocus.requestFocus,
+          const SingleActivator(LogicalKeyboardKey.keyF, meta: true): _searchFocus.requestFocus,
         },
-        child: Focus(
-          autofocus: true,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1080),
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
-                children: [
-                  QynxPanel(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            'Study library',
-                            style: theme.textTheme.headlineSmall,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        FilledButton.icon(
-                          onPressed: _loadingLocal
-                              ? null
-                              : () => Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => ReferenceLibraryPage(
-                                      onRead: _read,
-                                      progressFor: (id) => _progress[id],
-                                    ),
-                                  ),
-                                ),
-                          icon: const Icon(Icons.menu_book_outlined),
-                          label: const Text('Open clinical reference'),
-                        ),
-                        const SizedBox(height: 6),
-                        const Text(
-                          'Read guides, save sections and continue offline.',
-                        ),
-                        const SizedBox(height: 14),
-                        TextField(
-                          controller: _query,
-                          focusNode: _searchFocus,
-                          onChanged: (_) => setState(() {}),
-                          decoration: InputDecoration(
-                            labelText: 'Search articles and text',
-                            prefixIcon: const Icon(Icons.search),
-                            suffixIcon: _query.text.isEmpty
-                                ? null
-                                : IconButton(
-                                    tooltip: 'Clear search',
-                                    onPressed: () => setState(_query.clear),
-                                    icon: const Icon(Icons.clear),
-                                  ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (final (value, label) in [
-                              (_Shelf.all, 'Browse'),
-                              (_Shelf.saved, 'Saved'),
-                              (_Shelf.recent, 'Recent'),
-                              if (_store.canImport)
-                                (_Shelf.personal, 'My notes'),
-                            ])
-                              ChoiceChip(
-                                label: Text(label),
-                                selected: _shelf == value,
-                                onSelected: (_) => setState(() {
-                                  _shelf = value;
-                                  _category = null;
-                                }),
-                              ),
-                            if (_store.canImport)
-                              OutlinedButton.icon(
-                                onPressed:
-                                    _loadingLocal ||
-                                        _editing ||
-                                        _storageWarning != null
-                                    ? null
-                                    : _importNote,
-                                icon: const Icon(Icons.note_add_outlined),
-                                label: const Text('Import TXT or Markdown'),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (_storageWarning != null)
-                    Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Text(_storageWarning!),
-                      ),
-                    ),
-                  if (_shelf == _Shelf.all) ...[
-                    const SizedBox(height: 16),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        ChoiceChip(
-                          label: const Text('All exams'),
-                          selected: _exam == null,
-                          onSelected: (_) => setState(() => _exam = null),
-                        ),
-                        for (final exam in QynxExam.values)
-                          ChoiceChip(
-                            label: Text(exam.label),
-                            selected: _exam == exam,
-                            onSelected: (_) => setState(() => _exam = exam),
-                          ),
-                      ],
-                    ),
+        child: Focus(autofocus: true, child: Center(child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1080),
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 36),
+            itemCount: 1 + notes.length + topics.length,
+            itemBuilder: (context, i) {
+              if (i == 0) {
+                return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  QynxPanel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Study library', style: theme.textTheme.headlineSmall),
+                    if (book != null)
+                      Text('Q-Arena · ${book.topics.length} articles · ${book.date}',
+                          style: theme.textTheme.bodySmall),
+                    const SizedBox(height: 12),
+                    TextField(controller: _query, focusNode: _searchFocus,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        labelText: personal ? 'Search notes' : 'Search by title, system or topic',
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: _query.text.isEmpty ? null : IconButton(
+                          tooltip: 'Clear search', icon: const Icon(Icons.clear),
+                          onPressed: () => setState(_query.clear)),
+                      )),
                     const SizedBox(height: 10),
-                    DropdownButtonFormField<String>(
-                      key: ValueKey(_category),
-                      initialValue: _category,
-                      decoration: const InputDecoration(labelText: 'Topic'),
-                      items: [
-                        const DropdownMenuItem(
-                          value: '',
-                          child: Text('All topics'),
-                        ),
-                        for (final category in categories)
-                          DropdownMenuItem(
-                            value: category,
-                            child: Text(category),
-                          ),
-                      ],
-                      hint: const Text('All topics'),
-                      isExpanded: true,
-                      onChanged: (value) => setState(
-                        () => _category = value == '' ? null : value,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 14),
-                  if (_loadingLocal)
-                    const LinearProgressIndicator(
-                      semanticsLabel: 'Restoring reading progress',
-                    ),
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      '${matches.length} ${matches.length == 1 ? 'article' : 'articles'}',
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  if (matches.isEmpty)
-                    const Text('No articles match this view.'),
-                  for (final article in matches)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Card(
-                        child: ListTile(
-                          title: Text(article.title),
-                          subtitle: Text(
-                            '${article.category}  ·  ${article.summary}',
-                          ),
-                          leading: Icon(
-                            _progress[article.id]?.saved == true
-                                ? Icons.bookmark
-                                : Icons.article_outlined,
-                          ),
-                          onTap: _loadingLocal || _editing
-                              ? null
-                              : () => _read(article),
-                          trailing: article.personal
-                              ? IconButton(
-                                  tooltip: 'Remove ${article.title}',
-                                  onPressed: _editing
-                                      ? null
-                                      : () => _removeNote(article),
-                                  icon: const Icon(Icons.delete_outline),
-                                )
-                              : const Icon(Icons.chevron_right),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
+                    Wrap(spacing: 6, runSpacing: 4, children: [
+                      for (final (value, name) in [
+                        if (widget.itemId != null) (_Shelf.linked, 'Related'),
+                        (_Shelf.all, 'Browse'), (_Shelf.saved, 'Saved'),
+                        (_Shelf.recent, 'Recent'),
+                        if (_store.canImport) (_Shelf.personal, 'My notes'),
+                      ])
+                        ChoiceChip(label: Text(name), selected: value == _shelf,
+                          onSelected: (_) => setState(() {
+                            _shelf = value; _path=null;
+                            _category = null;
+                            _query.clear();
+                          })),
+                    ]),
+                    if (personal)
+                      OutlinedButton.icon(onPressed: waiting || _storageWarning != null ? null : _importNote,
+                        icon: const Icon(Icons.note_add_outlined), label: const Text('Import TXT or Markdown')),
+                    if (book != null && !personal) ...[
+                      const Divider(),
+                      if (browse)
+                        Wrap(spacing: 5, children: [
+                          ChoiceChip(label: const Text('All exams'), selected: _exam == null,
+                              onSelected: (_) => setState(() => _exam = null)),
+                          for (final exam in QynxExam.values)
+                            ChoiceChip(label: Text(exam.label), selected: _exam == exam,
+                              onSelected: (_) => setState(() => _exam = exam)),
+                        ]),
+                      Wrap(spacing: 6, children: [
+                        for (final provider in book.providers)
+                          FilterChip(label: Text(provider), selected: _category == provider,
+                            onSelected: (v) => setState(() {_path=null;_category = v ? provider : null;})),
+                      ]),
+                    ],
+                    if (browse && book!=null)...[
+                      if(_path!=null)ListTile(contentPadding:EdgeInsets.zero,
+                        leading:const Icon(Icons.arrow_back),title:Text(_path!),
+                        onTap:()=>setState((){
+                          final up=_path!.split(' > ')..removeLast();
+                          _path=up.length<2?null:up.join(' > ');
+                        })),
+                      if(groups.isNotEmpty) PopupMenuButton<String>(
+                        tooltip:'Browse by specialty',onSelected:(v)=>setState(()=>_path=v),
+                        itemBuilder:(_)=>[for(final group in groups.keys.toList()..sort())
+                          PopupMenuItem(value:group,child:Text('${_path==null?group:group.split(" > ").last} · ${groups[group]}'))],
+                        child:const ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.account_tree_outlined),
+                          title:Text('Browse by specialty'),trailing:Icon(Icons.expand_more))),
+                    ],
+                    if(book!=null && book.online && !personal)
+                      const ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.cloud_done_outlined),title:Text('Online library'),subtitle:Text('Articles open on demand during your active access.')),
+                    if(book!=null && !book.online && !personal && kIsWeb && widget.accountId!=null)
+                      TextButton.icon(onPressed:waiting?null:()=>_cache(book),
+                        icon:Icon(book.kept?Icons.lock_outline:Icons.download_outlined),
+                        label:Text(book.kept?'Encrypted on device · Remove copy':'Keep on this device · 258 MB')),
+                    if(snapshot.hasError && !personal)
+                      TextButton.icon(onPressed:()=>setState(()=>_book=BoardLibrary.open(widget.accountId,widget.api,widget.itemId)),icon:const Icon(Icons.refresh),label:const Text('Retry online library')),
+                    if ((book == null || book.online) && !personal && snapshot.connectionState == ConnectionState.done) ...[
+                      const SizedBox(height: 10),
+                      const Text('Optional · Open your own library file for local reading.'),
+                      FilledButton.icon(onPressed: waiting || widget.accountId == null ? null : _attach,
+                        icon: const Icon(Icons.folder_open), label: const Text('Open library file')),
+                    ],
+                    if (waiting || snapshot.connectionState == ConnectionState.waiting)
+                      const LinearProgressIndicator(),
+                    if (_storageWarning != null) Text(_storageWarning!),
+                  ])),
+                  const SizedBox(height: 12),
+                  if (book != null || personal)
+                    Text(related && links.isEmpty
+                        ? 'No linked articles for this item. Use Browse to search.'
+                        : '${topics.length + notes.length} results',
+                      style: theme.textTheme.labelLarge),
+                ]);
+              }
+              if (i <= notes.length) {
+                final note = notes[i - 1];
+                return ListTile(title: Text(note.title), subtitle: const Text('Personal note'),
+                  onTap: waiting ? null : () => _read(note),
+                  trailing: IconButton(tooltip: 'Remove note', icon: const Icon(Icons.delete_outline),
+                    onPressed: waiting || _storageWarning != null ? null : () => _removeNote(note)));
+              }
+              final topic = topics[i - notes.length - 1];
+              final progress = _progress[topic.progressKey];
+              return ListTile(
+                key: ValueKey(topic.progressKey),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+                title: Text(topic.title),
+                subtitle: Text(topic.paths.isEmpty ? topic.source : topic.paths.first,
+                    maxLines: 2, overflow: TextOverflow.ellipsis),
+                trailing: Icon(progress?.saved == true ? Icons.bookmark : Icons.chevron_right),
+                onTap: waiting ? null : () => _open(book!, topic),
+              );
+            },
           ),
-        ),
+        ))),
       );
     },
   );
@@ -455,10 +451,17 @@ class _OfflineLibraryPageState extends State<OfflineLibraryPage> {
 class _ArticleReader extends StatefulWidget {
   const _ArticleReader({
     required this.article,
+    required this.book,
     required this.progress,
     required this.onSave,
+    required this.api, required this.exam, this.sourceId, this.onCard,
   });
+  final QynxApi? api;
+  final QynxExam exam;
+  final ValueChanged<QynxExam>? onCard;
+  final int? sourceId;
   final StudyArticle article;
+  final BoardLibrary? book;
   final LibraryProgress progress;
   final Future<void> Function()? onSave;
   @override
@@ -496,6 +499,18 @@ class _ArticleReaderState extends State<_ArticleReader> {
     });
   }
 
+  Future<void> _card([String? excerpt]) async {
+    final section=widget.article.sections[_index];
+    final drafts=readingCards(section.text,excerpt ?? _selected,section.title);
+    final exam=await showDialog<QynxExam>(context:context,barrierDismissible:false,
+      builder:(_)=>ReadingCardEditor(api:widget.api!,exam:widget.exam,
+        articleId:widget.article.id.substring(6),section:_index,sourceId:widget.sourceId,drafts:drafts));
+    if(mounted && exam!=null){
+      widget.onCard?.call(exam);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Saved to ${exam.label} flashcards.')));
+    }
+  }
+
   void _jump(int index) {
     if (index < 0 || index >= widget.article.sections.length) return;
     setState(() {
@@ -517,9 +532,11 @@ class _ArticleReaderState extends State<_ArticleReader> {
   Widget build(BuildContext context) {
     final article = widget.article;
     final section = article.sections[_index];
+    final ids=widget.book?.forTopic(article.id.substring(6)) ?? const <int>[];
     final color = Theme.of(context).colorScheme;
     final highContrast = _highContrast ?? MediaQuery.highContrastOf(context);
     final marked = widget.progress.marks[_index];
+    final selection = _selected;
     final paper = highContrast
         ? Theme.of(context).brightness == Brightness.dark
               ? Colors.black
@@ -531,6 +548,17 @@ class _ArticleReaderState extends State<_ArticleReader> {
               : Colors.black
         : color.onSurface;
     return Scaffold(
+      bottomNavigationBar:widget.book==null || widget.api==null ? null : SafeArea(top:false,
+        child:Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),
+          child:Wrap(spacing:8,alignment:WrapAlignment.center,children:[
+            FilledButton.tonalIcon(onPressed:ids.isEmpty
+                ? ()=>choosePracticeTopic(context,widget.api!,widget.book!,widget.book!.byId[article.id.substring(6)]!)
+                : ()=>practiceTopic(context,widget.api!,ids,title:article.title),
+              icon:const Icon(Icons.quiz_outlined,size:18),
+              label:Text(ids.isEmpty?'Find practice topics':'Practice · ${ids.length} linked')),
+            OutlinedButton.icon(onPressed:()=>_card(selection),icon:const Icon(Icons.style_outlined,size:18),
+              label:Text(_selected.isEmpty?'Flashcard':'From selection')),
+          ]))),
       appBar: AppBar(
         title: Text(article.title),
         actions: [
@@ -650,7 +678,10 @@ class _ArticleReaderState extends State<_ArticleReader> {
                               setState(() => _selected = quote);
                             }
                           },
-                          child: Text(
+                          child: widget.book != null
+                              ? BoardSection(book: widget.book!, markup: section.text,
+                                  size: _size, spacing: _wideSpacing ? 1.85 : 1.5, ink: ink)
+                              : Text(
                             section.text,
                             style: TextStyle(
                               fontSize: 17 * _size,
@@ -682,6 +713,8 @@ class _ArticleReaderState extends State<_ArticleReader> {
                                     : 'Save selected text',
                               ),
                             ),
+                            if(marked!=null && widget.book!=null && widget.api!=null)
+                              TextButton(onPressed:()=>_card(marked),child:const Text('Card from mark')),
                             if (marked != null)
                               TextButton(
                                 onPressed: () {
@@ -750,7 +783,7 @@ class _ArticleReaderState extends State<_ArticleReader> {
                             );
                           }
                         },
-                        label: const Text('Official source online'),
+                        label: const Text('View source online'),
                       ),
                   ],
                 ),
@@ -760,5 +793,30 @@ class _ArticleReaderState extends State<_ArticleReader> {
         ),
       ),
     );
+  }
+}
+
+
+Future<void> openCardSource(BuildContext context, QynxApi api, String? account,
+    Map<String,dynamic> card, ValueChanged<QynxExam> onCard) async {
+  try {
+    final book=await BoardLibrary.open(account,api);
+    final topic=book?.byId[card['article_id']];
+    if(book==null || topic==null) throw const FormatException();
+    final article=await book.article(topic);
+    final store=OfflineLibraryStore(account);
+    final all=await store.progress();
+    final progress=all.putIfAbsent(article.id,()=>LibraryProgress());
+    progress.section=card['section_index'] as int? ?? 0;
+    progress.lastOpened=DateTime.now().millisecondsSinceEpoch;
+    if(!context.mounted)return;
+    await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>_ArticleReader(
+      article:article,book:book,api:api,progress:progress,exam:QynxExam.fromId(card['exam']),
+      sourceId:card['source_id'] as int?,onCard:onCard,onSave:()=>store.saveProgress(all))));
+  }catch(_){
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Check your access and connection, or reopen your local library file.')));
+    }
   }
 }

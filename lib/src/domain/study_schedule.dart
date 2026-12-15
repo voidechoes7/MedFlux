@@ -46,3 +46,19 @@ DateTime? earliestStudyFinish({
   final offset = weeks * 7 + days[finalDayIndex % days.length];
   return DateTime(today.year, today.month, today.day + offset);
 }
+
+
+String calendarPlan(List<StudyDay> days, String bank, DateTime stamp) {
+  String date(DateTime d) => d.toIso8601String().substring(0,10).replaceAll('-', '');
+  final utc = stamp.toUtc().toIso8601String().split('.').first.replaceAll(RegExp('[-:]'),'');
+  final key = bank.replaceAll(RegExp('[^a-z0-9-]'), '');
+  final lines = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//MedFlux//Study Plan//EN','CALSCALE:GREGORIAN'];
+  for (final day in days.where((d)=>d.questions>0)) {
+    final d = day.date;
+    final next = DateTime(d.year,d.month,d.day+1);
+    lines.addAll(['BEGIN:VEVENT','UID:${date(d)}-$key@medflux.local','DTSTAMP:${utc}Z',
+      'DTSTART;VALUE=DATE:${date(d)}','DTEND;VALUE=DATE:${date(next)}',
+      'SUMMARY:MedFlux - ${day.questions} questions','TRANSP:TRANSPARENT','END:VEVENT']);
+  }
+  return [...lines,'END:VCALENDAR',''].join('\r\n');
+}

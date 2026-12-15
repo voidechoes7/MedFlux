@@ -9,23 +9,6 @@ void main() {
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
   test(
-    'offline guides are bundled, searchable and use stable section IDs',
-    () async {
-      final guides = await StudyArticle.bundled();
-      expect(guides.length, greaterThanOrEqualTo(15));
-      expect(guides.map((a) => a.id).toSet(), hasLength(guides.length));
-      expect(
-        guides.where((a) => a.matches('nephron collecting')),
-        hasLength(1),
-      );
-      expect(
-        guides.every((a) => a.sections.length >= 3 && !a.personal),
-        isTrue,
-      );
-    },
-  );
-
-  test(
     'personal documents and reading marks are scoped to a local account',
     () async {
       final user = OfflineLibraryStore('account-one');
@@ -55,39 +38,18 @@ void main() {
     },
   );
 
-  testWidgets(
-    'guest can read, save, resume and use accessible reader controls',
-    (tester) async {
-      tester.view.physicalSize = const Size(900, 960);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.runAsync(() async {
-        await StudyArticle.bundled();
-        await tester.pumpWidget(
-          const MaterialApp(home: Scaffold(body: OfflineLibraryPage())),
-        );
-      });
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), 'step 1 roadmap');
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Step 1 roadmap'));
-      await tester.pumpAndSettle();
-      expect(find.text('Build a mechanism map'), findsOneWidget);
-      await tester.tap(find.byTooltip('Save article'));
-      await tester.tap(find.text('High contrast'));
-      await tester.ensureVisible(find.text('Next section'));
-      await tester.tap(find.text('Next section'));
-      await tester.pumpAndSettle();
-      expect(find.text('Move from systems to mixed blocks'), findsOneWidget);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Saved'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Step 1 roadmap'));
-      await tester.pumpAndSettle();
-      expect(find.text('Move from systems to mixed blocks'), findsOneWidget);
-      expect(find.byTooltip('Remove saved article'), findsOneWidget);
-    },
-  );
+  testWidgets('public shell requests a private file and keeps the search usable', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(
+      body: OfflineLibraryPage(accountId: 'reader'),
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('Open library file'), findsOneWidget);
+    expect(find.textContaining('MedlinePlus'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'example');
+    await tester.pump();
+    expect(find.byTooltip('Clear search'), findsOneWidget);
+    await tester.tap(find.text('My notes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Import TXT or Markdown'), findsOneWidget);
+  });
 }

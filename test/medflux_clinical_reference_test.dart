@@ -1,63 +1,36 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qynx_qbank/src/data/clinical_reference.dart';
+import 'package:qynx_qbank/src/presentation/block_difficulty.dart';
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
+  test('title, subject, provider and exam filters operate together', () {
+    final topic = BoardTopic('123', 'Respiratory physiology', 'Book A',
+        ['Basic sciences > Pulmonary'], 5);
+    expect(topic.matches(['respiratory', 'pulmonary'], 0, 'Book A'), isTrue);
+    expect(topic.matches([], 1, null), isFalse);
+    expect(topic.matches([], 2, 'Book B'), isFalse);
+    expect(topic.matches([], 2, null), isTrue);
+  });
 
-  test(
-    'the bundled index supports clinical, genetic and bilingual browsing',
-    () async {
-      final reference = ClinicalReference();
-      final index = await reference.loadIndex();
-      expect(index.entries.length, greaterThan(4800));
-      expect(index.byId.length, index.entries.length);
-      expect(index.search(language: 'es').length, greaterThan(1000));
-      expect(
-        index.search(collection: ReferenceCollection.conditions).length,
-        greaterThan(1200),
-      );
-      expect(
-        index.search(collection: ReferenceCollection.genes).length,
-        greaterThan(1500),
-      );
-      expect(
-        index.entries.any(
-          (entry) =>
-              entry.translation != null &&
-              index.byId[entry.translation]?.language != entry.language,
-        ),
-        isTrue,
-      );
-      expect(
-        index.entries
-            .where((entry) => entry.translation != null)
-            .every((entry) => index.byId.containsKey(entry.translation)),
-        isTrue,
-      );
+  test('unknown rates stay missing and zero is valid', () {
+    for (final p in [-1, 101]) {
+      final data = ItemContext.fromList([p, 0, ['10']]);
+      expect(data.percentage, isNull);
+      expect(data.level, isNull);
+      expect(data.links.single, '10');
+    }
+    expect(ItemContext.fromList([0, 0, []]).percentage, 0);
+  });
 
-      final en = index
-          .search(
-            query: 'glycohemoglobin',
-            language: 'en',
-            system: 'Endocrine and metabolism',
-            collection: ReferenceCollection.topics,
-          )
-          .single;
-      expect(en.title, 'A1C');
-      final es = index.byId[en.translation]!;
-      expect(es.language, 'es');
-      expect(
-        index.search(query: 'hemoglobina glicosilada', language: 'es'),
-        contains(es),
-      );
-      expect(index.search(language: 'en', initial: 'A'), contains(en));
-
-      final article = await reference.article(en);
-      final translated = await reference.article(es);
-      expect(article.sections, isNotEmpty);
-      expect(translated.sections, isNotEmpty);
-      expect(article.sourceCredit, ClinicalReference.attribution);
-      expect(Uri.parse(article.source!).host, 'medlineplus.gov');
-    },
-  );
+  testWidgets('source statistics are read only and absent when unavailable', (tester) async {
+    for (final rate in [80, -1]) {
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: PeerSummary(
+        item: ItemContext.fromList([rate, rate < 0 ? 0 : 2, []]),
+      ))));
+      expect(find.text('80% answered correctly'), rate < 0 ? findsNothing : findsOneWidget);
+      expect(find.text('Difficulty · Easy'), rate < 0 ? findsNothing : findsOneWidget);
+      expect(find.byType(ChoiceChip), findsNothing);
+    }
+  });
 }

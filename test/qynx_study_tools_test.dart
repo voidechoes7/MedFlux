@@ -1,9 +1,11 @@
+import "error_card_test.dart" as recall_tests;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qynx_qbank/src/domain/lab_reference.dart';
 import 'package:qynx_qbank/src/presentation/study_tools.dart';
 
 void main() {
+  recall_tests.main();
   test('full reference includes previously missing steroid and blood volume rows', () {
     expect(labReferenceValues.length, 90);
     for (final term in ['17-Hydroxycorticosteroids', '17-Ketosteroids',
