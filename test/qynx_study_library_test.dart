@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:qynx_qbank/src/domain/imported_plan.dart';
 import 'package:qynx_qbank/src/presentation/progress_overview.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -47,6 +49,19 @@ class _MultiBankApi extends _Step1Api {
 }
 
 void main() {
+  test('import validates bounds, date sequence and exact bank filters',(){
+    final task=<String,dynamic>{'size':40,'minutes':100,'title':'Block','detail':'Tutor','filters':['Pathology'],'subject':true};
+    final row={'date':'2027-01-02','title':'Tutor','topic':'Cell','mode':'tutor','tasks':[task]};
+    List<PrepDay> parse(List rows)=>readPrepPlan(jsonEncode({'format':'medflux-step1-v1','days':rows}));
+    final plan=parse([row]);
+    expect(plan.single.count,40);
+    expect(plan.single.tasks.first.resolve({'subjects':[{'id':7,'name':'Pathology'}]}),{7});
+    expect(()=>plan.single.tasks.first.resolve({}),throwsFormatException);
+    expect(()=>parse([row,row]),throwsFormatException);
+    task['size']=41;
+    expect(()=>parse([row]),throwsFormatException);
+    expect(()=>parse([]),throwsFormatException);
+  });
   testWidgets('dashboard separates practice from an open exam', (tester) async {
     await tester.pumpWidget(MaterialApp(home:QynxHome(api:_MultiBankApi())));
     await tester.pumpAndSettle();

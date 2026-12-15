@@ -1,3 +1,4 @@
+import 'package:qynx_qbank/src/presentation/prep_calendar.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'dart:convert';
@@ -11,7 +12,7 @@ import 'package:qynx_qbank/src/presentation/qynx_design.dart';
 import 'package:qynx_qbank/src/presentation/widgets/study_library_sections.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-typedef PlannedBlock = ({String collection, int size});
+typedef PlannedBlock = ({String collection, int size, PrepChoice? guided});
 
 class StudyPlanPage extends StatefulWidget {
   const StudyPlanPage({
@@ -164,7 +165,7 @@ class _StudyPlanPageState extends State<StudyPlanPage> {
       if (blockSize == null) {
         _message('Study plan saved on this device.');
       } else {
-        Navigator.pop(context, (collection: collection, size: blockSize));
+        Navigator.pop(context, (collection: collection, size: blockSize, guided: null));
       }
     } catch (_) {
       if (mounted) _message('The study plan could not be saved. Try again.');
@@ -215,6 +216,13 @@ class _StudyPlanPageState extends State<StudyPlanPage> {
         child: _restoring ? const CircularProgressIndicator() : ListView(
           padding: const EdgeInsets.all(20),
           children: [
+            PrepCalendar(account:widget.accountId,prepare:(choice) {
+              Navigator.pop<PlannedBlock>(context,(collection:'step1-main',size:choice.task.size,guided:choice));
+            }),
+            const SizedBox(height:18),
+            Text('Flexible study targets',style:Theme.of(context).textTheme.titleLarge),
+            const Text('Optional estimate, independent of the imported daily plan.'),
+            const SizedBox(height:10),
             QynxPanel(child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

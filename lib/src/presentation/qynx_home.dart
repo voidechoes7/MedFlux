@@ -408,17 +408,17 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
     if (selected != null && mounted) setState(() => _systems = selected);
   }
 
-  void _choosePersonalCollection(Map<String, dynamic> collection, {int? subject, int? initialSize}) {
+  void _choosePersonalCollection(Map<String, dynamic> collection, {int? subject, int? initialSize, String? initialMode, Set<int>? planSystems, Set<int>? planSubjects}) {
     if (_busy) return;
     unawaited(_rememberBank(collection['id'] as String));
     setState(() {
       _error = null;
       _personalCollection = collection['id'] == 'step1-main' ? null : collection;
       _personalCatalog = null;
-      _subjects = {if (subject != null) subject};
-      _systems = {};
+      _subjects = planSubjects ?? {if (subject != null) subject};
+      _systems = planSystems ?? {};
       _availabilityCurrent = _personalCollection == null && _scopedCatalog.hasAvailability;
-      _mode = collection['kind'] == 'assessment' ? 'exam' : 'tutor';
+      _mode = collection['kind'] == 'assessment' ? 'exam' : (initialMode ?? 'tutor');
       _size = initialSize ?? (collection['kind'] == 'assessment' ? 40 : 20);
     });
     _select(2, keepCollection: true);
@@ -668,6 +668,28 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
         collections: collections, selectedBank: _chosen['id'] as String),
     ));
     if (!mounted || !_canStudy || choice == null) return;
+    final guided=choice.guided;
+    if (guided!=null) {
+      final form=guided.day.form;
+      if(form!=null) {
+        final bank=_personalCollections.where((row)=>row['exam']=='step1' &&
+          row['kind']=='assessment' && '${row['title']}'.split(' (').first=='NBME $form').firstOrNull;
+        if(bank==null){
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('This form is unavailable. Check your Step 1 catalog.')));
+          return;
+        }
+        _choosePersonalCollection(bank,initialSize:guided.task.size);
+        return;
+      }
+      try {
+        final filters=guided.task.resolve(_catalog??{});
+        _choosePersonalCollection(_originalCollection,initialSize:choice.size,initialMode:guided.day.mode,
+          planSubjects:guided.task.subject?filters:null,planSystems:guided.task.subject?null:filters);
+      } on FormatException {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('This filter is unavailable. Choose the topic manually.')));
+      }
+      return;
+    }
     final collection = collections.firstWhere((row) => row['id'] == choice.collection);
     _choosePersonalCollection(collection, initialSize: choice.size);
   }
@@ -973,7 +995,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
             style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 12),
           if (!_isAssessment) Wrap(spacing: 8, children: [
-            for (final count in [10,20,40])
+            for (final count in <int>{10,20,40,_size})
               ChoiceChip(label:Text('$count'),selected:_size==count,
                 onSelected:(_) => setState(() => _size=count)),
           ]),
