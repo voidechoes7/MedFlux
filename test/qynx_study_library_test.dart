@@ -1,3 +1,4 @@
+import 'package:qynx_qbank/src/presentation/progress_overview.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qynx_qbank/src/data/anki_export.dart';
@@ -35,6 +36,20 @@ class _Step1Api implements QynxApi {
 }
 
 void main() {
+  test('bank percentage preserves small values and cannot round up to completion', () {
+    expect(completionLabel(1,200),'0.5%');
+    expect(completionLabel(1,3659),'0.03%');
+    expect(completionLabel(3658,3659),'99.97%');
+    expect(completionLabel(3659,3659),'100%');
+    expect(completionLabel(0,3659),'0%');
+  });
+  test('calendar omits empty days and handles year boundaries', () {
+    final data=calendarPlan([(date:DateTime(2026,12,31),questions:12),
+      (date:DateTime(2027),questions:0)],'step1-main',DateTime.utc(2026));
+    expect(data,contains('DTEND;VALUE=DATE:20270101'));
+    expect(data.split('BEGIN:VEVENT'),hasLength(2));
+    expect(data,contains('12 questions'));
+  });
   test('the planner spreads the unused pool across selected days', () {
     final monday = DateTime(2026, 12, 7);
     final friday = DateTime(2026, 12, 11);

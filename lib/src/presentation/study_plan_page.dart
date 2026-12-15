@@ -1,3 +1,5 @@
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -17,10 +19,12 @@ class StudyPlanPage extends StatefulWidget {
     required this.api,
     required this.accountId,
     required this.collections,
+    this.selectedBank,
   });
 
   final QynxApi api;
   final String accountId;
+  final String? selectedBank;
   final List<Map<String, dynamic>> collections;
 
   @override
@@ -87,6 +91,9 @@ class _StudyPlanPageState extends State<StudyPlanPage> {
       if (mounted) _message('Saved settings could not be read.');
     }
     if (!mounted) return;
+    if (widget.collections.any((row) => row['id'] == widget.selectedBank)) {
+      _collection = widget.selectedBank!;
+    }
     setState(() => _restoring = false);
     await _loadRemaining();
   }
@@ -116,6 +123,26 @@ class _StudyPlanPageState extends State<StudyPlanPage> {
       }
     } finally {
       if (mounted && revision == _revision) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _export(List<StudyDay> schedule) async {
+    const name='MedFlux-plan.ics';
+    final data = calendarPlan(schedule, _collection, DateTime.now().toUtc());
+    try {
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        final ok = await const MethodChannel('qynx/recovery_file').invokeMethod<bool>(
+          'saveCalendar', {'filename':name,'data':data});
+        if (ok != true) return;
+      } else {
+        final file = XFile.fromData(utf8.encode(data),name:name,mimeType:'text/calendar');
+        final path = kIsWeb ? name : (await getSaveLocation(suggestedName:name))?.path;
+        if (path == null) return;
+        await file.saveTo(path);
+      }
+      if (mounted) _message('Open the .ics file in your calendar. Export again after changes.');
+    } catch (_) {
+      if (mounted) _message('Calendar export failed. Check the download settings.');
     }
   }
 
@@ -197,7 +224,7 @@ class _StudyPlanPageState extends State<StudyPlanPage> {
                   items: [
                     for (final bank in widget.collections)
                       DropdownMenuItem(value: bank['id'] as String, child: Text(
-                        '${QynxExam.fromId(bank['exam']).label} · ${bank['title']}',
+                        bank['id']=='step1-main' ? 'UWorld Step 1' : '${QynxExam.fromId(bank['exam']).label} · ${bank['title']}',
                         maxLines: 1, overflow: TextOverflow.ellipsis,
                       )),
                   ],
@@ -276,6 +303,11 @@ class _StudyPlanPageState extends State<StudyPlanPage> {
                     ),
                 ],
                 if (schedule.isNotEmpty) ...[
+                  if (schedule.any((d)=>d.questions>0) && valid) ...[
+                    OutlinedButton.icon(onPressed:()=>_export(schedule),
+                      icon:const Icon(Icons.calendar_month),label:const Text('Export calendar (.ics)')),
+                    const Text('One-time copy of study days and question targets. No scores or account details.'),
+                  ],
                   const Text('Targets adjust to the current unused question pool.'),
                   for (final day in schedule.take(7))
                     ListTile(

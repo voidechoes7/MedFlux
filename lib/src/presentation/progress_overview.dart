@@ -1,6 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:qynx_qbank/src/presentation/qynx_design.dart';
 
+String completionLabel(int unique,int total) {
+  if (total<=0 || unique<=0) return '0%';
+  if (unique>=total) return '100%';
+  final pct=100*unique/total;
+  if(pct<0.01) return '<0.01%';
+  if(pct>99.99) return '>99.99%';
+  return '${pct.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '')}%';
+}
+
 class ProgressOverview extends StatelessWidget {
   const ProgressOverview({required this.progress,required this.total,super.key});
   final Map<String,dynamic> progress;
@@ -12,12 +21,12 @@ class ProgressOverview extends StatelessWidget {
     final incorrect=progress['incorrect'] as int? ?? 0;
     final scored=correct+incorrect;
     return QynxPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Text('Overall progress',style:Theme.of(context).textTheme.titleLarge),
+      Text('Bank progress',style:Theme.of(context).textTheme.titleLarge),
       const SizedBox(height:18),
       Row(children:[
         SizedBox(width:100,height:100,child:Stack(alignment:Alignment.center,children:[
           SizedBox.expand(child:CircularProgressIndicator(value:total==0?0:unique/total,strokeWidth:9,backgroundColor:s.surfaceContainerHighest)),
-          Text(total==0?'0%':'${(100*unique/total).round()}%',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
+          Text(completionLabel(unique,total),style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
         ])),
         const SizedBox(width:18),
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[

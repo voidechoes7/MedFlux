@@ -70,6 +70,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   Future<void> _account(User? user) async {
     _email = user?.email;
     _localAvailable = false;
+    _biometricNotice = null;
     _webPasskeySupported = false;
     _webPasskeyReady = false;
     _webPasskeyRegistered = false;
@@ -114,7 +115,10 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
 
   Future<void> _checkBiometrics() async {
     if (kIsWeb) {
-      if (!web_passkey.supported()) return;
+      if (!web_passkey.supported()) {
+        if (mounted) setState(() => _biometricNotice = 'Passkeys unavailable. Open this site directly in Safari over HTTPS.');
+        return;
+      }
       final ticket = _controller.generation;
       final api = QynxApi(_client);
       try {
@@ -123,13 +127,16 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
         final preferences = await _storage.read(key: '$_preferenceKey.passkey');
         if (!mounted || ticket != _controller.generation) return;
         setState(() {
+          _biometricNotice = null;
           _webPasskeySupported = true;
           _webPasskeyRegistered = ids.isNotEmpty;
           _webCredentialId = preferences == 'true' && ids.isNotEmpty ? ids.first : null;
           _webPasskeyReady = _webCredentialId != null;
         });
       } catch (_) {
-        // Students and non-AAL2 sessions cannot configure owner passkeys.
+        if (mounted && ticket == _controller.generation) {
+          setState(() => _biometricNotice = 'Passkeys require a verified owner session. Open Users, verify your authenticator, then retry here. Check your connection if already verified.');
+        }
       } finally { api.close(); }
       return;
     }
@@ -197,6 +204,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
           final api = QynxApi(_client);
           try {
             final options = await api.ownerPasskey('authenticate/options', {});
+            if (!mounted || ticket != _controller.generation) return false;
             final assertion = await web_passkey.authenticate(jsonEncode(options['options']));
             final verified = await api.ownerPasskey('authenticate/verify', {
               'challengeId': options['challengeId'], 'response': jsonDecode(assertion)});
@@ -277,7 +285,11 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
       if (verified['ok'] != true || !currentAccount()) return;
       await _storage.write(key: '$_preferenceKey.passkey', value: 'true');
       await _checkBiometrics();
-      if (mounted) setState(() => _error = 'Passkey saved. Use it to unlock this MedFlux session.');
+      if (!currentAccount()) return;
+      await _storage.write(key: _preferenceKey, value: 'true');
+      if (!currentAccount()) return;
+      _controller.configure(true);
+      setState(() => _error = 'Passkey saved. Background lock enabled. Tap Test passkey to check this device.');
     } on QynxApiException catch (error) {
       if (mounted) { setState(() => _error = error.code == 'MFA_REVERIFY_REQUIRED'
         ? 'Owner verification expired. Tap Set up passkey / Face ID and verify the current authenticator code again.'
@@ -295,17 +307,27 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     await showDialog<void>(context: context, builder: (dialog) => StatefulBuilder(
       builder: (dialog, update) => AlertDialog(
         title: const Text('App lock & biometrics'),
+        scrollable: true,
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(kIsWeb ? 'The owner can use a passkey to unlock this saved session with Face ID, Touch ID or the device passcode. Your MedFlux password remains available. Account sign-in and owner MFA are still required if the session expires.' : 'Use your enrolled fingerprint or Windows Hello. Your MedFlux password remains available.'),
           if (_biometricNotice != null) Text(_biometricNotice!),
+          if (kIsWeb && _biometricNotice != null)
+            TextButton(onPressed: () async {
+              await _checkBiometrics();
+              if (dialog.mounted) update(() {});
+            }, child: const Text('Check again')),
           if (kIsWeb && _webPasskeySupported) ...[
+            Text('Passkeys for ${Uri.base.host} only. Setup enables background lock.'),
+            if (_busy) const LinearProgressIndicator(),
             if (_webPasskeyRegistered && !_webPasskeyReady) TextButton.icon(onPressed: _busy ? null : () async {
               // Only a preference is enabled here. Unlock still requires a real
               // server-verified assertion with this account's registered key.
               await _storage.write(key: '$_preferenceKey.passkey', value: 'true');
               await _checkBiometrics();
               final ok = await _authenticate(local: true);
-              if (!ok) {
+              if (ok) {
+                await _setEnabled(true);
+              } else {
                 await _storage.write(key: '$_preferenceKey.passkey', value: 'false');
                 await _checkBiometrics();
               }
@@ -391,7 +413,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
                     icon: Icon((!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) ? Icons.security : Icons.fingerprint),
                     label: Text((!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) ? 'Unlock with Windows Hello' : 'Unlock with biometrics')),
                   if (_biometricNotice != null) Text(_biometricNotice!),
-                  if (!kIsWeb) TextButton(onPressed: _busy ? null : _checkBiometrics, child: const Text('Check biometrics again')),
+                  if (!kIsWeb || !_webPasskeyReady) TextButton(onPressed: _busy ? null : _checkBiometrics, child: const Text('Check biometrics again')),
                   const SizedBox(height: 16),
                   if (kIsWeb) web_lock.WebLockForm(email: _email ?? '', busy: _busy,
                     onUnlock: (password) async { await _authenticate(local: false, passwordOverride: password); }) else ...[
