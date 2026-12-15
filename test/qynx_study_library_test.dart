@@ -35,7 +35,32 @@ class _Step1Api implements QynxApi {
       super.noSuchMethod(invocation);
 }
 
+class _MultiBankApi extends _Step1Api {
+  @override
+  Future<Map<String,dynamic>> personalCollections() async => {
+    'collections': [<String,dynamic>{'id':'test-30','kind':'assessment','exam':'step1',
+      'title':'NBME 30','questionCount':200,'mainProgress':<String,dynamic>{'uniqueAnswered':2},
+      'bankProgress':<String,dynamic>{'uniqueAnswered':1,'correct':0,'incorrect':0}}]
+  };
+  @override
+  Future<Map<String,dynamic>> progress() async => {'uniqueAnswered':3,'correct':2};
+}
+
 void main() {
+  testWidgets('dashboard separates practice from an open exam', (tester) async {
+    await tester.pumpWidget(MaterialApp(home:QynxHome(api:_MultiBankApi())));
+    await tester.pumpAndSettle();
+    expect(find.text('4.76%'),findsWidgets);
+    expect(find.text('242'),findsNothing);
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('NBME 30').last);
+    await tester.pumpAndSettle();
+    expect(find.text('200'),findsWidgets);
+    expect(find.text('0.5%'),findsWidgets);
+    expect(find.text('4.76%'),findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   test('bank percentage preserves small values and cannot round up to completion', () {
     expect(completionLabel(1,200),'0.5%');
     expect(completionLabel(1,3659),'0.03%');

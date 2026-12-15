@@ -674,7 +674,7 @@ class _QynxHomeState extends State<QynxHome> with WidgetsBindingObserver {
 
   String _dashboardId = 'step1-main';
   bool _restoredBank = false;
-  final _bankPrefs = SharedPreferencesAsync();
+  late final _bankPrefs = SharedPreferencesAsync();
   Future<void> _rememberBank(String id) async {
     final user = _account?['userId'];
     _restoredBank = true;

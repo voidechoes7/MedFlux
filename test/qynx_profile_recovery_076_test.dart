@@ -75,6 +75,7 @@ void main(){
  testWidgets('temporary progress outage preserves last confirmed totals instead of showing zero',(tester) async{
   final api=ProfileApi()..stored={'displayName':'Isaías','examGoal':'step1'};final appearance=QynxAppearance(SharedPreferencesAsync());
   await tester.pumpWidget(MaterialApp(builder:(c,child)=>QynxAppearanceScope(appearance:appearance,child:child!),home:QynxHome(api:api)));await tester.pumpAndSettle();
+  await tester.scrollUntilVisible(find.textContaining('12 / 42 unique questions'),100,scrollable:find.byType(Scrollable).first);
   expect(find.textContaining('12 / 42 unique questions'),findsOneWidget);
   api.progressFailed=true;await tester.tap(find.byTooltip('Refresh'));await tester.pumpAndSettle();
   expect(api.progressRequests,2);
